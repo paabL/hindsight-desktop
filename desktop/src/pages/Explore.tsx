@@ -458,7 +458,14 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
         </Button>
       </form>
       <div className="list-summary">
-        <span role="status">{summary}</span>
+        <span role="status">
+          {summary}
+          {data.truncated &&
+            t(
+              `. La liste s’arrête aux ${number(facts.length)} premiers : précisez la recherche pour atteindre les autres.`,
+              `. The list stops at the first ${number(facts.length)}: refine the search to reach the others.`,
+            )}
+        </span>
         {searching && (
           <button
             type="button"
@@ -474,14 +481,6 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
           </button>
         )}
       </div>
-      {data.truncated && (
-        <div className="notice">
-          {t(
-            `Seuls les ${number(facts.length)} premiers faits sont affichés. Précisez la recherche pour atteindre les autres.`,
-            `Only the first ${number(facts.length)} facts are shown. Refine the search to reach the others.`,
-          )}
-        </div>
-      )}
       {!!facts.length && (
         <section className="card fact-rows">
           {facts.slice(0, limit).map((fact) => (
@@ -542,6 +541,22 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
   }, [data.facts, axis]);
   const loaded = Array.isArray(data.facts);
   const activeQuery = typeof data.query === 'string' ? data.query : '';
+  // Le décompte dit aussi où la chronologie s'arrête : une limite de chargement n'est pas une alerte.
+  const count = loaded ? data.facts.length : 0;
+  const summary = !loaded
+    ? '—'
+    : t(
+        `${number(count)} fait${count > 1 ? 's' : ''}`,
+        `${number(count)} fact${count === 1 ? '' : 's'}`,
+      ) +
+      (data.truncated ? t(` sur ${number(data.total)}`, ` out of ${number(data.total)}`) : '') +
+      (activeQuery ? t(` pour « ${activeQuery} »`, ` for “${activeQuery}”`) : '') +
+      (data.truncated
+        ? t(
+            '. Précisez la recherche pour explorer une autre période.',
+            '. Refine the search to explore another period.',
+          )
+        : '');
   let shown = 0;
   return (
     <>
@@ -584,19 +599,7 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
         </Button>
       </form>
       <div className="list-summary">
-        <span role="status">
-          {loaded
-            ? activeQuery
-              ? t(
-                  `${number(data.facts.length)} fait${data.facts.length > 1 ? 's' : ''} pour « ${activeQuery} »`,
-                  `${number(data.facts.length)} fact${data.facts.length === 1 ? '' : 's'} for “${activeQuery}”`,
-                )
-              : t(
-                  `${number(data.facts.length)} fait${data.facts.length > 1 ? 's' : ''}`,
-                  `${number(data.facts.length)} fact${data.facts.length === 1 ? '' : 's'}`,
-                )
-            : '—'}
-        </span>
+        <span role="status">{summary}</span>
         {activeQuery && (
           <button
             type="button"
@@ -611,16 +614,6 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
           </button>
         )}
       </div>
-      {data.truncated && (
-        <div className="notice">
-          {t('La chronologie est limitée à', 'The timeline is limited to')}{' '}
-          {number(data.facts?.length)} {t('faits sur', 'facts out of')} {number(data.total)}
-          {t(
-            '. Affinez la recherche pour explorer une autre période.',
-            '. Refine your search to explore another period.',
-          )}
-        </div>
-      )}
       <div className="timeline">
         {groups.map(([day, facts]) => {
           if (shown >= limit) return null;
@@ -634,7 +627,10 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
                   {day === 'undated' ? t('Sans date', 'Undated') : date(day + 'T12:00:00')}
                 </strong>
                 <span>
-                  {facts.length} {t('faits', 'facts')}
+                  {t(
+                    `${number(facts.length)} fait${facts.length > 1 ? 's' : ''}`,
+                    `${number(facts.length)} fact${facts.length === 1 ? '' : 's'}`,
+                  )}
                 </span>
               </div>
               <div className="card fact-rows timeline-facts">

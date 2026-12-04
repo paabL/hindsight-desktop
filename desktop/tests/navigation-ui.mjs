@@ -283,10 +283,11 @@ try {
   });
   await factsPage.goto(`${base}/#facts`);
   await expect(factsPage.locator('.fact-row')).toHaveCount(2);
-  await expect(factsPage.getByRole('status')).toContainText('45 facts in the bank');
-  await expect(
-    factsPage.getByText('Only the first 2 facts are shown.', { exact: false }),
-  ).toBeVisible();
+  // La limite de chargement se lit dans la ligne de décompte, pas dans un bandeau d'avertissement.
+  await expect(factsPage.getByRole('status')).toHaveText(
+    '45 facts in the bank. The list stops at the first 2: refine the search to reach the others.',
+  );
+  await expect(factsPage.locator('.notice')).toHaveCount(0);
   const factSearch2 = factsPage.getByRole('searchbox', { name: 'Search facts', exact: true });
   await factSearch2.fill('prefers');
   await expect(factsPage.locator('.fact-row')).toHaveCount(2);
