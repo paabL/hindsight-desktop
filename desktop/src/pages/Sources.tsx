@@ -38,6 +38,7 @@ import {
   sourceReaderKey,
 } from '../catalog';
 import {
+  AnimatedNumber,
   Badge,
   Button,
   CardHeader,
@@ -592,7 +593,9 @@ function CatalogFolder({
           <div className="archive-stats">
             <div>
               <span>{t('Sources du catalogue', 'Catalog sources')}</span>
-              <strong>{number(catalogCount)}</strong>
+              <strong>
+                <AnimatedNumber value={catalogCount} />
+              </strong>
             </div>
             <div>
               <span>
@@ -600,11 +603,15 @@ function CatalogFolder({
                   ? t(`Dans « ${bankName(data.bank)} »`, `In “${bankName(data.bank)}”`)
                   : t('Dans la banque', 'In the memory bank')}
               </span>
-              <strong>{serverConnected || demo ? number(storedCount) : '—'}</strong>
+              <strong>
+                {serverConnected || demo ? <AnimatedNumber value={storedCount} /> : '—'}
+              </strong>
             </div>
             <div>
               <span>{t('Projets', 'Projects')}</span>
-              <strong>{number(projects.length)}</strong>
+              <strong>
+                <AnimatedNumber value={projects.length} />
+              </strong>
             </div>
             <div className="archive-updated">
               <span>{t('Dernière collecte du catalogue', 'Last catalog collection')}</span>

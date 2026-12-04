@@ -1,0 +1,330 @@
+/* Socle : éléments nus (texte, champs, tableaux, défilement). Les règles d'éléments sont dans :where()
+   pour ne peser sur aucune classe : une vue les ajuste sans surenchère de sélecteurs. */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  font-family: var(--font);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-app-region: no-drag;
+}
+button {
+  cursor: pointer;
+  color: inherit;
+  border: 0;
+  background: none;
+  transition:
+    background-color var(--dur-1) ease,
+    color var(--dur-1) ease,
+    border-color var(--dur-1) ease,
+    box-shadow var(--dur-2) ease,
+    opacity var(--dur-1) ease,
+    transform var(--dur-1) var(--ease-out);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+}
+h2 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.012em;
+}
+h3 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+p {
+  color: var(--secondary);
+}
+svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* Champs de saisie et menus. */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  textarea,
+  select
+) {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--field);
+  border-radius: var(--control-radius);
+  min-height: var(--control-height);
+  padding: 7px 11px;
+  line-height: 18px;
+  max-width: 100%;
+  transition:
+    border-color var(--dur-1) ease,
+    box-shadow var(--dur-2) ease,
+    background-color var(--dur-1) ease;
+}
+:where(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    textarea,
+    select
+  ):hover:not(:disabled, :focus) {
+  border-color: var(--line-strong);
+}
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  textarea,
+  select
+):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: 0;
+}
+:where(input, textarea, select):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
+/* Case à cocher : la coche est une image de fond, pour que les interrupteurs (qui redéfinissent
+   « background ») n'en héritent pas. */
+:where(input[type='checkbox']) {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--field) center / 0 no-repeat;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) ease,
+    border-color var(--dur-1) ease,
+    background-size var(--dur-2) var(--ease-spring),
+    box-shadow var(--dur-2) ease;
+}
+:where(input[type='checkbox']):hover:not(:disabled) {
+  border-color: var(--accent);
+}
+:where(input[type='checkbox']):checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: var(--check-image);
+  background-size: 12px;
+}
+:where(input[type='checkbox']):indeterminate {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: linear-gradient(var(--accent-foreground), var(--accent-foreground));
+  background-size: 8px 2px;
+}
+:where(input[type='range']) {
+  accent-color: var(--accent);
+  padding: 0;
+  min-height: 20px;
+  width: 100%;
+}
+:where(textarea) {
+  resize: vertical;
+  line-height: 1.65;
+}
+:where(select) {
+  cursor: pointer;
+  padding-right: 30px;
+}
+:where(select:not([multiple])) {
+  appearance: none;
+  background-image: var(--chevron-down);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 13px;
+}
+kbd {
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--faint);
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  padding: 0 5px;
+  border-radius: 5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+small {
+  font-size: var(--text-sm);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  color: var(--secondary);
+}
+:where(label) {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+/* Une case ou un bouton radio avec son texte : sur une ligne, la case d'abord. */
+:where(label:has(> input[type='checkbox'], > input[type='radio'])) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-weight: 400;
+  cursor: pointer;
+}
+label > small {
+  font-weight: 400;
+  color: var(--secondary);
+}
+summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: color var(--dur-1) ease;
+}
+summary:hover {
+  color: var(--ink);
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  background: currentColor;
+  opacity: 0.6;
+  -webkit-mask: var(--chevron-right-mask) center / 12px no-repeat;
+  mask: var(--chevron-right-mask) center / 12px no-repeat;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+dl {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+  font-size: var(--text-md);
+}
+dt {
+  color: var(--secondary);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+  text-align: left;
+}
+th {
+  font-size: var(--text-xs);
+  color: var(--faint);
+  font-weight: 500;
+  padding: 10px 22px;
+  white-space: nowrap;
+  border-top: 1px solid var(--line-soft);
+}
+td {
+  padding: 12px 22px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--text-md);
+}
+tbody tr {
+  transition: background-color var(--dur-1) ease;
+}
+tbody tr:hover {
+  background: var(--hover);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--scrollbar) 100%, var(--ink) 30%);
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}

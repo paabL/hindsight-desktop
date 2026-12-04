@@ -1,0 +1,241 @@
+/* Mouvement : ce qui apparaît glisse en place, ce qui répond à un geste réagit tout de suite.
+   Tout s'efface quand le système demande de réduire les animations. */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes loading-bar {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(310%);
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes answer-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dot) 55%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+/* La spirale Iris : chaque point s'allume à son tour, comme un regard qui fait le tour de la mémoire. */
+@keyframes iris-chase {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.82);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  55% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+}
+@keyframes iris-breathe {
+  50% {
+    transform: scale(0.9);
+  }
+}
+@keyframes refresh-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Une vue qui s'ouvre : ses blocs montent l'un après l'autre. Le graphe mesure sa surface à l'ouverture
+   et les fenêtres ont leur propre entrée : ils restent à part. */
+.page-view > :not(.modal-backdrop, .atlas) {
+  animation: rise-in 0.42s var(--ease-out) backwards;
+}
+.page-view > :nth-child(2):not(.modal-backdrop) {
+  animation-delay: 45ms;
+}
+.page-view > :nth-child(3):not(.modal-backdrop) {
+  animation-delay: 90ms;
+}
+.page-view > :nth-child(4):not(.modal-backdrop) {
+  animation-delay: 130ms;
+}
+.page-view > :nth-child(5):not(.modal-backdrop) {
+  animation-delay: 165ms;
+}
+.page-view > :nth-child(n + 6):not(.modal-backdrop) {
+  animation-delay: 195ms;
+}
+.page-view > .atlas {
+  animation: fade-in 0.4s ease backwards;
+}
+
+/* Cartes qui mènent quelque part : elles se soulèvent, et une lueur suit le pointeur. */
+.metric-link,
+.model-card,
+.role-card {
+  isolation: isolate;
+}
+.metric-link::before,
+.model-card::before,
+.role-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 0%),
+    color-mix(in srgb, var(--brand-1) 13%, transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-3) ease;
+}
+.metric-link:hover,
+.model-card:hover,
+.role-card:hover {
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-2px);
+}
+.metric-link:hover::before,
+.model-card:hover::before,
+.role-card:hover::before {
+  opacity: 1;
+}
+.metric-link:active,
+.model-card:active,
+.role-card:active {
+  transform: translateY(0) scale(0.985);
+  transition-duration: var(--dur-1);
+}
+
+/* Marque : la spirale tourne pendant qu'une action est en cours, et sert d'indicateur de chargement. */
+.brandmark.is-busy circle {
+  animation: iris-chase 1.5s linear infinite;
+  animation-delay: calc(var(--i) * 0.09s - 1.5s);
+}
+.brandmark.is-busy path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iris-breathe 1.5s ease-in-out infinite;
+}
+.icon-button.is-turning svg {
+  animation: refresh-turn 0.7s var(--ease-out);
+}
+
+/* Bascule de thème : le nouveau thème s'ouvre en cercle depuis le bouton. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 0.5s var(--ease-out);
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x, 100%) var(--reveal-y, 0%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--reveal-x, 100%) var(--reveal-y, 0%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

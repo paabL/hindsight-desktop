@@ -106,6 +106,10 @@ conversations remain readable in the generic catalog and document views.
 Settings. `⌘1…7` opens Overview, Memory, Knowledge, Search, Sources, Activity and
 Models respectively.
 
+Quick navigation lists every view, then a few actions: open another bank, switch
+between the light and dark themes, refresh the current view. Type a few letters,
+move with `↑` and `↓`, and press `Enter`.
+
 ## Preferences and updates
 
 The bank menu opens **Memory bank settings** for bank management and

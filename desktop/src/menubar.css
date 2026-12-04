@@ -9,8 +9,8 @@
 html {
   /* Même rayon que RADIUS dans src-tauri/src/panel.rs. */
   --menu-radius: 18px;
-  --menu-glass: rgb(20 28 35 / 0.82);
-  --menu-native-tint: rgb(18 26 33 / 0.5);
+  --menu-glass: rgb(15 18 25 / 0.82);
+  --menu-native-tint: rgb(13 16 22 / 0.5);
   --menu-rim: rgb(255 255 255 / 0.14);
   --menu-card: rgb(255 255 255 / 0.055);
   --menu-card-line: rgb(255 255 255 / 0.07);
@@ -21,15 +21,15 @@ html {
   background: transparent;
 }
 html[data-theme='light'] {
-  --menu-glass: rgb(244 248 250 / 0.86);
-  --menu-native-tint: rgb(246 249 251 / 0.55);
+  --menu-glass: rgb(246 247 249 / 0.86);
+  --menu-native-tint: rgb(247 248 250 / 0.55);
   --menu-rim: rgb(255 255 255 / 0.9);
   --menu-card: rgb(255 255 255 / 0.68);
-  --menu-card-line: rgb(16 40 56 / 0.07);
-  --menu-hover: rgb(16 40 56 / 0.055);
-  --menu-pressed: rgb(16 40 56 / 0.09);
-  --menu-divider: rgb(16 40 56 / 0.09);
-  --menu-track: rgb(16 40 56 / 0.09);
+  --menu-card-line: rgb(15 23 42 / 0.07);
+  --menu-hover: rgb(15 23 42 / 0.055);
+  --menu-pressed: rgb(15 23 42 / 0.09);
+  --menu-divider: rgb(15 23 42 / 0.09);
+  --menu-track: rgb(15 23 42 / 0.09);
 }
 html,
 body,
@@ -38,7 +38,7 @@ body,
   background: transparent;
 }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-family: var(--font);
   color: var(--ink);
   font-size: 13px;
   line-height: 1.35;
@@ -146,6 +146,13 @@ html[data-native='true'] .menu-panel {
   height: 28px;
   border-radius: 8px;
   color: var(--secondary);
+  transition:
+    background var(--dur-1) ease,
+    color var(--dur-1) ease,
+    transform var(--dur-1) ease;
+}
+.menu-icon-button:not(:disabled):active {
+  transform: scale(0.92);
 }
 .menu-icon-button:not(:disabled):hover {
   background: var(--menu-hover);
@@ -451,7 +458,7 @@ html[data-native='true'] .menu-panel {
   height: 100%;
   border-radius: inherit;
   background: var(--sage);
-  transition: width 0.4s ease;
+  transition: width 0.5s var(--ease-out);
 }
 
 /* Aujourd’hui : trois chiffres et la jauge du plafond */
@@ -491,7 +498,7 @@ html[data-native='true'] .menu-panel {
   font-variant-numeric: tabular-nums;
 }
 .menu-gauge > .menu-progress > span {
-  background: var(--accent);
+  background: linear-gradient(90deg, var(--brand-1), var(--brand-2));
 }
 .menu-gauge[data-level='1'] > .menu-progress > span {
   background: var(--amber);
@@ -517,20 +524,29 @@ html[data-native='true'] .menu-panel {
   border-radius: 9px;
   background: var(--menu-card);
   font-weight: 550;
+  transition:
+    transform var(--dur-1) ease,
+    box-shadow var(--dur-2) ease;
+}
+.menu-button:not(:disabled):active {
+  transform: scale(0.98);
 }
 .menu-button:not(:disabled):hover {
   background: var(--menu-hover);
 }
 .menu-button.primary {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: var(--primary-fill) border-box;
+  box-shadow: 0 6px 16px -8px var(--primary-glow);
+  color: #fff;
 }
 .menu-button.primary:not(:disabled):hover {
-  background: var(--accent-strong);
+  background: var(--primary-fill-hover) border-box;
 }
-.menu-button.primary.danger {
+.menu-button.primary.danger,
+.menu-button.primary.danger:not(:disabled):hover {
   background: var(--red);
+  box-shadow: none;
   color: #fff;
 }
 .menu-button.wide {

@@ -1,4 +1,14 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import {
+  memo,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -6,7 +16,6 @@ import {
   CheckCircle2,
   ChevronRight,
   FileText,
-  LoaderCircle,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -93,32 +102,142 @@ export function bankLabel(
   return (name && name !== id ? name : '') || alias || name || id;
 }
 
-export function Logo({ small = false }: { small?: boolean }) {
-  // La spirale Iris de l'icône de l'application, en une couleur : la même marque partout.
+// La spirale Iris de l'icône de l'application, avec ses couleurs : du violet au turquoise.
+const irisDots: [number, number, number, string][] = [
+  [99.64, 69.32, 5.6, '#9b6bff'],
+  [96.1, 55.49, 5.46, '#8f6dfc'],
+  [87.91, 43.81, 5.33, '#826ff9'],
+  [76.07, 35.89, 5.18, '#7671f6'],
+  [62.14, 32.95, 5.04, '#6873f3'],
+  [48.17, 35.57, 4.89, '#5b75f0'],
+  [36.38, 43.49, 4.73, '#4d77ed'],
+  [28.87, 55.51, 4.57, '#3e79e9'],
+  [27.16, 69.56, 4.4, '#2f7be6'],
+  [31.79, 82.9, 4.22, '#2d88e1'],
+  [41.99, 92.61, 4.04, '#2b96dc'],
+  [55.55, 96.24, 3.84, '#29a4d7'],
+  [69.05, 92.58, 3.64, '#27b3d1'],
+  [78.5, 82.36, 3.42, '#24c3cb'],
+];
+/** La marque. `busy` fait tourner la spirale : c'est aussi l'indicateur d'une action en cours. */
+export function Logo({ small = false, busy = false }: { small?: boolean; busy?: boolean }) {
+  const gradient = useId();
   return (
-    <span className={`brandmark ${small ? 'small' : ''}`} aria-hidden="true">
-      <svg viewBox="21 22 86 86" fill="currentColor">
-        <circle cx="99.64" cy="69.32" r="5.6" opacity="1.0" />
-        <circle cx="96.1" cy="55.49" r="5.46" opacity="0.96" />
-        <circle cx="87.91" cy="43.81" r="5.33" opacity="0.92" />
-        <circle cx="76.07" cy="35.89" r="5.18" opacity="0.88" />
-        <circle cx="62.14" cy="32.95" r="5.04" opacity="0.85" />
-        <circle cx="48.17" cy="35.57" r="4.89" opacity="0.81" />
-        <circle cx="36.38" cy="43.49" r="4.73" opacity="0.77" />
-        <circle cx="28.87" cy="55.51" r="4.57" opacity="0.73" />
-        <circle cx="27.16" cy="69.56" r="4.4" opacity="0.69" />
-        <circle cx="31.79" cy="82.9" r="4.22" opacity="0.65" />
-        <circle cx="41.99" cy="92.61" r="4.04" opacity="0.62" />
-        <circle cx="55.55" cy="96.24" r="3.84" opacity="0.58" />
-        <circle cx="69.05" cy="92.58" r="3.64" opacity="0.54" />
-        <circle cx="78.5" cy="82.36" r="3.42" opacity="0.5" />
+    <span
+      className={`brandmark ${small ? 'small' : ''} ${busy ? 'is-busy' : ''}`}
+      aria-hidden="true"
+    >
+      <svg viewBox="21 22 86 86">
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#5fb6ff" />
+            <stop offset="1" stopColor="#19c9b4" />
+          </linearGradient>
+        </defs>
+        {irisDots.map(([cx, cy, r, fill], index) => (
+          <circle
+            key={index}
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={fill}
+            style={{ '--i': index } as CSSProperties}
+          />
+        ))}
         <path
+          fill={`url(#${gradient})`}
           fillRule="evenodd"
           d="M46.64 69.32a12 12 0 1 0 24 0a12 12 0 1 0-24 0ZM53.48 69.32a5.16 5.16 0 1 0 10.32 0a5.16 5.16 0 1 0-10.32 0Z"
         />
       </svg>
     </span>
   );
+}
+
+/** Place l'indicateur glissant d'un groupe (onglets, barre latérale) sur son élément actif : sa position
+ * et sa taille vont dans des variables CSS, que la feuille de styles anime. Sans élément actif, l'attribut
+ * disparaît et la feuille retombe sur son rendu statique. */
+export function useSlidingIndicator(
+  ref: RefObject<HTMLElement | null>,
+  selector: string,
+  axis: 'x' | 'y' = 'x',
+) {
+  const place = useRef(() => {});
+  place.current = () => {
+    const container = ref.current;
+    if (!container) return;
+    const active = container.querySelector<HTMLElement>(selector);
+    if (!active || active.offsetParent !== container) {
+      container.removeAttribute('data-indicator');
+      return;
+    }
+    if (axis === 'x') {
+      container.style.setProperty('--ind-left', `${active.offsetLeft}px`);
+      container.style.setProperty('--ind-width', `${active.offsetWidth}px`);
+    } else {
+      container.style.setProperty('--ind-top', `${active.offsetTop}px`);
+      container.style.setProperty('--ind-height', `${active.offsetHeight}px`);
+    }
+    if (!container.hasAttribute('data-indicator')) {
+      // Première mise en place sans animation ; les suivantes glissent.
+      container.setAttribute('data-indicator', '');
+      requestAnimationFrame(() => {
+        if (container.hasAttribute('data-indicator'))
+          container.setAttribute('data-indicator', 'ready');
+      });
+    }
+  };
+  useLayoutEffect(() => place.current());
+  useEffect(() => {
+    const container = ref.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    // Fenêtre redimensionnée, police chargée, libellés traduits : l'indicateur suit sans glisser.
+    const observer = new ResizeObserver(() => {
+      container.removeAttribute('data-indicator');
+      place.current();
+    });
+    observer.observe(container);
+    for (const child of Array.from(container.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [ref]);
+}
+
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Un nombre qui compte jusqu'à sa valeur : depuis zéro à l'ouverture, depuis l'ancienne valeur ensuite. */
+export function AnimatedNumber({
+  value,
+  format = number,
+}: {
+  value: unknown;
+  format?: (n: unknown) => string;
+}) {
+  const target = typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const still = () => reducedMotion() || document.hidden;
+  const [shown, setShown] = useState<number | null>(() =>
+    target === null || still() ? target : 0,
+  );
+  const current = useRef(shown ?? 0);
+  useEffect(() => {
+    if (target === null || still() || current.current === target) {
+      current.current = target ?? 0;
+      setShown(target);
+      return;
+    }
+    const start = current.current;
+    const began = performance.now();
+    const whole = Number.isInteger(target) && Number.isInteger(start);
+    let frame = requestAnimationFrame(function tick(now) {
+      const progress = Math.min(1, (now - began) / 650);
+      const eased = 1 - (1 - progress) ** 4;
+      const between = start + (target - start) * eased;
+      current.current = progress === 1 ? target : whole ? Math.round(between) : between;
+      setShown(current.current);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return <>{format(target === null ? value : shown)}</>;
 }
 
 export function Button({
@@ -273,8 +392,10 @@ export function Tabs({
   onChange: (s: string) => void;
   items: { id: string; label: string; count?: number }[];
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(list, 'button.active');
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={list}>
       {items.map((item, index) => (
         <button
           type="button"
@@ -315,12 +436,15 @@ export function Modal({
   children,
   onClose,
   wide = false,
+  palette = false,
   subtitle,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   wide?: boolean;
+  /** Navigation rapide : en haut de la fenêtre, sans en-tête visible (le titre reste annoncé). */
+  palette?: boolean;
   subtitle?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -421,7 +545,7 @@ export function Modal({
     >
       <div
         ref={ref}
-        className={`modal ${wide ? 'wide' : ''}`}
+        className={`modal ${wide ? 'wide' : ''} ${palette ? 'palette' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -513,7 +637,7 @@ export const Markdown = memo(function Markdown({
 export function Loading() {
   return (
     <div className="loading-state" role="status">
-      <LoaderCircle className="spin" size={22} />
+      <Logo busy />
       <span>{tr('Chargement de votre mémoire…', 'Loading your memory…')}</span>
     </div>
   );

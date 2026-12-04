@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { PageProps, Row } from '../types';
 import {
+  AnimatedNumber,
   Badge,
   Button,
   CardHeader,
@@ -88,7 +89,7 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
         <Metric
           label={t('Faits en mémoire', 'Facts in memory')}
           // Même total que la page Faits (lu en direct) : observations comprises.
-          value={number(factTotal)}
+          value={<AnimatedNumber value={factTotal} />}
           note={t(
             `Dont ${number(observationTotal)} ${observationTotal > 1 ? 'observations' : 'observation'}`,
             `Including ${number(observationTotal)} ${observationTotal === 1 ? 'observation' : 'observations'}`,
@@ -98,7 +99,7 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
         />
         <Metric
           label={t('Documents', 'Documents')}
-          value={number(documentTotal)}
+          value={<AnimatedNumber value={documentTotal} />}
           note={
             // La liste est triée par dernière modification (retag, retraitement compris), comme « Mis à jour » dans Documents.
             recent[0]?.updated_at
@@ -114,7 +115,7 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
         />
         <Metric
           label={t('Liens', 'Links')}
-          value={number(stats.total_links)}
+          value={<AnimatedNumber value={stats.total_links} />}
           note={t('Entre les faits (statistiques du serveur)', 'Between facts (server statistics)')}
           icon={GitBranch}
           tone="blue"
@@ -146,6 +147,8 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
                     <span
                       style={{
                         width: `${Math.min(100, (count / (stats.total_nodes || 1)) * 100)}%`,
+                        // Une part infime reste visible : quelques faits ne sont pas « aucun fait ».
+                        minWidth: count ? 4 : 0,
                       }}
                     />
                   </div>
@@ -170,19 +173,25 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
             <div>
               <span className="status-dot warning" />
               <span>{t('En attente', 'Pending')}</span>
-              <strong>{number(operationCounts?.pending ?? stats.pending_operations)}</strong>
+              <strong>
+                <AnimatedNumber value={operationCounts?.pending ?? stats.pending_operations} />
+              </strong>
             </div>
             {operationCounts && (
               <div>
                 <span className="status-dot green" />
                 <span>{t('En cours', 'Processing')}</span>
-                <strong>{number(operationCounts.processing)}</strong>
+                <strong>
+                  <AnimatedNumber value={operationCounts.processing} />
+                </strong>
               </div>
             )}
             <div>
               <span className="status-dot red" />
               <span>{t('En échec', 'Failed')}</span>
-              <strong>{number(operationCounts?.failed ?? stats.failed_operations)}</strong>
+              <strong>
+                <AnimatedNumber value={operationCounts?.failed ?? stats.failed_operations} />
+              </strong>
             </div>
             <ConsolidationLine
               status={data.snapshot.consolidation}
