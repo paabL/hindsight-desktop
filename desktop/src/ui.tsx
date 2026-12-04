@@ -102,24 +102,27 @@ export function bankLabel(
   return (name && name !== id ? name : '') || alias || name || id;
 }
 
-// La spirale Iris de l'icône de l'application, avec ses couleurs : du violet au turquoise.
+// Le tourbillon Iris de l'icône de l'application, avec ses couleurs : deux bras identiques, face à face
+// autour de l'iris, qui vont du bleu au turquoise.
 const irisDots: [number, number, number, string][] = [
-  [99.64, 69.32, 5.6, '#9b6bff'],
-  [96.1, 55.49, 5.46, '#8f6dfc'],
-  [87.91, 43.81, 5.33, '#826ff9'],
-  [76.07, 35.89, 5.18, '#7671f6'],
-  [62.14, 32.95, 5.04, '#6873f3'],
-  [48.17, 35.57, 4.89, '#5b75f0'],
-  [36.38, 43.49, 4.73, '#4d77ed'],
-  [28.87, 55.51, 4.57, '#3e79e9'],
-  [27.16, 69.56, 4.4, '#2f7be6'],
-  [31.79, 82.9, 4.22, '#2d88e1'],
-  [41.99, 92.61, 4.04, '#2b96dc'],
-  [55.55, 96.24, 3.84, '#29a4d7'],
-  [69.05, 92.58, 3.64, '#27b3d1'],
-  [78.5, 82.36, 3.42, '#24c3cb'],
+  [98.44, 47.94, 6, '#2f63e0'],
+  [84.37, 33.78, 5.43, '#2972de'],
+  [67.68, 29.14, 4.87, '#2380db'],
+  [53.08, 32, 4.3, '#1e8fd9'],
+  [42.69, 39.17, 3.73, '#199dcb'],
+  [36.66, 47.8, 3.17, '#16aab9'],
+  [34.06, 55.98, 2.6, '#12b8a6'],
+  [29.56, 80.06, 6, '#2f63e0'],
+  [43.63, 94.22, 5.43, '#2972de'],
+  [60.32, 98.86, 4.87, '#2380db'],
+  [74.92, 96, 4.3, '#1e8fd9'],
+  [85.31, 88.83, 3.73, '#199dcb'],
+  [91.34, 80.2, 3.17, '#16aab9'],
+  [93.94, 72.02, 2.6, '#12b8a6'],
 ];
-/** La marque. `busy` fait tourner la spirale : c'est aussi l'indicateur d'une action en cours. */
+// Points par bras : ceux de même rang s'allument ensemble sur les deux bras, et le tourbillon reste symétrique.
+const irisArm = irisDots.length / 2;
+/** La marque. `busy` anime le tourbillon : c'est aussi l'indicateur d'une action en cours. */
 export function Logo({ small = false, busy = false }: { small?: boolean; busy?: boolean }) {
   const gradient = useId();
   return (
@@ -127,11 +130,11 @@ export function Logo({ small = false, busy = false }: { small?: boolean; busy?: 
       className={`brandmark ${small ? 'small' : ''} ${busy ? 'is-busy' : ''}`}
       aria-hidden="true"
     >
-      <svg viewBox="21 22 86 86">
+      <svg viewBox="21 21 86 86">
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5fb6ff" />
-            <stop offset="1" stopColor="#19c9b4" />
+            <stop offset="0" stopColor="#3f8ff0" />
+            <stop offset="1" stopColor="#12bfaa" />
           </linearGradient>
         </defs>
         {irisDots.map(([cx, cy, r, fill], index) => (
@@ -141,13 +144,13 @@ export function Logo({ small = false, busy = false }: { small?: boolean; busy?: 
             cy={cy}
             r={r}
             fill={fill}
-            style={{ '--i': index } as CSSProperties}
+            style={{ '--i': index % irisArm } as CSSProperties}
           />
         ))}
         <path
           fill={`url(#${gradient})`}
           fillRule="evenodd"
-          d="M46.64 69.32a12 12 0 1 0 24 0a12 12 0 1 0-24 0ZM53.48 69.32a5.16 5.16 0 1 0 10.32 0a5.16 5.16 0 1 0-10.32 0Z"
+          d="M52 64a12 12 0 1 0 24 0a12 12 0 1 0-24 0ZM58.84 64a5.16 5.16 0 1 0 10.32 0a5.16 5.16 0 1 0-10.32 0Z"
         />
       </svg>
     </span>
