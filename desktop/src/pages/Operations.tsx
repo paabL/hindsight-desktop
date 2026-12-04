@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Clock3, ListTodo, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import type { PageProps, PauseState, Row } from '../types';
 import {
+  AnimatedNumber,
   Badge,
   Button,
   Empty,
@@ -130,17 +131,23 @@ export default function Operations({
       <div className="operations-summary">
         <div>
           <span className="status-dot warning" />
-          <strong>{count('pending')}</strong>
+          <strong>
+            <AnimatedNumber value={count('pending')} />
+          </strong>
           <span>{t('en attente', 'pending')}</span>
         </div>
         <div>
           <span className="status-dot green" />
-          <strong>{count('processing')}</strong>
+          <strong>
+            <AnimatedNumber value={count('processing')} />
+          </strong>
           <span>{t('en cours', 'processing')}</span>
         </div>
         <div>
           <span className="status-dot red" />
-          <strong>{count('failed')}</strong>
+          <strong>
+            <AnimatedNumber value={count('failed')} />
+          </strong>
           <span>{t('en échec', 'failed')}</span>
         </div>
         {!data.counts && (

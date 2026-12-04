@@ -470,7 +470,7 @@ function ChangeRow({
         {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
         <span className="change-row-badges">
           {change.kind === 'created' && <Badge tone="sage">{t('Créée', 'Created')}</Badge>}
-          {change.kind === 'updated' && <Badge tone="accent">{t('Mise à jour', 'Updated')}</Badge>}
+          {change.kind === 'updated' && <Badge tone="blue">{t('Mise à jour', 'Updated')}</Badge>}
           {removed.length > 0 && (
             <Badge tone="amber">
               {t(

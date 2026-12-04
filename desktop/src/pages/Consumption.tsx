@@ -1,5 +1,5 @@
 import { translate as t, useI18n } from '../i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
   Activity,
   BarChart3,
@@ -17,6 +17,7 @@ import type { PageProps, PauseState, Row } from '../types';
 import { nativeSystemMessage } from '../native-messages';
 import { serverFunctionLabel } from '../server-functions';
 import {
+  AnimatedNumber,
   Button,
   CardHeader,
   Empty,
@@ -277,7 +278,7 @@ export default function Consumption({ data, run, busy, notify }: PageProps) {
         />
         <Metric
           label={t('Appels aujourd’hui', 'Calls today')}
-          value={number(today.calls)}
+          value={<AnimatedNumber value={today.calls} />}
           note={t('Toutes les banques', 'All memory banks')}
           icon={Activity}
           tone="sage"
@@ -338,7 +339,13 @@ export default function Consumption({ data, run, busy, notify }: PageProps) {
                     <div className="bar-column" key={bar.key}>
                       <span
                         className="chart-bar"
-                        style={{ height: `${Math.max(2, (bar.tokens / peak) * 100)}%` }}
+                        style={
+                          {
+                            // Hauteur en pixels entiers : toutes les barres tombent sur la même ligne de base.
+                            height: `round(${Math.max(2, (bar.tokens / peak) * 100)}%, 1px)`,
+                            '--i': i,
+                          } as CSSProperties
+                        }
                         title={`${bar.label}: ${number(bar.tokens)} ${t('jetons', 'tokens')}, ${bar.calls} ${t('appels', 'calls')}`}
                       />
                       <small>

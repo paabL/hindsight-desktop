@@ -5,16 +5,58 @@ Tauri. The former SwiftUI targets and stub-based UI checks have been removed.
 
 ## Visual design
 
-- Cool surfaces with petroleum blue, eucalyptus, and indigo accents distinguish
-  navigation, categories, and status.
-- System typography, clear hierarchy, subtle borders, and restrained corner radii.
-- Amber identifies decision steps and pending states; color communicates function
-  or status rather than decoration. Status text remains available alongside color.
+The interface uses a calm lagoon palette, teal to blue, the cool side of the Iris
+spiral of the app icon. Everything else stays quiet so the content leads.
+
+- Neutral, slightly blue surfaces, hairline borders and a 14 px card radius. Cards
+  are separated by space, not by decoration.
+- One gradient, teal to blue, is reserved for the single primary action of a
+  page, the active marker in the sidebar and tabs, and progress and chart fills.
+  A page never shows two gradient buttons. The sidebar logo keeps the icon's own
+  colors.
+- Teal is the accent of links, selection and focus. It never states a status:
+  a type or a state uses a functional color.
+- Functional colors keep their meaning: green for done or running, amber for
+  decision steps and pending states, red for failures. Status text remains
+  available alongside color. Text and controls meet WCAG AA in both themes.
+- System typography with a clear hierarchy and tabular figures for numbers.
 - Dark and light themes, with the choice saved on the device.
 - Source data, provenance, and processing status take priority.
 
-Design tokens live in `desktop/src/tokens.css`. Shared buttons, cards, badges,
-errors, dialogs, and typography live in `desktop/src/ui.tsx`.
+Design tokens (colors, radii, shadows, durations and easings) live in
+`desktop/src/tokens.css`. The stylesheet is split by layer under
+`desktop/src/styles/`: `base.css` (elements), `shell.css` (sidebar, top bar, tabs),
+`components.css` (shared components), `pages.css` (one section per view) and
+`motion.css` (keyframes and motion rules). `desktop/src/styles.css` only imports
+them in that order. Shared buttons, cards, badges, errors, dialogs, and typography
+live in `desktop/src/ui.tsx`. The menu bar panel has its own sheet,
+`desktop/src/menubar.css`, built on the same tokens.
+
+## Motion and feedback
+
+Motion answers a gesture or shows where something came from; nothing moves on its
+own to decorate. Durations stay between 120 and 500 ms.
+
+- **Navigation**: the active marker slides between sidebar entries, tabs and
+  segmented controls (`useSlidingIndicator` in `ui.tsx`); the blocks of a view rise
+  in one after the other; the top bar gains a hairline once the page scrolls.
+- **Numbers and bars**: counters count up to their value (`AnimatedNumber`), and
+  progress and chart bars grow from their baseline.
+- **Controls**: buttons press in, switches and checkboxes animate, row arrows nudge
+  on hover, cards that lead somewhere lift and a soft light follows the pointer.
+- **Activity**: the Iris spiral in the sidebar lights up dot by dot while an action
+  runs, and serves as the loading indicator; the connection dot pulses while
+  connected; the refresh icon turns once per click.
+- **Messages**: a toast springs in, shows the time it has left, waits while the
+  pointer is over it and fades out.
+- **Theme**: the new theme opens as a circle from the button that switched it
+  (View Transitions), with a plain switch where that API is missing.
+
+All of it is disabled when the system asks to reduce motion. A new animation goes
+in `motion.css` and must leave the element in its final state when it does not run:
+the content of a view never depends on an animation to become visible, except the
+entry of a view itself, which WebKit holds while the window is hidden and plays
+when it appears.
 
 ## Simple by default, fine control kept
 
@@ -57,7 +99,9 @@ click returns to its last selected tab. The Settings shortcut opens Application.
 particular, `#memory` still opens Memory behavior, while `#facts` opens the
 bank's facts; `#sources` and `#documents` both open Documents. `#model-settings` opens Models without requiring a bank; `#models` still opens Knowledge. Browser back and forward update the view and active group together.
 The command palette lists every view and searches group and view names without
-requiring accents.
+requiring accents. Below the views it offers actions: open another bank, switch
+the theme and refresh the current view. `↑`/`↓` move through the results and
+`Enter` opens the highlighted one.
 
 A banner under the top bar says when the server only allows consultation (reads
 only, every write disabled) and when processing is paused, with where to resume it.

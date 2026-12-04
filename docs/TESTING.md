@@ -96,11 +96,12 @@ not a user's server or local folder.
 
 ### Public screenshots
 
-From `desktop/`, run `npm run docs:screenshots`. This captures Models, Sources and
-account indicators into `docs/images/` using the real frontend, fictional fixtures
-and a mocked native host. External page requests are blocked. No installed app,
-account, memory folder or real server is accessed. Inspect all resulting images
-before publishing. The i18n regression keeps its Overview capture in
+From `desktop/`, run `npm run docs:screenshots`. This captures Overview (both
+themes, for the README), Models, Sources and account indicators into
+`docs/images/` using the real frontend, fictional fixtures and a mocked native
+host. Captures run with reduced motion, so counters and bars show their final
+value. External page requests are blocked. No installed app, account, memory
+folder or real server is accessed. Inspect all resulting images before publishing. The i18n regression keeps its Overview capture in
 `desktop/screenshots/overview-i18n.png` and does not overwrite the README image.
 
 Browser tests do not verify native Tauri dialogs or macOS permissions. Check those

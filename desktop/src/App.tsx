@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Activity,
   ArrowLeft,
@@ -61,6 +62,7 @@ import {
   bankLabel,
   number,
   shortName,
+  useSlidingIndicator,
 } from './ui';
 import Sources from './pages/Sources';
 import { mergeSourceSnapshot } from './source-snapshot';
@@ -206,6 +208,109 @@ class PageBoundary extends Component<{ children: ReactNode }, { error: boolean }
   }
 }
 
+/** Onglets des vues d'un groupe : un sélecteur segmenté dont la pastille glisse d'une vue à l'autre. */
+function ViewTabs({
+  label,
+  views,
+  route,
+  names,
+  navigate,
+}: {
+  label: string;
+  views: readonly Section[];
+  route: Section;
+  names: (id: Section) => string | undefined;
+  navigate: (id: Section) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(list, 'button.active');
+  return (
+    <div className="tabs workspace-tabs" role="tablist" aria-label={label} ref={list}>
+      {views.map((id, index, items) => (
+        <button
+          key={id}
+          id={`view-tab-${id}`}
+          type="button"
+          role="tab"
+          aria-selected={route === id}
+          aria-controls={`view-panel-${id}`}
+          tabIndex={route === id ? 0 : -1}
+          className={route === id ? 'active' : ''}
+          onClick={() => navigate(id)}
+          onKeyDown={(event) => {
+            let next = index;
+            if (event.key === 'ArrowRight') next = (index + 1) % items.length;
+            else if (event.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = items.length - 1;
+            else return;
+            event.preventDefault();
+            navigate(items[next]);
+            requestAnimationFrame(() =>
+              document.getElementById(`view-tab-${items[next]}`)?.focus(),
+            );
+          }}
+        >
+          {names(id)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const toastTime = 9500;
+/** Message passager : il entre avec un léger rebond, décompte son temps sous le texte, attend tant que le
+ * pointeur est dessus, puis s'efface. */
+function Toast({ message, onClose }: { message: string | null; onClose: () => void }) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(message);
+  const [paused, setPaused] = useState(false);
+  const remaining = useRef(toastTime);
+  useEffect(() => {
+    remaining.current = toastTime;
+    if (message) {
+      setShown(message);
+      return;
+    }
+    setPaused(false);
+    const timeout = setTimeout(() => setShown(null), 200);
+    return () => clearTimeout(timeout);
+  }, [message]);
+  useEffect(() => {
+    if (!message || paused) return;
+    const started = Date.now();
+    const timeout = setTimeout(onClose, remaining.current);
+    return () => {
+      clearTimeout(timeout);
+      remaining.current = Math.max(1500, remaining.current - (Date.now() - started));
+    };
+  }, [message, paused, onClose]);
+  if (!shown) return null;
+  return (
+    <div
+      key={shown}
+      className={`toast ${message ? '' : 'leaving'}`}
+      role="status"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <Logo small />
+      <span>{nativeSystemMessage(shown)}</span>
+      <IconButton icon={X} label={t('Fermer le message', 'Dismiss message')} onClick={onClose} />
+    </div>
+  );
+}
+
+/** Fait tourner une fois l'icône d'un bouton (actualiser) : le geste a une réponse immédiate. */
+function turnOnce(button: HTMLElement) {
+  button.classList.remove('is-turning');
+  void button.offsetWidth;
+  button.classList.add('is-turning');
+  button.addEventListener('animationend', () => button.classList.remove('is-turning'), {
+    once: true,
+  });
+}
+
 export default function App() {
   const { t } = useI18n();
   const localize = <T extends { id: Section; label: string; english?: string }>(item: T) => ({
@@ -232,6 +337,11 @@ export default function App() {
   lastViewsRef.current = lastViews;
   const [command, setCommand] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
+  const [commandIndex, setCommandIndex] = useState(0);
+  const commandResults = useRef<HTMLDivElement>(null);
+  const sidebarScroll = useRef<HTMLDivElement>(null);
+  useSlidingIndicator(sidebarScroll, '.nav-item.active', 'y');
+  const [scrolled, setScrolled] = useState(false);
   const [bankMenu, setBankMenu] = useState(false);
   const [typed, setTyped] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -249,7 +359,48 @@ export default function App() {
   const sourceKey = (app: Snapshot['app']) =>
     `${app.serverURL}|${app.bank || ''}|${app.folder || ''}`;
   const notify = useCallback((message: string) => setToast(message), []);
+  const closeToast = useCallback(() => setToast(null), []);
   const busy = busyCount > 0;
+  // La spirale de la marque tourne pendant une action, et finit son tour même si l'action est brève.
+  const [spinning, setSpinning] = useState(false);
+  useEffect(() => {
+    if (busy) {
+      setSpinning(true);
+      return;
+    }
+    const timeout = setTimeout(() => setSpinning(false), 900);
+    return () => clearTimeout(timeout);
+  }, [busy]);
+  /** Change de thème : le nouveau s'ouvre en cercle depuis le bouton, là où le moteur web le permet. */
+  const switchTheme = useCallback((next: string, origin?: HTMLElement | null) => {
+    const root = document.documentElement;
+    type Transition = Partial<
+      Record<'ready' | 'finished' | 'updateCallbackDone', Promise<unknown>>
+    >;
+    const transition = (
+      document as Document & { startViewTransition?: (update: () => void) => Transition }
+    ).startViewTransition;
+    if (
+      !transition ||
+      root.dataset.theme === next ||
+      document.hidden ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTheme(next);
+      return;
+    }
+    const rect = origin?.getBoundingClientRect();
+    root.style.setProperty('--reveal-x', `${rect ? rect.left + rect.width / 2 : innerWidth}px`);
+    root.style.setProperty('--reveal-y', `${rect ? rect.top + rect.height / 2 : 0}px`);
+    const started = transition.call(document, () => {
+      root.dataset.theme = next;
+      flushSync(() => setTheme(next));
+    });
+    // Le moteur peut renoncer à l'effet (page trop occupée, fenêtre masquée entre-temps) : le thème est
+    // appliqué quand même, il n'y a rien à signaler.
+    for (const step of [started?.ready, started?.finished, started?.updateCallbackDone])
+      step?.catch(() => {});
+  }, []);
   // Bandeau : ce que la pause suspend vraiment (envois, consolidations, régénérations), un worker serveur
   // arrêté à part, et les banques dont la consolidation automatique n'a pas encore pu être coupée.
   const pauseState = snapshot.app.pause;
@@ -537,11 +688,20 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('hindsight-desktop-theme-v2', theme);
   }, [theme]);
+  // Une lueur suit le pointeur sur les cartes qui mènent quelque part (chiffres clés, connaissances).
   useEffect(() => {
-    if (!toast) return;
-    const timeout = setTimeout(() => setToast(null), 9500);
-    return () => clearTimeout(timeout);
-  }, [toast]);
+    const move = (event: PointerEvent) => {
+      const card = (event.target as Element | null)?.closest?.<HTMLElement>(
+        '.metric-link, .model-card, .role-card',
+      );
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+    };
+    document.addEventListener('pointermove', move, { passive: true });
+    return () => document.removeEventListener('pointermove', move);
+  }, []);
   useEffect(() => {
     setTyped('');
   }, [snapshot.confirmations[0]?.id]);
@@ -550,6 +710,8 @@ export default function App() {
       if (!(event.metaKey || event.ctrlKey)) return;
       if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setCommandQuery('');
+        setCommandIndex(0);
         setCommand((open) => !open);
       } else if (event.key === ',') {
         event.preventDefault();
@@ -656,6 +818,63 @@ export default function App() {
   }
   const searchText = (value: string) =>
     value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+  // Navigation rapide : les vues, puis quelques actions (autre banque, thème, actualiser). ↑ ↓ parcourent
+  // l'ensemble, Entrée ouvre.
+  const commandViews = sections
+    .filter((s) => searchText(sectionName(s)).includes(searchText(commandQuery)))
+    .map(({ id, icon, label }) => {
+      const shortcut = primary.findIndex((item) => item.id === id) + 1;
+      return {
+        key: id as string,
+        icon,
+        label: sectionName({ id, label }),
+        hint: shortcut ? `⌘${shortcut}` : id === 'settings' ? '⌘ ,' : '',
+        run: () => navigate(id),
+      };
+    });
+  const commandActions = [
+    ...snapshot.app.banks
+      .filter((b) => b.bank_id !== snapshot.app.bank)
+      .map((b) => ({
+        key: `bank-${b.bank_id}`,
+        icon: Database,
+        label: `${t('Ouvrir la banque', 'Open memory bank')} ${bankLabel(b)}`,
+        hint: '',
+        run: () => {
+          setCommand(false);
+          void run('bank.select', { id: b.bank_id });
+        },
+      })),
+    {
+      key: 'theme',
+      icon: theme === 'dark' ? Sun : Moon,
+      label:
+        theme === 'dark'
+          ? t('Passer au thème clair', 'Switch to light theme')
+          : t('Passer au thème sombre', 'Switch to dark theme'),
+      hint: '',
+      run: () => {
+        setCommand(false);
+        switchTheme(theme === 'dark' ? 'light' : 'dark');
+      },
+    },
+    {
+      key: 'refresh',
+      icon: RefreshCw,
+      label: t('Actualiser cette vue', 'Refresh this view'),
+      hint: '⌘R',
+      run: () => {
+        setCommand(false);
+        void refresh({ explicit: true });
+      },
+    },
+  ].filter((action) => searchText(action.label).includes(searchText(commandQuery)));
+  const commandItems = [...commandViews, ...commandActions];
+  const commandActive = Math.min(commandIndex, commandItems.length - 1);
+  useEffect(() => {
+    if (command)
+      commandResults.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
+  }, [command, commandActive, commandQuery]);
   const confirmation = snapshot.confirmations[0];
   const needsBank = !['sources', 'settings', 'server', 'model-settings', 'consumption'].includes(
     route,
@@ -775,7 +994,7 @@ export default function App() {
             demo={demo}
             setDemo={changeDemo}
             theme={theme}
-            setTheme={setTheme}
+            setTheme={switchTheme}
             busy={busy}
           />
         );
@@ -786,9 +1005,9 @@ export default function App() {
     <div className={`app-shell host-${host.toLowerCase()}`}>
       <aside className="sidebar">
         <div className="window-drag" data-tauri-drag-region />
-        <div className="sidebar-scroll">
+        <div className="sidebar-scroll" ref={sidebarScroll}>
           <div className="brand">
-            <Logo />
+            <Logo busy={spinning} />
             <div>
               <strong>Hindsight</strong>
             </div>
@@ -919,7 +1138,7 @@ export default function App() {
           </div>
         </div>
       </aside>
-      <main className="main-shell">
+      <main className={`main-shell ${scrolled ? 'is-scrolled' : ''}`}>
         <header className="topbar" data-tauri-drag-region>
           <div className="breadcrumb">
             {/* Pages globales (réglages, serveur, consommation) : pas de banque dans le fil d’Ariane. */}
@@ -954,6 +1173,7 @@ export default function App() {
               className="command-trigger"
               onClick={() => {
                 setCommandQuery('');
+                setCommandIndex(0);
                 setCommand(true);
               }}
             >
@@ -968,13 +1188,18 @@ export default function App() {
                   ? t('Activer le thème clair', 'Use light theme')
                   : t('Activer le thème sombre', 'Use dark theme')
               }
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={(event) =>
+                switchTheme(theme === 'dark' ? 'light' : 'dark', event.currentTarget)
+              }
             />
             <IconButton
               icon={RefreshCw}
               label={t('Actualiser la vue', 'Refresh view')}
               disabled={busy}
-              onClick={() => void refresh({ explicit: true })}
+              onClick={(event) => {
+                turnOnce(event.currentTarget);
+                void refresh({ explicit: true });
+              }}
             />
           </div>
         </header>
@@ -1001,47 +1226,23 @@ export default function App() {
             </button>
           </div>
         ) : null}
-        <div className="page-scroll">
+        <div
+          className="page-scroll"
+          onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 2)}
+        >
           <div className="page-content">
             {views && (
-              <div
-                className="tabs workspace-tabs"
-                role="tablist"
-                aria-label={t(views.label, views.english)}
-              >
-                {views.views.map((id, index, items) => (
-                  <button
-                    key={id}
-                    id={`view-tab-${id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={route === id}
-                    aria-controls={`view-panel-${id}`}
-                    tabIndex={route === id ? 0 : -1}
-                    className={route === id ? 'active' : ''}
-                    onClick={() => navigate(id)}
-                    onKeyDown={(event) => {
-                      let next = index;
-                      if (event.key === 'ArrowRight') next = (index + 1) % items.length;
-                      else if (event.key === 'ArrowLeft')
-                        next = (index - 1 + items.length) % items.length;
-                      else if (event.key === 'Home') next = 0;
-                      else if (event.key === 'End') next = items.length - 1;
-                      else return;
-                      event.preventDefault();
-                      navigate(items[next]);
-                      requestAnimationFrame(() =>
-                        document.getElementById(`view-tab-${items[next]}`)?.focus(),
-                      );
-                    }}
-                  >
-                    {sections.find((section) => section.id === id)?.label}
-                  </button>
-                ))}
-              </div>
+              <ViewTabs
+                label={t(views.label, views.english)}
+                views={views.views}
+                route={route}
+                names={(id) => sections.find((section) => section.id === id)?.label}
+                navigate={navigate}
+              />
             )}
             <div
               id={`view-panel-${route}`}
+              className="page-view"
               role={views ? 'tabpanel' : undefined}
               aria-labelledby={views ? `view-tab-${route}` : undefined}
               tabIndex={views ? 0 : undefined}
@@ -1055,41 +1256,98 @@ export default function App() {
           </div>
         </div>
       </main>
-      {toast && (
-        <div className="toast" role="status">
-          <span>{nativeSystemMessage(toast)}</span>
-          <IconButton
-            icon={X}
-            label={t('Fermer le message', 'Dismiss message')}
-            onClick={() => setToast(null)}
-          />
-        </div>
-      )}
+      <Toast message={toast} onClose={closeToast} />
       {command && (
         <Modal
+          palette
           title={t('Un raccourci vers votre mémoire', 'A shortcut to your memory')}
           onClose={() => setCommand(false)}
         >
           <div className="command-search input-with-icon">
-            <Search size={20} />
+            <Search size={19} />
             <input
               autoFocus
               value={commandQuery}
-              onChange={(e) => setCommandQuery(e.target.value)}
+              onChange={(e) => {
+                setCommandQuery(e.target.value);
+                setCommandIndex(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || !commandItems.length) return;
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  const step = event.key === 'ArrowDown' ? 1 : -1;
+                  setCommandIndex(
+                    (commandActive + step + commandItems.length) % commandItems.length,
+                  );
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commandItems[commandActive]?.run();
+                }
+              }}
               placeholder={t('Où souhaitez-vous aller ?', 'Where would you like to go?')}
               aria-label={t('Rechercher une vue', 'Find a view')}
             />
           </div>
-          <div className="command-list">
-            {sections
-              .filter((s) => searchText(sectionName(s)).includes(searchText(commandQuery)))
-              .map(({ id, icon: Icon, label }) => (
-                <button key={id} onClick={() => navigate(id)}>
-                  <Icon size={18} />
-                  <span>{sectionName({ id, label })}</span>
-                  <ArrowRight size={15} />
-                </button>
-              ))}
+          <div className="command-results" ref={commandResults}>
+            {commandViews.length > 0 && (
+              <>
+                <div className="command-group">{t('Vues', 'Views')}</div>
+                <div className="command-list">
+                  {commandViews.map(({ key, icon: Icon, label, hint, run }, index) => (
+                    <button
+                      key={key}
+                      data-active={index === commandActive ? '' : undefined}
+                      onMouseMove={() => setCommandIndex(index)}
+                      onClick={run}
+                    >
+                      <Icon size={17} strokeWidth={1.7} />
+                      <span>{label}</span>
+                      {hint ? <kbd>{hint}</kbd> : <ArrowRight size={15} />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {commandActions.length > 0 && (
+              <>
+                <div className="command-group">{t('Actions', 'Actions')}</div>
+                <div className="command-actions">
+                  {commandActions.map(({ key, icon: Icon, label, hint, run }, index) => (
+                    <button
+                      key={key}
+                      data-active={commandViews.length + index === commandActive ? '' : undefined}
+                      onMouseMove={() => setCommandIndex(commandViews.length + index)}
+                      onClick={run}
+                    >
+                      <Icon size={17} strokeWidth={1.7} />
+                      <span>{label}</span>
+                      {hint ? <kbd>{hint}</kbd> : <ArrowRight size={15} />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {!commandItems.length && (
+              <p className="command-empty">
+                {t('Aucune vue ni action à ce nom.', 'No view or action by that name.')}
+              </p>
+            )}
+          </div>
+          <div className="command-footer" aria-hidden="true">
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd>
+              {t('Parcourir', 'Browse')}
+            </span>
+            <span>
+              <kbd>↵</kbd>
+              {t('Ouvrir', 'Open')}
+            </span>
+            <span>
+              <kbd>esc</kbd>
+              {t('Fermer', 'Close')}
+            </span>
           </div>
         </Modal>
       )}
@@ -1232,7 +1490,7 @@ function Settings({
   demo: boolean;
   setDemo: (value: boolean) => void;
   theme: string;
-  setTheme: (value: string) => void;
+  setTheme: (value: string, origin?: HTMLElement | null) => void;
   busy: boolean;
 }) {
   const { t, language, setLanguage } = useI18n();
@@ -1290,7 +1548,7 @@ function Settings({
             <button
               key={id}
               className={theme === id ? 'selected' : ''}
-              onClick={() => setTheme(id)}
+              onClick={(event) => setTheme(id, event.currentTarget)}
             >
               <div className={`theme-preview ${id}`}>
                 <i />

@@ -31,4 +31,4 @@ disclosing exploit details or sensitive data. Ordinary bugs belong in
 
 There is no guaranteed response time. Vulnerabilities in the Hindsight server
 should also be reported through the upstream project's
-[security policy](https://github.com/vectorize-io/hindsight/security/policy).
+[security policy](https://github.com/hindsightai/hindsight/security/policy).

@@ -1,0 +1,770 @@
+/* Coque de la fenêtre : barre latérale, barre du haut, zone de page, onglets de groupe. */
+.app-shell {
+  display: flex;
+  height: 100%;
+  min-width: 840px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+/* Barre latérale */
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+  overflow: hidden;
+}
+.window-drag {
+  height: 42px;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+}
+/* Les contrôles natifs de la fenêtre restent au-dessus de la barre latérale, qui défile à part. */
+.sidebar-scroll {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -12px;
+  padding-inline: 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 18px;
+}
+.brand > div {
+  display: flex;
+  flex-direction: column;
+}
+.brand strong {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.brandmark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+}
+.brandmark svg {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+}
+.brandmark.small,
+.brandmark.small svg {
+  width: 18px;
+  height: 18px;
+}
+.brandmark circle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Banque choisie */
+.workspace-wrapper {
+  position: relative;
+  margin-bottom: 18px;
+}
+.workspace-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 11px;
+  text-align: left;
+}
+.workspace-switch:hover,
+.workspace-switch[aria-expanded='true'] {
+  background: var(--hover);
+}
+.workspace-switch:active {
+  transform: scale(0.985);
+}
+.workspace-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--primary-ink);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 6px 14px -8px var(--primary-glow);
+}
+.workspace-switch > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+  flex: 1;
+}
+.workspace-switch strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.workspace-switch small {
+  font-size: var(--text-xs);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.workspace-switch > svg {
+  color: var(--faint);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.workspace-switch[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.menu-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  cursor: default;
+}
+.bank-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--shadow-popup);
+  z-index: 41;
+  transform-origin: 50% 0;
+  animation: pop-in var(--dur-2) var(--ease-out);
+}
+.bank-menu .eyebrow {
+  display: block;
+  margin: 6px 9px 6px;
+}
+.bank-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 8px;
+  font-size: var(--text-md);
+  text-align: left;
+  color: var(--secondary);
+}
+.bank-menu button > svg:first-child {
+  color: var(--faint);
+}
+.bank-menu button > svg:last-child:not(:first-child) {
+  color: var(--accent);
+}
+.bank-menu button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.bank-menu button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.bank-menu p {
+  padding: 8px 9px;
+}
+/* Les deux raccourcis vers les réglages de la banque, sous un filet. */
+.bank-menu button:nth-last-child(2) {
+  position: relative;
+  margin-top: 11px;
+}
+.bank-menu button:nth-last-child(2)::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: -6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* Navigation */
+.sidebar-label {
+  padding: 0 10px 7px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--faint);
+}
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+  z-index: 1;
+}
+.nav-item > svg {
+  width: 17px;
+  height: 17px;
+  opacity: 0.82;
+  transition:
+    color var(--dur-1) ease,
+    transform var(--dur-3) var(--ease-spring);
+}
+.nav-item > span:first-of-type {
+  flex: 1;
+}
+.nav-item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.nav-item:active > svg {
+  transform: scale(0.86);
+}
+.nav-item.active {
+  color: var(--ink);
+}
+.nav-item.active > svg {
+  color: var(--accent);
+  opacity: 1;
+}
+/* Sans mesure (avant le premier rendu), la ligne active porte elle-même son fond. */
+.sidebar-scroll:not([data-indicator]) .nav-item.active {
+  background: var(--nav-active);
+}
+.sidebar-scroll[data-indicator] .nav-item.active:hover {
+  background: transparent;
+}
+/* Indicateur glissant : un fond et un trait de marque, placés sur la ligne active. */
+.sidebar-scroll[data-indicator]::before,
+.sidebar-scroll[data-indicator]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  transform: translateY(var(--ind-top, 0px));
+}
+.sidebar-scroll[data-indicator]::before {
+  left: 12px;
+  right: 12px;
+  height: var(--ind-height, 34px);
+  border-radius: 9px;
+  background: var(--nav-active);
+  box-shadow: var(--shadow-tiny);
+}
+.sidebar-scroll[data-indicator]::after {
+  left: 3px;
+  width: 3px;
+  height: 16px;
+  margin-top: calc((var(--ind-height, 34px) - 16px) / 2);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--brand-1), var(--brand-2));
+}
+/* Le menu des banques recouvre la navigation : le trait de marque s'efface le temps du choix. */
+.sidebar-scroll:has(.bank-menu)::after {
+  opacity: 0;
+}
+.sidebar-scroll[data-indicator='ready']::before,
+.sidebar-scroll[data-indicator='ready']::after {
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    height var(--dur-2) var(--ease-out);
+}
+.nav-item kbd {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity var(--dur-2) ease;
+}
+.nav-item:hover kbd,
+.nav-item.active kbd {
+  opacity: 0.75;
+}
+.sidebar-bottom {
+  margin-top: auto;
+  padding: 24px 0 12px;
+}
+/* Ce qui vaut pour tout le serveur, sous un trait discret. */
+.sidebar-general {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.connection-footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 12px 6px 0 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.connection-footer > div {
+  flex: 1;
+  min-width: 0;
+}
+.connection-footer strong {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 550;
+}
+.connection-footer div > span {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--faint);
+}
+.connection-footer .icon-button {
+  width: 26px;
+  height: 26px;
+}
+.connection-footer .icon-button svg {
+  width: 13px;
+}
+.connection-footer .status-dot.green {
+  animation: live-pulse 2.8s ease-out infinite;
+}
+.status-dot {
+  --dot: var(--faint);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.status-dot.green {
+  --dot: var(--sage);
+}
+.status-dot.warning {
+  --dot: var(--amber);
+}
+.status-dot.red {
+  --dot: var(--red);
+}
+
+/* Barre du haut */
+.main-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: var(--canvas);
+}
+.topbar {
+  position: relative;
+  z-index: 5;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 52px;
+  padding: 0 28px 0 40px;
+  -webkit-app-region: drag;
+  background: var(--canvas);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--dur-2) ease;
+}
+.main-shell.is-scrolled .topbar {
+  border-bottom-color: var(--line);
+}
+.breadcrumb {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--faint);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.breadcrumb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb strong {
+  font-weight: 500;
+  color: var(--secondary);
+}
+.breadcrumb > svg {
+  color: var(--faint);
+  opacity: 0.5;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+.command-trigger {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 30px;
+  margin-right: 4px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--faint);
+  font-size: var(--text-sm);
+}
+.command-trigger:hover {
+  border-color: var(--line-strong);
+  color: var(--secondary);
+}
+.command-trigger:active {
+  transform: scale(0.98);
+}
+.command-trigger > span {
+  padding-right: 36px;
+}
+.command-trigger kbd {
+  line-height: 17px;
+}
+.topbar-actions > .icon-button {
+  width: 30px;
+  height: 30px;
+}
+.topbar-actions > .icon-button svg {
+  width: 15px;
+}
+.demo-badge,
+.preview-badge {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-right: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--amber-line);
+  border-radius: 999px;
+  background: var(--amber-light);
+  color: var(--amber-ink);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.demo-badge:hover,
+.preview-badge:hover {
+  border-color: var(--amber);
+}
+.demo-badge > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.top-loading {
+  position: absolute;
+  top: 51px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  z-index: 20;
+  pointer-events: none;
+}
+.top-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--brand-1), var(--brand-3), transparent);
+  animation: loading-bar 1.25s var(--ease-in-out) infinite;
+}
+.pause-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 28px 8px 40px;
+  border-bottom: 1px solid var(--amber-line);
+  background: var(--amber-light);
+  color: var(--amber-ink);
+  font-size: var(--text-sm);
+  animation: banner-in var(--dur-3) var(--ease-out);
+}
+.pause-banner > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.pause-banner button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-weight: 550;
+}
+.pause-banner button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+}
+
+/* Zone de page */
+.page-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.page-content {
+  display: flex;
+  flex-direction: column;
+  max-width: 1360px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 18px 40px 0;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+  margin-bottom: 26px;
+}
+.page-header h1 {
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  letter-spacing: -0.026em;
+}
+.page-header p {
+  max-width: 690px;
+  margin-top: 7px;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.page-header .eyebrow {
+  display: block;
+  margin-bottom: 8px;
+}
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--faint);
+}
+
+/* Onglets : un trait glisse sous l'onglet choisi. */
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 24px;
+  flex-shrink: 0;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs button {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 11px 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tabs button:hover {
+  color: var(--ink);
+}
+.tabs button.active {
+  color: var(--ink);
+}
+.tabs button > span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--neutral-light);
+  color: var(--faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-2) ease,
+    color var(--dur-2) ease;
+}
+.tabs button.active > span {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.tabs:not([data-indicator]) button.active::after,
+.tabs[data-indicator]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, var(--brand-1), var(--brand-2));
+}
+.tabs:not([data-indicator]) button.active::after {
+  right: 0;
+}
+.tabs[data-indicator]::after {
+  width: var(--ind-width, 0px);
+  transform: translateX(var(--ind-left, 0px));
+  pointer-events: none;
+}
+.tabs[data-indicator='ready']::after {
+  transition:
+    transform var(--dur-3) var(--ease-out),
+    width var(--dur-3) var(--ease-out);
+}
+/* Sélecteur segmenté, dont la pastille glisse : vues d'un groupe (Mémoire, Activité, Réglages) et
+   choix de période dans l'en-tête d'une carte. */
+.tabs.workspace-tabs,
+.card-header .tabs {
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--hover);
+}
+.tabs.workspace-tabs {
+  margin-bottom: 26px;
+}
+.card-header .tabs {
+  margin: 0;
+  border-radius: 10px;
+}
+.tabs.workspace-tabs button,
+.card-header .tabs button {
+  z-index: 1;
+  padding: 5px 13px;
+  border-radius: 8px;
+  line-height: 18px;
+}
+.card-header .tabs button {
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-size: var(--text-sm);
+}
+.tabs.workspace-tabs:not([data-indicator]) button.active,
+.card-header .tabs:not([data-indicator]) button.active {
+  background: var(--thumb);
+  box-shadow: var(--shadow-tiny);
+}
+.tabs.workspace-tabs:not([data-indicator]) button.active::after,
+.card-header .tabs:not([data-indicator]) button.active::after {
+  display: none;
+}
+.tabs.workspace-tabs[data-indicator]::after,
+.card-header .tabs[data-indicator]::after {
+  top: 3px;
+  bottom: 3px;
+  height: auto;
+  border-radius: 8px;
+  background: var(--thumb);
+  box-shadow:
+    var(--shadow-tiny),
+    0 0 0 1px var(--line-soft);
+}
+.card-header .tabs[data-indicator]::after {
+  border-radius: 7px;
+}
+
+@media (max-width: 1200px) {
+  .sidebar {
+    width: 220px;
+  }
+  .topbar {
+    padding: 0 22px 0 28px;
+  }
+  .page-content {
+    padding: 16px 28px 0;
+  }
+  .pause-banner {
+    padding-left: 28px;
+  }
+  .page-header {
+    align-items: flex-start;
+  }
+  .page-header p {
+    max-width: 480px;
+  }
+}
+@media (max-width: 1020px) {
+  .sidebar {
+    width: 204px;
+  }
+  .nav-item kbd {
+    display: none;
+  }
+  .topbar {
+    padding: 0 18px 0 24px;
+  }
+  .page-content {
+    padding: 14px 24px 0;
+  }
+  .pause-banner {
+    padding-left: 24px;
+  }
+  .command-trigger > span {
+    padding-right: 8px;
+  }
+  .header-actions .button {
+    padding: 7px 10px;
+  }
+}

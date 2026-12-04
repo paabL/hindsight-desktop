@@ -1,17 +1,29 @@
 # Hindsight Desktop
 
-**An independent macOS client for [Hindsight](https://github.com/vectorize-io/hindsight).**
+**An independent macOS client for [Hindsight](https://github.com/hindsightai/hindsight),
+the open source memory system for AI agents.**
 Browse local sources, search memories, choose models and manage your server in a
-simple desktop interface. A free community beta under the [MIT license](LICENSE), with no
-official affiliation with Vectorize AI, Inc.
+simple desktop interface. A free community beta under the [MIT license](LICENSE),
+listed among the community integrations on the official
+[Hindsight integrations page](https://hindsight.ai/oss/integrations), with no
+official affiliation with Hindsight AI (Vectorize AI, Inc.).
 
 [Download](https://github.com/paabL/hindsight-desktop/releases) · [User guide](docs/USER_GUIDE.md) · [Privacy](PRIVACY.md) · [Report a bug](https://github.com/paabL/hindsight-desktop/issues)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hindsight-overview-dark.png">
+  <img alt="Hindsight Desktop — the Overview of a memory bank: facts, documents, processing and recent documents" src="docs/images/hindsight-overview-light.png">
+</picture>
+
+**Overview** opens on the selected memory bank: what it holds, what is being
+processed and its latest documents. The app has light and dark themes, and `⌘K`
+jumps to any view or action.
 
 ![Hindsight Desktop — model choices, decision toggle and memory workflow](docs/images/hindsight-desktop.png)
 
 The **Models** view: choose each model directly in the diagram, switch specialized
 decisions on or off, and follow the arrows through memory search and answers.
-Screenshot rendered from the current interface with fictional data.
+Screenshots rendered from the current interface with fictional data.
 
 ## Install
 
@@ -48,7 +60,7 @@ For the everyday workflow, see the short [user guide](docs/USER_GUIDE.md).
    connection and bank configuration stay in **Settings**.
 
 The app **does not include the server or model weights**. Follow the
-[official server setup documentation](https://hindsight.vectorize.io).
+[official server setup documentation](https://hindsight.ai/oss).
 Optional local collectors require separate configuration. Model calls can incur
 fees according to your server settings.
 

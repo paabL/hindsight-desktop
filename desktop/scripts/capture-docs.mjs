@@ -24,20 +24,11 @@ try {
   }
   await mkdir(output, { recursive: true });
   browser = await chromium.launch({ channel: 'chrome', headless: true });
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 1100 },
-    deviceScaleFactor: 1,
-    locale: 'en-US',
-    timezoneId: 'UTC',
-  });
   const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('**/*', (route) =>
-    new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-  );
-  await page.addInitScript(() => {
+  // Fictional data and a mocked native host, in English, in the requested theme.
+  const seed = (theme) => {
     localStorage.setItem('hindsight-desktop-language', 'en');
-    localStorage.setItem('hindsight-desktop-theme-v2', 'dark');
+    localStorage.setItem('hindsight-desktop-theme-v2', theme);
     const names = [
       'Designing a simpler workspace',
       'Choosing a durable architecture',
@@ -114,7 +105,40 @@ try {
         return snapshot;
       },
     };
-  });
+  };
+  const open = async (theme, viewport, deviceScaleFactor = 1) => {
+    // Reduced motion: counters and bars show their final value at once, so no capture
+    // catches a figure halfway through its count-up.
+    const page = await browser.newPage({
+      viewport,
+      deviceScaleFactor,
+      locale: 'en-US',
+      timezoneId: 'UTC',
+      reducedMotion: 'reduce',
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+    );
+    await page.addInitScript(seed, theme);
+    return page;
+  };
+
+  // README: Overview in both themes, at 2x so it stays sharp on high-density displays.
+  for (const theme of ['light', 'dark']) {
+    const overview = await open(theme, { width: 1440, height: 900 }, 2);
+    await overview.goto(`${origin}/#dashboard`);
+    await expect(overview.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    await expect(overview.locator('.metrics-grid strong').first()).toHaveText('2,648');
+    await overview.mouse.move(1420, 20);
+    await overview.screenshot({
+      path: path.join(output, `hindsight-overview-${theme}.png`),
+      animations: 'disabled',
+    });
+    await overview.close();
+  }
+
+  const page = await open('dark', { width: 1440, height: 1100 });
   await page.goto(`${origin}/#model-settings`);
   const workflow = page.getByRole('region', { name: 'Model settings' });
   await expect(workflow).toBeVisible();
@@ -161,7 +185,7 @@ try {
     .screenshot({ path: path.join(output, 'hindsight-accounts.png'), animations: 'disabled' });
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(
-    'Documentation screenshots updated: Models, Documents, a catalog, account status. Fictional data only.',
+    'Documentation screenshots updated: Overview, Models, Documents, a catalog, account status. Fictional data only.',
   );
 } finally {
   await browser?.close();
