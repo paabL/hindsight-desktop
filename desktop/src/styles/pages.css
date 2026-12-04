@@ -1448,7 +1448,7 @@
 .theme-preview > i:first-child {
   width: 46%;
   border: 0;
-  background: linear-gradient(135deg, #7357e8, #3a68e0);
+  background: linear-gradient(135deg, #0c7d76, #2468bd);
 }
 .theme-preview.dark {
   background: #0b0d12;
@@ -1461,7 +1461,7 @@
   background: #11141b;
 }
 .theme-preview.dark > i:first-child {
-  background: linear-gradient(135deg, #7559ee, #3d6ce4);
+  background: linear-gradient(135deg, #0c8079, #286cc2);
 }
 .shortcut-list {
   margin-top: 14px;

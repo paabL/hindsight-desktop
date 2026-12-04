@@ -5,14 +5,17 @@ Tauri. The former SwiftUI targets and stub-based UI checks have been removed.
 
 ## Visual design
 
-The interface takes its identity from the app icon, the Iris spiral: violet, blue
-and teal. Everything else stays quiet so the content leads.
+The interface uses a calm lagoon palette, teal to blue, the cool side of the Iris
+spiral of the app icon. Everything else stays quiet so the content leads.
 
 - Neutral, slightly blue surfaces, hairline borders and a 14 px card radius. Cards
   are separated by space, not by decoration.
-- One gradient, violet to blue, is reserved for the single primary action of a
+- One gradient, teal to blue, is reserved for the single primary action of a
   page, the active marker in the sidebar and tabs, and progress and chart fills.
-  A page never shows two gradient buttons.
+  A page never shows two gradient buttons. The sidebar logo keeps the icon's own
+  colors.
+- Teal is the accent of links, selection and focus. It never states a status:
+  a type or a state uses a functional color.
 - Functional colors keep their meaning: green for done or running, amber for
   decision steps and pending states, red for failures. Status text remains
   available alongside color. Text and controls meet WCAG AA in both themes.

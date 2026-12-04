@@ -1,6 +1,7 @@
-/* Jetons de l'interface. Les couleurs viennent de l'icône de l'application : encre profonde, et la
-   spirale Iris (violet, bleu, turquoise) pour la marque et l'action principale. Les couleurs de fonction
-   (sauge, ambre, rouge, lavande, bleu) disent un type ou un état, jamais un décor. */
+/* Jetons de l'interface. Identité « Lagune » : encre profonde, surfaces neutres, et un seul dégradé,
+   du turquoise au bleu (le versant froid de la spirale de l'icône), pour la marque et l'action
+   principale. Les couleurs de fonction (sauge, ambre, rouge, lavande, bleu) disent un type ou un état,
+   jamais un décor. */
 :root {
   color-scheme: light;
   /* Échelle typographique unique : légende, secondaire, corps, titre de carte, section, page. */
@@ -52,20 +53,21 @@
   --dur-1: 120ms;
   --dur-2: 200ms;
   --dur-3: 320ms;
-  /* Marque : la spirale de l'icône. Le remplissage principal garde un texte blanc lisible (4,9:1). */
-  --brand-1: #9b6bff;
-  --brand-2: #4d77ed;
-  --brand-3: #24c3cb;
+  /* Marque : turquoise, bleu, cyan. Le remplissage principal garde un texte blanc lisible (4,6:1 au
+     moins, survol compris). */
+  --brand-1: #11a394;
+  --brand-2: #2c7fd6;
+  --brand-3: #22b4c6;
   --brand-gradient: linear-gradient(
     135deg,
     var(--brand-1) 0%,
     var(--brand-2) 52%,
     var(--brand-3) 100%
   );
-  --primary-fill: linear-gradient(135deg, #7357e8 0%, #3a68e0 100%);
-  --primary-fill-hover: linear-gradient(135deg, #775bee 0%, #3d6ce4 100%);
+  --primary-fill: linear-gradient(135deg, #0c7d76 0%, #2468bd 100%);
+  --primary-fill-hover: linear-gradient(135deg, #0d817a 0%, #266bc0 100%);
   --primary-ink: #ffffff;
-  --primary-glow: rgb(86 96 232 / 0.32);
+  --primary-glow: rgb(20 140 150 / 0.3);
   --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667080' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --chevron-right-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
   --check-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.2 4.2L18.5 7.8'/%3E%3C/svg%3E");
@@ -85,12 +87,12 @@
   --line: #e3e6eb;
   --line-soft: #eceef2;
   --line-strong: #cbd1da;
-  --accent: #3a63d8;
-  --accent-strong: #2b4fbd;
-  --accent-soft: #e9effd;
-  --accent-line: #c3d2f7;
+  --accent: #0c7480;
+  --accent-strong: #095a64;
+  --accent-soft: #e2f3f4;
+  --accent-line: #b3dde1;
   --accent-foreground: #ffffff;
-  --chart: #5b76ee;
+  --chart: #1795a6;
   --sage: #1f9e6c;
   --sage-ink: #15704e;
   --sage-light: #e5f6ee;
@@ -113,7 +115,7 @@
   --red-line: #f2c4cd;
   --graph-dot: #dfe3ea;
   --graph-link: #c3cbd8;
-  --focus: rgb(74 110 232 / 0.4);
+  --focus: rgb(12 116 128 / 0.42);
   --overlay: rgb(15 19 28 / 0.32);
   --glass: rgb(255 255 255 / 0.9);
   --toast: #171b26;
@@ -128,10 +130,12 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --primary-fill: linear-gradient(135deg, #7559ee 0%, #3d6ce4 100%);
-  --primary-fill-hover: linear-gradient(135deg, #7a5cee 0%, #3f6fe8 100%);
-  --primary-glow: rgb(104 112 255 / 0.42);
-  --check-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a1226' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.2 4.2L18.5 7.8'/%3E%3C/svg%3E");
+  --brand-1: #2fd0bd;
+  --brand-2: #3f8fe6;
+  --primary-fill: linear-gradient(135deg, #0c8079 0%, #286cc2 100%);
+  --primary-fill-hover: linear-gradient(135deg, #0e837c 0%, #2a70c6 100%);
+  --primary-glow: rgb(40 190 190 / 0.34);
+  --check-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306201f' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.2 4.2L18.5 7.8'/%3E%3C/svg%3E");
   --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8796' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --canvas: #0b0d12;
   --sidebar: #090b0f;
@@ -149,12 +153,12 @@
   --line: #1f242f;
   --line-soft: #181c26;
   --line-strong: #303748;
-  --accent: #8fb4ff;
-  --accent-strong: #b3ccff;
-  --accent-soft: #17223a;
-  --accent-line: #2b3e66;
-  --accent-foreground: #0a1226;
-  --chart: #7d93f7;
+  --accent: #6bd3d4;
+  --accent-strong: #a6e8e6;
+  --accent-soft: #0f2a2c;
+  --accent-line: #1f4a4d;
+  --accent-foreground: #06201f;
+  --chart: #45bfd0;
   --sage: #45c08a;
   --sage-ink: #82dbb1;
   --sage-light: #10261e;
@@ -177,7 +181,7 @@
   --red-line: #5a2632;
   --graph-dot: #1c212c;
   --graph-link: #3a4459;
-  --focus: rgb(126 160 255 / 0.5);
+  --focus: rgb(107 211 212 / 0.5);
   --overlay: rgb(3 4 8 / 0.62);
   --glass: rgb(17 20 27 / 0.9);
   --toast: #eef1f6;
