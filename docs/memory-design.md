@@ -105,8 +105,8 @@ decision model may use the same name.
 
 ## External references
 
-- Hindsight: [Best Practices](https://hindsight.vectorize.io/best-practices),
-  [Cloud documentation](https://docs.hindsight.vectorize.io),
-  [API reference](https://hindsight.vectorize.io/api-reference), and
-  [version 0.8.5: per-bank auditing](https://hindsight.vectorize.io/blog/2026/07/21/version-0-8-5).
+- Hindsight: [Best Practices](https://hindsight.ai/oss/best-practices),
+  [Cloud documentation](https://docs.hindsight.ai),
+  [API reference](https://hindsight.ai/oss/api-reference), and
+  [version 0.8.5: per-bank auditing](https://hindsight.ai/oss/blog/2026/07/21/version-0-8-5).
 - Research paper: [Hindsight is 20/20](https://arxiv.org/html/2512.12818v1).

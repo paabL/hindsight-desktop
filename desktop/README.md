@@ -2,7 +2,7 @@
 
 For installation and first steps, see the [public guide](../README.md).
 This is an independent community client, with no official affiliation with
-Vectorize AI, Inc. See [License](../LICENSE), [Privacy](../PRIVACY.md) and
+Hindsight AI (Vectorize AI, Inc.). See [License](../LICENSE), [Privacy](../PRIVACY.md) and
 [Third-party notices](../THIRD_PARTY_NOTICES.md).
 
 The app uses **Tauri 2 + React / TypeScript** on macOS 15 or newer. React is the
