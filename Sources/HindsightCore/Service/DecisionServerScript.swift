@@ -24,7 +24,9 @@ lots de consolidation qui attendent : pendant une consolidation, elle n'attend p
 
 Les poids ne sont chargés qu'à la première requête, qui attend ce chargement (quelques secondes) au lieu
 d'échouer : le démarrage ne prend que le tokenizer. Après `--idle-unload` secondes sans requête (20 min par
-défaut), ils quittent la mémoire, celle du GPU comprise, et la requête suivante les recharge.
+défaut), ils quittent la mémoire, celle du GPU comprise, et la requête suivante les recharge. La mémoire de
+travail d'une requête est rendue dès sa fin : MLX et PyTorch la gardent sinon dans un cache que rien ne
+plafonne en dessous de la RAM, et le tri d'une consolidation sans pause l'a fait monter à 11,5 Go.
 
 Usage : python hindsight-decision-serve.py --model <dossier du modèle> --key-file <fichier> [--port 8766]
         python hindsight-decision-serve.py --model <dossier du modèle> --check
@@ -197,7 +199,7 @@ class Decider:
         with torch.inference_mode():
             hidden = self.decoder(input_ids=torch.tensor([ids], device=self.device), use_cache=False).last_hidden_state[0]
             logits = (hidden[slots] @ self.head.T).float().cpu().tolist()
-        if self.device == "mps" and len(ids) > 4096:
+        if self.device == "mps":
             torch.mps.empty_cache()
         return logits
 
@@ -208,8 +210,11 @@ class Decider:
         hidden = self.decoder(mx.array([ids]))[0]
         logits = hidden[mx.array(slots)].astype(mx.float32) @ self.head.T
         mx.eval(logits)
-        if len(ids) > 4096:
-            mx.clear_cache()
+        # Rendre la mémoire de la passe avant, même pour une petite requête : le cache de MLX, plafonné par
+        # défaut à toute la RAM, la garderait. Vidé seulement au-delà de 4 096 jetons, il atteignait 11,5 Go
+        # après une cinquantaine de requêtes de 2 000 à 4 000 jetons (consolidation automatique, 2026-12-04).
+        del hidden
+        mx.clear_cache()
         return logits.tolist()
 
     def respond(self, request: schema.SystemOneRequest) -> dict[str, Any]:
