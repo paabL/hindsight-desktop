@@ -153,6 +153,45 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(vm.partialErrors.count, 2)
     }
 
+    func testPeriodSummaryCoversThirtyLocalDaysAndIsSilentOnOlderServers() async throws {
+        let t = MockTransport()
+        t.installStandardRoutes()
+        let vm = DashboardViewModel(client: makeClient(t), bank: testBank)
+        // Avant la 1.3.1, la route n'existe pas (404) : ni carte, ni erreur affichée.
+        await vm.reload()
+        XCTAssertNil(vm.snapshot?.periodSummary)
+        XCTAssertTrue(vm.partialErrors.isEmpty)
+        // La fenêtre : 30 jours du calendrier de ce Mac, de minuit à minuit, aujourd'hui compris.
+        let request = try XCTUnwrap(t.requests.first { $0.path.hasSuffix("/stats/summary") })
+        let start = try XCTUnwrap(HSDate.parse(request.queryValue("start_date")))
+        let end = try XCTUnwrap(HSDate.parse(request.queryValue("end_date")))
+        XCTAssertEqual(Calendar.current.dateComponents([.day], from: start, to: end).day, 30)
+        XCTAssertEqual(Calendar.current.startOfDay(for: start), start)
+        XCTAssertEqual(Calendar.current.startOfDay(for: end), end)
+        XCTAssertTrue(end > Date() && end.timeIntervalSinceNow <= 86_400)
+
+        t.on("GET", "\(bankPath)/stats/summary", json: """
+            {"bank_id": "\(testBank)", "start_date": "2026-11-05T05:00:00Z", "end_date": "2026-12-05T05:00:00Z",
+             "hours": [{"time": "2026-11-20T14:00:00Z", "world": 3, "experience": 1, "observation": 2}],
+             "documents": 4, "harnesses": [{"name": "claude-code", "count": 3}], "entities": [{"name": "Horizon", "count": 9}],
+             "strongest_observation": {"text": "Horizon garde ses décisions.", "time": "2026-11-20T14:00:00Z", "proof_count": 7},
+             "first_memory": {"text": "Début du projet.", "time": "2026-11-06T09:00:00Z"}}
+            """)
+        await vm.reload()
+        let summary = try XCTUnwrap(vm.snapshot?.periodSummary)
+        XCTAssertEqual(summary.hours?.first?.world, 3)
+        XCTAssertEqual(summary.strongestObservation?.proofCount, 7)
+        XCTAssertNil(summary.firstMemory?.proofCount)
+        XCTAssertEqual(summary.harnesses?.first?.name, "claude-code")
+
+        // Toute autre panne se signale comme celle des autres sources secondaires.
+        t.on("GET", "\(bankPath)/stats/summary", json: #"{"detail":"trop lent"}"#, status: 504)
+        await vm.reload()
+        XCTAssertNil(vm.snapshot?.periodSummary)
+        XCTAssertEqual(vm.partialErrors.count, 1)
+        XCTAssertTrue(vm.partialErrors.first?.hasPrefix("bilan des 30 derniers jours") == true)
+    }
+
     func testStatsFailureIsTheOnlyFatalOne() async {
         let t = MockTransport()
         t.installStandardRoutes()

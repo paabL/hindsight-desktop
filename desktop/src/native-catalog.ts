@@ -59,9 +59,9 @@ const catalog: Record<string, string> = {
     'LLM that regenerates knowledge (knowledge pages and mental models).',
   'Vision (VLM)': 'Vision (VLM)',
   'Modèle qui décrit les images des documents.': 'Model that describes document images.',
-  'Modèle de décision (1.1.0+ ; Hindsight en 1.2.0)': 'Decision model (1.1.0+; Hindsight in 1.2.0)',
-  "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense.":
-    'Model that answers typed questions (choices, scores) instead of an LLM call, shared by search, answers, consolidation and knowledge pages. Does not generate text; excluded from spending limits.',
+  'Modèle de décision': 'Decision model',
+  "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense. Serveur 1.1.0 et suivants ; fournisseur hindsight à partir de la 1.2.0.":
+    'Model that answers typed questions (choices, scores) instead of an LLM call, shared by search, answers, consolidation and knowledge pages. Does not generate text; excluded from spending limits. Server 1.1.0 and later; hindsight provider from 1.2.0.',
   'none (défaut), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai':
     'none (default), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai',
   'Vide = défaut du fournisseur (hindsight : hs-decide-1-flash)':
@@ -80,6 +80,27 @@ const catalog: Record<string, string> = {
   'true / false (défaut) ; sans requête de plus. Serveur 1.2.0':
     'true / false (default); no additional request. Server 1.2.0',
   'Recherche : retirer les doublons': 'Search: remove duplicates',
+  'Recherche : se replier sur le reranker': 'Search: fall back to the reranker',
+  "false (défaut) : si le modèle de décision ne répond pas, la recherche qu'il classe échoue ; true : elle est classée par le reranker, avec une réponse moins bonne. Serveur 1.3.0":
+    'false (default): if the decision model does not answer, the search it ranks fails; true: the reranker ranks it instead, with a weaker result. Server 1.3.0',
+  'Contexte des extraits voisins (jetons)': 'Neighboring chunk context (tokens)',
+  "0 = désactivé (défaut). Sinon, chaque extrait est lu avec la fin du précédent et le début du suivant, coupés à ce nombre de jetons et donnés en contexte seulement : les pronoms et renvois d'un extrait à l'autre se comprennent mieux, chaque appel coûte plus de jetons. Serveur 1.3.1":
+    '0 = off (default). Otherwise each chunk is read with the end of the previous one and the start of the next, cut to this many tokens and given as context only: pronouns and references across chunks are understood better, and each call costs more tokens. Server 1.3.1',
+  'Reprises après une panne du fournisseur': 'Retries after a provider outage',
+  "Passes qu'une panne du fournisseur (service indisponible, quota) peut interrompre sur un même fait avant qu'il soit marqué en échec ; défaut 5, minimum 1. Serveur 1.3.1":
+    'Passes a provider outage (service unavailable, quota) can interrupt on the same fact before it is marked as failed; default 5, minimum 1. Server 1.3.1',
+  'Lecture des questions': 'Question reading',
+  'Comment la recherche lit une question : ses dates (« la semaine dernière ») et ses mots.':
+    'How search reads a question: its dates (“last week”) and its words.',
+  'Lecture des dates': 'Date reading',
+  "text2date (défaut, serveur 1.3.1) : un petit modèle livré avec le serveur lit les dates d'une question en 16 langues, en 1 ms environ, sans appel à un LLM ; dateparser : la lecture d'avant (bibliothèque et règles), plus de 200 langues.":
+    'text2date (default, server 1.3.1): a small model shipped with the server reads the dates in a question in 16 languages, in about 1 ms, without an LLM call; dateparser: the previous reader (library and rules), more than 200 languages.',
+  'Langues de dateparser': 'dateparser languages',
+  'Codes séparés par des virgules (ex. fr,en) pour limiter la détection de langue ; seulement avec dateparser : text2date lit toutes ses langues.':
+    'Comma-separated codes (e.g. fr,en) to limit language detection; dateparser only: text2date reads all its languages.',
+  'Écarter les mots trop fréquents': 'Ignore overly common words',
+  'Recherche par mots (PostgreSQL) : part des faits au-delà de laquelle un mot de la question est ignoré, ex. 0.5 pour les mots présents dans plus de la moitié des faits ; 1.0 = tous gardés (défaut). Le mot le plus rare reste toujours. Serveur 1.3.1':
+    'Word search (PostgreSQL): share of facts above which a question word is ignored, e.g. 0.5 for words found in more than half of the facts; 1.0 = all kept (default). The rarest word is always kept. Server 1.3.1',
   'Poids de la récence': 'Recency weight',
   "Vide = 0.2 : après le reranker, un fait récent gagne jusqu'à α/2 et un ancien perd autant ; 0 = ignorer la date. Serveur 1.3.0":
     'Empty = 0.2: after the reranker, a recent fact gains up to α/2 and an old one loses as much; 0 = ignore the date. Server 1.3.0',
@@ -107,7 +128,9 @@ const catalog: Record<string, string> = {
     'Empty = key saved by “hindsight-admin cloud login”',
   "Changer de modèle ou de dimension d'embeddings rend les vecteurs existants incompatibles : la recherche se dégrade jusqu'au recalcul des vecteurs (« hindsight-admin reembed », serveur 1.2.1, après une sauvegarde).":
     'Changing the embedding model or dimensions makes existing vectors incompatible: search quality suffers until the vectors are recomputed (“hindsight-admin reembed”, server 1.2.1, after a backup).',
-  'Réordonnancement des résultats de recherche.': 'Reranking of search results.',
+  Classement: 'Ranking',
+  'Le reranker : il réordonne les résultats de chaque recherche.':
+    'The reranker: it reorders the results of every search.',
   'Modèle Cohere': 'Cohere model',
   'Clé Cohere': 'Cohere key',
   'Vide = hindsight-ai/hs-rerank-1 en 1.2.0 (cross-encoder/ms-marco-MiniLM-L-6-v2 avant), sur CPU':
@@ -213,6 +236,51 @@ export function nativeCatalogText(fr: string): string {
   if (failure && Object.hasOwn(catalog, failure[1]))
     return `${catalog[failure[1]]}: failed (code ${failure[2]}). See the log.`;
   return fr;
+}
+
+// Notes du catalogue des moteurs de ce Mac (CATALOG du script du gestionnaire de modèles) : des phrases fixes.
+const engineNotes: Record<string, string> = {
+  'Le reranker par défaut de Hindsight, sans serveur à part.':
+    'Hindsight’s default reranker, with no separate server.',
+  'Même modèle, 4× plus rapide ; serveur local 127.0.0.1:8767, stable sur 300 requêtes.':
+    'Same model, 4× faster; local server 127.0.0.1:8767, stable over 300 queries.',
+  'Meilleure qualité mesurée (+0,02, écart non prouvé sur 15 requêtes), 10× plus lent.':
+    'Best measured quality (+0.02, a gap not proven on 15 queries), 10× slower.',
+  'Exécute du code du dépôt Hugging Face (trust_remote_code).':
+    'Runs code from the Hugging Face repository (trust_remote_code).',
+  'Petit modèle multilingue, un peu moins bon.':
+    'Small multilingual model, slightly less accurate.',
+  "Le réglage d'origine.": 'The original setting.',
+  'Mêmes vecteurs (cosinus ≥ 0,9998), pas de réindexation ; serveur local 127.0.0.1:8768.':
+    'Same vectors (cosine ≥ 0.9998), no reindexing; local server 127.0.0.1:8768.',
+  "Le moteur d'origine du serveur de décision.": 'The decision server’s original engine.',
+  '1,6× plus rapide ; scores à 0,01 près de PyTorch, mêmes 5 premiers sur des requêtes réelles.':
+    '1.6× faster; scores within 0.01 of PyTorch, same top 5 on real queries.',
+  'Tri moins bon que hs-decide (0,73 contre 0,87), 74 doublons signalés dont 1 vrai ; licence non commerciale.':
+    'Sorts worse than hs-decide (0.73 vs 0.87), 74 duplicates flagged, 1 of them real; non-commercial license.',
+  'Tri 0,60, 81 doublons signalés dont 1 vrai ; refuse les requêtes de plus de 16 k jetons.':
+    'Sorting 0.60, 81 duplicates flagged, 1 of them real; refuses requests over 16k tokens.',
+  'Tri 0,45, garde presque tout ; plafond de 2 048 jetons (requêtes de Hindsight tronquées).':
+    'Sorting 0.45, keeps almost everything; 2,048-token limit (Hindsight requests are truncated).',
+};
+
+/**
+ * Libellés, mesures et notes du catalogue des moteurs de ce Mac, écrits en français par le script du
+ * gestionnaire de modèles. En anglais : les notes connues ; pour les mesures, point décimal, milliers à
+ * virgule et unités anglaises. Les noms de modèles et de moteurs ne changent pas.
+ */
+export function nativeEngineText(fr: unknown): unknown {
+  if (typeof fr !== 'string' || getLanguage() !== 'en') return fr;
+  if (Object.hasOwn(engineNotes, fr)) return engineNotes[fr];
+  return fr
+    .replace(/(\d),(\d)/g, '$1.$2')
+    .replace(/(\d)[   ](\d{3})(?!\d)/g, '$1,$2')
+    .replace(/dans Hindsight/g, 'in Hindsight')
+    .replace(/requête/g, 'query')
+    .replace(/(\d) ?k jetons/g, '$1k tokens')
+    .replace(/jetons/g, 'tokens')
+    .replace(/(\d) Go\b/g, '$1 GB')
+    .replace(/(\d) Mo\b/g, '$1 MB');
 }
 
 const fallbackRole: Record<string, string> = {

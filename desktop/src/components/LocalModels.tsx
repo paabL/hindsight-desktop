@@ -1,36 +1,28 @@
-import { useEffect, useState } from 'react';
-import { ArrowDownToLine, Check, Pause, Play, RotateCcw, Trash2 } from 'lucide-react';
-import { useI18n } from '../i18n';
-import { localDecisionStateLabel } from '../model-field-options';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowDownWideNarrow,
+  CalendarSearch,
+  Check,
+  ChevronDown,
+  GitBranch,
+  LockKeyhole,
+  Pause,
+  Play,
+  RotateCcw,
+  Settings2,
+  Trash2,
+  Waypoints,
+  type LucideIcon,
+} from 'lucide-react';
+import { getLocale, useI18n } from '../i18n';
+import { localDecisionNotice, localDecisionStateLabel } from '../model-field-options';
 import type { PageProps, Row } from '../types';
-import { Badge, Button, CardHeader, ErrorNotice } from '../ui';
+import { Badge, Button, CardHeader, ErrorNotice, IconButton, date } from '../ui';
 
-const ROLES = [
-  {
-    id: 'reranker',
-    title: ['Reranker du recall', 'Recall reranker'],
-    help: [
-      'Classe les candidats de chaque recherche. Qualité : nDCG@10 sur 15 vraies requêtes étiquetées.',
-      'Orders the candidates of every search. Quality: nDCG@10 on 15 real labeled queries.',
-    ],
-  },
-  {
-    id: 'embeddings',
-    title: ['Embeddings', 'Embeddings'],
-    help: [
-      'Vecteurs des faits et des requêtes. Seuls des moteurs du même modèle sont proposés : pas de réindexation.',
-      'Vectors of facts and queries. Only engines of the same model are offered: no reindexing.',
-    ],
-  },
-  {
-    id: 'decision',
-    title: ['Modèle de décision', 'Decision model'],
-    help: [
-      'Consolidation, Réponses et pages de connaissance : hs-decide-1-flash (PyTorch ou MLX) ou un modèle System One ouvert, mesuré sur vos données.',
-      'Consolidation, Answers and knowledge pages: hs-decide-1-flash (PyTorch or MLX) or an open System One model, measured on your data.',
-    ],
-  },
-] as const;
+type Special = 'decision' | 'reranker' | 'query' | 'embeddings';
+/** Demande de montrer une ligne (depuis le schéma) ; `nonce` la répète pour la même ligne. */
+export type SpecialFocus = { id: string; nonce: number };
 
 const STEP_TONE: Record<string, string> = {
   ok: 'sage',
@@ -38,18 +30,38 @@ const STEP_TONE: Record<string, string> = {
   failed: 'red',
   pending: 'neutral',
 };
+const P = 'HINDSIGHT_API_';
+
+/** Ce qu'apporte un moteur de ce Mac : qualité mesurée, temps de réponse, mémoire. */
+function engineFacts(option: Row | undefined, t: (fr: string, en: string) => string): string {
+  if (!option) return '';
+  const quality =
+    typeof option.quality === 'number'
+      ? `${t('qualité', 'quality')} ${option.quality.toLocaleString(getLocale(), { maximumFractionDigits: 3 })}`
+      : '';
+  return [quality, option.latency, option.memory].filter(Boolean).join(' · ');
+}
 
 /**
- * Modèles › Modèles Hindsight : le seul endroit des modèles spécialisés. D'abord où chacun tourne
- * (Hindsight Cloud, ce Mac ou rien), puis, sur ce Mac, le choix de chaque rôle (installé, testé, activé et
- * vérifié en un clic) et le service du modèle de décision.
+ * Modèles › Modèles spécialisés : les petits modèles qui épargnent des appels au LLM (décision, classement),
+ * la lecture des dates des questions et les embeddings. Une ligne chacun : où il tourne, d'un clic ; son détail
+ * (service et moteur de ce Mac, dernier changement, tous ses réglages) se déplie dessous. C'est le seul endroit
+ * où ils se règlent : le schéma « Qui fait quoi » y renvoie.
  */
-export function HindsightModels({
-  models,
+export function SpecializedModels({
+  data,
   run,
   busy,
-}: Pick<PageProps, 'run' | 'busy'> & { models: Row }) {
+  configure,
+  accounts,
+  focus,
+}: Pick<PageProps, 'data' | 'run' | 'busy'> & {
+  configure: (id: string) => void;
+  accounts: () => void;
+  focus?: SpecialFocus;
+}) {
   const { t } = useI18n();
+  const models: Row = data.hindsightModels || {};
   const local: Row = models.local || {};
   const running = local.phase === 'running';
   const old = !models.serverIs120;
@@ -57,139 +69,480 @@ export function HindsightModels({
   const status: Row = manager.status || {};
   const job: Row | undefined = status.job || undefined;
   const working = job?.status === 'running';
+  const [open, setOpen] = useState<Special | null>(working ? job?.role : null);
+  const card = useRef<HTMLElement>(null);
+  const reveal = useRef<Special | null>(null);
+  function scrollTo(id: Special) {
+    const row = card.current?.querySelector<HTMLElement>(`[data-special="${id}"]`);
+    if (!row) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    row.querySelector<HTMLElement>('.special-toggle')?.focus({ preventScroll: true });
+  }
+  function show(id: Special) {
+    if (open === id) scrollTo(id);
+    else {
+      reveal.current = id;
+      setOpen(id);
+    }
+  }
+  useEffect(() => {
+    if (focus) show(focus.id as Special);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
+  useEffect(() => {
+    if (open && reveal.current === open) scrollTo(open);
+    reveal.current = null;
+  }, [open]);
+  // Un changement de moteur en cours se suit dans sa ligne, ouverte d'elle-même.
+  useEffect(() => {
+    if (working && job?.role) setOpen(job.role);
+  }, [working, job?.role]);
+  const toggle = (id: Special) => setOpen((current) => (current === id ? null : id));
+
+  const role = (id: string): Row => data.roles?.find((r: Row) => r.id === id) || {};
+  const value = (id: string, name: string): string =>
+    role(id).fields?.find((f: Row) => f.name === name)?.value || '';
+  const engine = (id: string): Row | undefined =>
+    (status.catalog?.[id] || []).find((o: Row) => o.id === status.selection?.[id]);
+  const engineSummary = (id: string, fallback: string) => {
+    const current = engine(id);
+    return current
+      ? [current.label, engineFacts(current, t)].filter(Boolean).join(' · ')
+      : fallback;
+  };
+  const jobOf = (id: string) => job?.role === id && <JobView job={job} status={status} />;
+  const engineOf = (id: Special, help: string, inUse: boolean) =>
+    manager.available && (
+      <EngineBlock
+        role={id}
+        status={status}
+        disabled={busy || working}
+        run={run}
+        help={help}
+        inUse={inUse}
+      />
+    );
+  const more = (id: string, label: string) => (
+    <div className="special-actions">
+      <Button kind="ghost" icon={Settings2} disabled={busy} onClick={() => configure(id)}>
+        {label}
+      </Button>
+    </div>
+  );
+
+  // Décision : Hindsight Cloud, le service de ce Mac, désactivée, ou un réglage fait à la main.
+  const decision: string = models.decision || 'off';
+  const decisionSummary =
+    decision === 'local'
+      ? `${engineSummary('decision', 'hs-decide-1-flash')} · ${
+          running
+            ? t(
+                'en marche, libéré après 20 min sans demande',
+                'running, released after 20 idle minutes',
+              )
+            : localDecisionStateLabel(local.phase).toLowerCase()
+        }`
+      : decision === 'cloud'
+        ? t(
+            'hs-decide-1-flash sur Hindsight Cloud, facturé au compte',
+            'hs-decide-1-flash on Hindsight Cloud, billed to the account',
+          )
+        : decision === 'other'
+          ? t(
+              `Réglage personnalisé : ${role('decision').effective || ''}`,
+              `Custom setting: ${role('decision').effective || ''}`,
+            )
+          : t('Le LLM prend ces décisions lui-même', 'The LLM makes these decisions itself');
+
+  // Classement : le reranker hs-rerank-1 chargé par le serveur sur ce Mac, sur Hindsight Cloud, ou un autre.
+  const reranker: string = models.reranker || 'other';
+  const rerankerProvider = value('reranker', `${P}RERANKER_PROVIDER`) || 'local';
+  const providerNames: Record<string, string> = {
+    cohere: 'Cohere',
+    tei: 'TEI',
+    litellm: 'LiteLLM',
+    google: 'Google',
+    rrf: 'RRF',
+    local: t('Autre modèle local', 'Other local model'),
+  };
+  const replacedInSearch = !!data.modelWorkflow?.decisions?.recall?.enabled;
+  const rerankerSummary = [
+    reranker === 'local'
+      ? engineSummary(
+          'reranker',
+          t('hs-rerank-1, chargé par le serveur', 'hs-rerank-1, loaded by the server'),
+        )
+      : reranker === 'cloud'
+        ? t(
+            'hs-rerank-1 sur Hindsight Cloud, facturé au compte',
+            'hs-rerank-1 on Hindsight Cloud, billed to the account',
+          )
+        : role('reranker').effective || rerankerProvider,
+    replacedInSearch &&
+      t('remplacé par la décision dans la recherche', 'replaced by the decision model in search'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  // Dates des questions (serveur 1.3.1) : text2date par défaut, ou dateparser.
+  const analyzer = value('query', `${P}QUERY_ANALYZER`);
+  const analyzers = [
+    { id: '', label: t('text2date · défaut', 'text2date · default') },
+    { id: 'dateparser', label: t('dateparser · lecture d’avant', 'dateparser · previous reader') },
+    ...(analyzer && analyzer !== 'dateparser' ? [{ id: analyzer, label: analyzer }] : []),
+  ];
+  const datesSummary = !models.serverIs131
+    ? t(
+        'dateparser : ce serveur n’a pas encore text2date (1.3.1)',
+        'dateparser: this server does not have text2date yet (1.3.1)',
+      )
+    : analyzer === 'dateparser'
+      ? t('Règles de dateparser, plus de 200 langues', 'dateparser rules, more than 200 languages')
+      : t(
+          'Un petit modèle du serveur lit « la semaine dernière » en 16 langues, sans appel au LLM',
+          'A small server model reads “last week” in 16 languages, without an LLM call',
+        );
+
+  // Embeddings : le modèle est fixé par les vecteurs déjà calculés ; seul le moteur de ce Mac change sans réindexer.
+  const embeddingsProvider = value('embeddings', `${P}EMBEDDINGS_PROVIDER`) || 'local';
+  const embeddings: string = data.modelWorkflow?.embeddings || role('embeddings').effective || '';
+  const embeddingsSummary = [
+    embeddingsProvider === 'local'
+      ? engineSummary('embeddings', embeddings)
+      : role('embeddings').effective,
+    t('changer de modèle oblige à réindexer', 'changing the model means reindexing'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <section className="card hindsight-models" data-model-tools>
+    <section
+      className="card specialized-models"
+      data-model-tools
+      ref={card}
+      aria-label={t('Modèles spécialisés', 'Specialized models')}
+    >
       <CardHeader
-        title={t('Modèles Hindsight', 'Hindsight models')}
+        title={t('Modèles spécialisés', 'Specialized models')}
         subtitle={t(
-          'Modèles spécialisés, sur Hindsight Cloud (facturés au compte) ou sur ce Mac. Le choix Cloud ou Mac prépare le script : enregistrez-le, puis redémarrez le serveur.',
-          'Specialized models, on Hindsight Cloud (billed to your account) or on this Mac. The Cloud or Mac choice prepares the script: save it, then restart the server.',
+          'Des petits modèles dédiés, sur Hindsight Cloud (facturés au compte) ou sur ce Mac : ils épargnent des appels au LLM.',
+          'Small dedicated models, on Hindsight Cloud (billed to the account) or on this Mac: they save LLM calls.',
         )}
       />
       {old && (
-        <div className="notice">
+        <div className="notice special-notice">
           {t(
-            'Ces modèles demandent le serveur Hindsight 1.2.0 ; seul le reranker local est déjà disponible.',
-            'These models require Hindsight server 1.2.0; only the local reranker is available on older versions.',
+            'Ces modèles demandent le serveur Hindsight 1.2.0 ; seul le classement sur ce Mac est déjà disponible.',
+            'These models require Hindsight server 1.2.0; only ranking on this Mac is available on older versions.',
           )}
         </div>
       )}
-      <div className="model-rows">
-        <div>
-          <div>
-            <strong>
-              {t('Modèle de décision · hs-decide-1-flash', 'Decision model · hs-decide-1-flash')}
-            </strong>
-            <p>
-              {t(
-                'Tranche les choix de la consolidation, des Réponses et des pages de connaissance sans appel LLM : moins de jetons et moins d’attente.',
-                'Makes consolidation, Answers and knowledge page decisions without LLM calls: fewer tokens and less waiting.',
-              )}
-              {models.decision === 'other' &&
-                t(
-                  ' Réglage personnalisé dans le rôle plus bas.',
-                  ' Custom settings in the role below.',
-                )}
-            </p>
-          </div>
+      {models.needsCloudAccount && (
+        <div className="notice special-notice">
+          <span>
+            {t(
+              'Connectez le compte Hindsight Cloud : sans sa clé, le serveur refusera de démarrer avec ces choix.',
+              'Connect your Hindsight Cloud account: without its key, the server cannot start with these choices.',
+            )}
+          </span>
+          <Button kind="ghost" onClick={accounts}>
+            {t('Voir les comptes', 'See accounts')}
+          </Button>
+        </div>
+      )}
+      {manager.problem && (
+        <div className="special-notice">
+          <ErrorNotice message={manager.problem} />
+        </div>
+      )}
+      <SpecialRow
+        id="decision"
+        icon={GitBranch}
+        tone="decision"
+        name={t('Décision', 'Decision')}
+        summary={decisionSummary}
+        open={open === 'decision'}
+        onToggle={() => toggle('decision')}
+        control={
           <SourceChoices
-            value={models.decision}
+            label={t('Où tourne la décision', 'Where the decision model runs')}
+            value={decision}
             disabled={busy}
-            onChange={(source) => void run('server.decision', { source })}
+            onChange={(source) =>
+              // Le service de ce Mac doit tourner avant d'être choisi : son détail dit comment.
+              source === 'local' && !running
+                ? show('decision')
+                : void run('server.decision', { source })
+            }
             options={[
               { id: 'cloud', label: 'Hindsight Cloud', disabled: old },
-              { id: 'local', label: t('Sur ce Mac', 'On this Mac'), disabled: old || !running },
+              { id: 'local', label: t('Sur ce Mac', 'On this Mac'), disabled: old },
+              ...(decision === 'other'
+                ? [{ id: 'other', label: t('Personnalisé', 'Custom') }]
+                : []),
               { id: 'off', label: t('Désactivé', 'Off') },
             ]}
           />
-        </div>
-        <div>
-          <div>
-            <strong>Reranker · hs-rerank-1</strong>
-            <p>
-              {t(
-                'Classe les résultats de recherche, sans ré-indexation.',
-                'Ranks search results without reindexing.',
+        }
+        alert={
+          decision === 'local' &&
+          !running && (
+            <div className="notice special-alert">
+              <span>{localDecisionNotice(local.phase)}</span>
+              {!local.installed ? (
+                <Button kind="ghost" disabled={busy || local.busy} onClick={() => show('decision')}>
+                  {t('Installer…', 'Install…')}
+                </Button>
+              ) : (
+                ['stopped', 'unknown'].includes(local.phase) && (
+                  <Button
+                    kind="ghost"
+                    icon={Play}
+                    disabled={busy || local.busy}
+                    onClick={() => void run('decision.start')}
+                  >
+                    {t('Démarrer', 'Start')}
+                  </Button>
+                )
               )}
-              {models.reranker === 'other' &&
-                t(' Autre reranker configuré.', ' Another reranker is configured.')}
-            </p>
-          </div>
+            </div>
+          )
+        }
+      >
+        <p className="special-hint">
+          {t(
+            'Un petit modèle tranche à la place du LLM : assez de preuves pour répondre ? ce fait mérite-t-il une consolidation ? cette page doit-elle changer ? Il ne rédige rien. Où il intervient se choisit fonction par fonction dans « Qui fait quoi ».',
+            'A small model decides instead of the LLM: enough evidence to answer? does this fact need consolidating? should this page change? It writes nothing. Where it steps in is chosen function by function in “Who does what”.',
+          )}
+          {!running &&
+            decision !== 'local' &&
+            !old &&
+            ` ${t(
+              'Pour le faire tourner sur ce Mac, installez puis démarrez son service ci-dessous, et choisissez « Sur ce Mac ».',
+              'To run it on this Mac, install then start its service below, and choose “On this Mac”.',
+            )}`}
+        </p>
+        <DecisionService local={local} run={run} busy={busy} />
+        {engineOf(
+          'decision',
+          t(
+            'hs-decide-1-flash avec PyTorch ou MLX, mesurés sur vos données.',
+            'hs-decide-1-flash with PyTorch or MLX, measured on your data.',
+          ),
+          decision === 'local',
+        )}
+        {jobOf('decision')}
+        {more('decision', t('Tous les réglages de la décision…', 'All decision settings…'))}
+      </SpecialRow>
+      <SpecialRow
+        id="reranker"
+        icon={ArrowDownWideNarrow}
+        tone="retrieval"
+        name={t('Classement', 'Ranking')}
+        summary={rerankerSummary}
+        open={open === 'reranker'}
+        onToggle={() => toggle('reranker')}
+        control={
           <SourceChoices
-            value={models.reranker}
+            label={t('Où tourne le classement', 'Where ranking runs')}
+            value={reranker}
             disabled={busy}
-            onChange={(source) => void run('server.reranker', { source })}
+            onChange={(source) =>
+              source === 'other' ? configure('reranker') : void run('server.reranker', { source })
+            }
             options={[
               { id: 'cloud', label: 'Hindsight Cloud', disabled: old },
               { id: 'local', label: t('Sur ce Mac', 'On this Mac') },
+              {
+                id: 'other',
+                label:
+                  reranker === 'other'
+                    ? providerNames[rerankerProvider] || rerankerProvider
+                    : t('Autre…', 'Other…'),
+              },
             ]}
           />
-        </div>
-      </div>
-      {models.needsCloudAccount && (
-        <div className="notice">
+        }
+      >
+        <p className="special-hint">
           {t(
-            'Connectez le compte Hindsight Cloud plus bas : sans sa clé, le serveur refusera de démarrer avec ces choix.',
-            'Connect your Hindsight Cloud account below: without its key, the server cannot start with these choices.',
+            'Le reranker réordonne les candidats de chaque recherche avant les bonus de date, de récence et de preuves. En changer ne touche pas aux vecteurs : pas de réindexation.',
+            'The reranker reorders the candidates of every search before the date, recency and evidence boosts. Changing it leaves vectors alone: no reindexing.',
           )}
-        </div>
-      )}
-      <h3 className="hindsight-models-local">{t('Sur ce Mac', 'On this Mac')}</h3>
-      <DecisionService local={local} run={run} busy={busy} />
-      {manager.available && (
-        <>
-          <p className="local-models-intro">
-            {t(
-              'Un clic télécharge le modèle choisi, le teste sur une vraie recherche, l’active quand rien ne tourne, redémarre ce qui en dépend et vérifie la recherche. En cas d’échec, le choix actuel revient tout seul.',
-              'One click downloads the chosen model, tests it on a real search, activates it when nothing is running, restarts what depends on it and checks search. On failure, the current choice comes back on its own.',
-            )}
-          </p>
-          <ErrorNotice message={manager.problem} />
-          {!status.hook && status.catalog && (
-            <div className="notice">
-              {t(
-                'Le script de lancement du serveur ne lit pas encore ces choix : le premier changement l’y ajoutera (sauvegarde datée avant).',
-                'The server launch script does not read these choices yet: the first change adds it (dated backup first).',
-              )}
-            </div>
+        </p>
+        {engineOf(
+          'reranker',
+          t(
+            'Qualité : nDCG@10 sur 15 vraies requêtes étiquetées.',
+            'Quality: nDCG@10 on 15 real labeled queries.',
+          ),
+          reranker === 'local',
+        )}
+        {jobOf('reranker')}
+        {more('reranker', t('Autre fournisseur et réglages…', 'Other provider and settings…'))}
+      </SpecialRow>
+      <SpecialRow
+        id="query"
+        icon={CalendarSearch}
+        tone="retrieval"
+        name={t('Dates des questions', 'Dates in questions')}
+        summary={datesSummary}
+        open={open === 'query'}
+        onToggle={() => toggle('query')}
+        control={
+          models.serverIs131 ? (
+            <select
+              aria-label={t('Lecture des dates', 'Date reading')}
+              value={analyzer}
+              disabled={busy}
+              onChange={(e) =>
+                void run('server.field', { name: `${P}QUERY_ANALYZER`, value: e.target.value })
+              }
+            >
+              {analyzers.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="special-locked">dateparser</span>
+          )
+        }
+      >
+        <p className="special-hint">
+          {t(
+            'Quand une question cite une date (« la semaine dernière », « en mars »), la recherche privilégie les faits de cette période. text2date, livré avec le serveur 1.3.1, la lit en 16 langues en 1 ms environ ; dateparser, la lecture d’avant, applique des règles et connaît plus de 200 langues.',
+            'When a question mentions a date (“last week”, “in March”), search favors facts from that period. text2date, shipped with server 1.3.1, reads it in 16 languages in about 1 ms; dateparser, the previous reader, applies rules and knows more than 200 languages.',
           )}
-          <div className="model-rows">
-            {ROLES.map((role) => (
-              <RoleRow
-                key={role.id}
-                role={role}
-                status={status}
-                disabled={busy || working}
-                run={run}
-                title={t(role.title[0], role.title[1])}
-                help={t(role.help[0], role.help[1])}
-              />
-            ))}
-          </div>
-          {job && <JobView job={job} status={status} />}
-          <p className="local-models-files">
-            {t('Sélection :', 'Selection:')} {status.selectionFile}
-            {status.updated ? ` · ${t('modifiée le', 'changed')} ${status.updated}` : ''}
-          </p>
-        </>
+        </p>
+        {more(
+          'query',
+          t('Tous les réglages de la lecture des questions…', 'All question reading settings…'),
+        )}
+      </SpecialRow>
+      <SpecialRow
+        id="embeddings"
+        icon={Waypoints}
+        tone="locked"
+        name="Embeddings"
+        summary={embeddingsSummary}
+        open={open === 'embeddings'}
+        onToggle={() => toggle('embeddings')}
+        control={
+          <span
+            className="special-locked"
+            title={t('Modèle des vecteurs existants', 'Model of the existing vectors')}
+          >
+            <LockKeyhole size={13} />
+            {embeddings || t('Configuration conservée', 'Configuration preserved')}
+          </span>
+        }
+      >
+        <p className="special-hint">
+          {t(
+            'Les embeddings représentent le sens des faits et des questions. Changer de modèle ou de dimension rend les vecteurs existants incompatibles : la recherche se dégrade jusqu’au recalcul de tous les vecteurs.',
+            'Embeddings represent the meaning of facts and questions. Changing the model or its dimensions makes existing vectors incompatible: search degrades until every vector is recomputed.',
+          )}
+        </p>
+        {engineOf(
+          'embeddings',
+          t(
+            'Seuls des moteurs du même modèle sont proposés : mêmes vecteurs, pas de réindexation.',
+            'Only engines of the same model are offered: same vectors, no reindexing.',
+          ),
+          embeddingsProvider === 'local',
+        )}
+        {jobOf('embeddings')}
+        {more('embeddings', t('Changer de modèle…', 'Change model…'))}
+      </SpecialRow>
+      {manager.available && status.selectionFile && (
+        <p className="card-footer special-footer">
+          <span>
+            {t('Moteurs de ce Mac :', 'Engines on this Mac:')} {status.selectionFile}
+            {status.updated ? ` · ${t('modifié le', 'changed')} ${date(status.updated, true)}` : ''}
+          </span>
+        </p>
       )}
     </section>
   );
 }
 
+/** Une ligne de « Modèles spécialisés » : nom et état d'un coup d'œil, choix rapide, détail dépliable. */
+function SpecialRow({
+  id,
+  icon: Icon,
+  tone,
+  name,
+  summary,
+  control,
+  alert,
+  open,
+  onToggle,
+  children,
+}: {
+  id: Special;
+  icon: LucideIcon;
+  tone: string;
+  name: string;
+  summary: string;
+  control: ReactNode;
+  alert?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const details = `special-${id}-details`;
+  return (
+    <div className={`special-row${open ? ' open' : ''}`} data-special={id}>
+      <div className="special-head">
+        <span className={`special-icon ${tone}`} aria-hidden="true">
+          <Icon size={17} />
+        </span>
+        {/* Le nom ouvre aussi le détail à la souris ; le bouton à droite le fait au clavier. */}
+        <div className="special-name" onClick={onToggle}>
+          <strong>{name}</strong>
+          <span>{summary}</span>
+        </div>
+        <div className="special-control">{control}</div>
+        <IconButton
+          icon={ChevronDown}
+          className="special-toggle"
+          label={
+            open
+              ? t(`Masquer le détail · ${name}`, `Hide details · ${name}`)
+              : t(`Détail · ${name}`, `Details · ${name}`)
+          }
+          aria-expanded={open}
+          aria-controls={details}
+          onClick={onToggle}
+        />
+      </div>
+      {alert}
+      <div className="special-details" id={details} hidden={!open}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function SourceChoices({
+  label,
   value,
   options,
   onChange,
   disabled,
 }: {
+  label: string;
   value: string;
   options: { id: string; label: string; disabled?: boolean }[];
   onChange: (id: string) => void;
   disabled: boolean;
 }) {
   return (
-    <div className="model-choices" role="radiogroup">
+    <div className="model-choices" role="radiogroup" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
@@ -212,10 +565,10 @@ function DecisionService({ local, run, busy }: Pick<PageProps, 'run' | 'busy'> &
   const { t } = useI18n();
   const running = local.phase === 'running';
   return (
-    <>
+    <div className="special-block">
       <div className="local-decision">
         <div>
-          <strong>{t('Service du modèle de décision', 'Decision model service')}</strong>
+          <strong>{t('Service sur ce Mac', 'Service on this Mac')}</strong>
           <p>
             {local.summary}
             {local.installed
@@ -261,8 +614,8 @@ function DecisionService({ local, run, busy }: Pick<PageProps, 'run' | 'busy'> &
       </div>
       <ErrorNotice message={local.problem} />
       {(local.log || local.installed) && (
-        <details className="advanced-details local-decision-log">
-          <summary>{t('Journal du service de décision', 'Decision service log')}</summary>
+        <details className="local-decision-log">
+          <summary>{t('Journal du service', 'Service log')}</summary>
           <pre className="json-view">
             {local.log || t('Aucun journal disponible.', 'No log available.')}
           </pre>
@@ -281,96 +634,107 @@ function DecisionService({ local, run, busy }: Pick<PageProps, 'run' | 'busy'> &
           )}
         </details>
       )}
-    </>
+    </div>
   );
 }
 
-function RoleRow({
+/** Moteur de ce Mac pour un rôle : installé, testé, activé et vérifié en un clic ; l'ancien revient en cas d'échec. */
+function EngineBlock({
   role,
   status,
   disabled,
   run,
-  title,
   help,
+  inUse,
 }: {
-  role: (typeof ROLES)[number];
+  role: Special;
   status: Row;
   disabled: boolean;
   run: PageProps['run'];
-  title: string;
   help: string;
+  /** Faux quand ce modèle ne tourne pas sur ce Mac : le moteur choisi n'y sert alors à rien. */
+  inUse: boolean;
 }) {
   const { t } = useI18n();
-  const options: Row[] = status.catalog?.[role.id] || [];
-  const active: string = status.selection?.[role.id] || '';
+  const options: Row[] = status.catalog?.[role] || [];
+  const active: string = status.selection?.[role] || '';
   const [choice, setChoice] = useState(active);
   useEffect(() => setChoice(active), [active]);
   const chosen = options.find((o) => o.id === choice);
   const current = options.find((o) => o.id === active);
-  const previous = options.find((o) => o.id === status.previous?.[role.id]);
-  const server = status.servers?.[current?.engine === 'external' ? 'decision-alt' : role.id] || {};
-  const facts = (o?: Row) =>
-    o
-      ? [
-          o.quality != null && `${t('qualité', 'quality')} ${String(o.quality).replace('.', ',')}`,
-          o.latency,
-          o.memory,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
+  const previous = options.find((o) => o.id === status.previous?.[role]);
+  const server = status.servers?.[current?.engine === 'external' ? 'decision-alt' : role] || {};
+  const label = t('Moteur sur ce Mac', 'Engine on this Mac');
   return (
-    <div className="local-model-row">
-      <div>
-        <strong>{title}</strong>
-        <p>
-          {help}{' '}
-          {current && (
-            <>
-              <br />
-              {t('Actif :', 'Active:')} {current.label} — {facts(current)}
-              {current.engine !== 'cpu' &&
-                (server.running ? ' ✓' : t(' · serveur arrêté', ' · server stopped'))}
-            </>
-          )}
-        </p>
-        {chosen && chosen.id !== active && (
-          <p className="local-model-note">
-            {facts(chosen)}. {chosen.note}
-          </p>
+    <div className="special-block special-engine">
+      <div className="special-engine-head">
+        <strong>{label}</strong>
+        {current && (
+          <span>
+            {t('Actif :', 'Active:')} {current.label}
+            {current.engine !== 'cpu' &&
+              (server.running ? ' ✓' : t(' · serveur arrêté', ' · server stopped'))}
+          </span>
         )}
       </div>
-      <select
-        value={choice}
-        disabled={disabled}
-        onChange={(e) => setChoice(e.target.value)}
-        aria-label={title}
-      >
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-            {o.id === active ? t(' (actif)', ' (active)') : ''}
-          </option>
-        ))}
-      </select>
-      <Button
-        kind="primary"
-        icon={ArrowDownToLine}
-        disabled={disabled || !choice || choice === active}
-        onClick={() => void run('models.local.apply', { role: role.id, option: choice })}
-      >
-        {t('Installer et activer', 'Install and activate')}
-      </Button>
-      {previous && (
-        <Button
-          icon={RotateCcw}
+      <p className="special-hint">
+        {help}
+        {!inUse &&
+          ` ${t(
+            'Il ne sert que lorsque ce modèle tourne sur ce Mac.',
+            'It only matters when this model runs on this Mac.',
+          )}`}
+      </p>
+      <div className="special-engine-controls">
+        <select
+          value={choice}
           disabled={disabled}
-          title={t(`Revenir à ${previous.label}`, `Go back to ${previous.label}`)}
-          onClick={() => void run('models.local.rollback', { role: role.id })}
+          onChange={(e) => setChoice(e.target.value)}
+          aria-label={label}
         >
-          {t('Revenir', 'Go back')}
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+              {o.id === active ? t(' (actif)', ' (active)') : ''}
+            </option>
+          ))}
+        </select>
+        <Button
+          icon={ArrowDownToLine}
+          disabled={disabled || !choice || choice === active}
+          onClick={() => void run('models.local.apply', { role, option: choice })}
+        >
+          {t('Installer et activer', 'Install and activate')}
         </Button>
-      )}
+        {previous && (
+          <Button
+            kind="ghost"
+            icon={RotateCcw}
+            disabled={disabled}
+            title={t(`Revenir à ${previous.label}`, `Go back to ${previous.label}`)}
+            onClick={() => void run('models.local.rollback', { role })}
+          >
+            {t('Revenir', 'Go back')}
+          </Button>
+        )}
+      </div>
+      <p className={chosen && chosen.id !== active ? 'local-model-note' : 'special-hint'}>
+        {chosen && chosen.id !== active
+          ? [engineFacts(chosen, t), chosen.note].filter(Boolean).join('. ')
+          : engineFacts(current, t)}
+      </p>
+      <p className="special-hint">
+        {t(
+          'Installer et activer télécharge le moteur, le teste sur une vraie recherche, l’active quand rien ne tourne, puis vérifie la recherche ; en cas d’échec, le moteur actuel revient seul.',
+          'Install and activate downloads the engine, tests it on a real search, activates it when nothing is running, then checks search; on failure, the current engine comes back on its own.',
+        )}
+        {!status.hook &&
+          status.catalog &&
+          ` ${t(
+            'Le script de lancement ne lit pas encore ces choix : le premier changement l’y ajoutera, après une sauvegarde datée.',
+            'The launch script does not read these choices yet: the first change adds it, after a dated backup.',
+          )}`}
+      </p>
     </div>
   );
 }
@@ -394,7 +758,7 @@ function JobView({ job, status }: { job: Row; status: Row }) {
     failed: t('échec', 'failed'),
   };
   return (
-    <div className="local-model-job">
+    <div className="special-block local-model-job">
       <div className="local-model-job-head">
         <strong>
           {t('Dernier changement :', 'Last change:')} {label}
@@ -410,7 +774,7 @@ function JobView({ job, status }: { job: Row; status: Row }) {
         ))}
       </ol>
       {job.message && <p>{job.message}</p>}
-      <details className="advanced-details">
+      <details>
         <summary>{t('Journal', 'Log')}</summary>
         <pre className="json-view">{(job.log || []).join('\n')}</pre>
       </details>

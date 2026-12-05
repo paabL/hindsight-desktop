@@ -15,6 +15,10 @@ public struct FactHit: Identifiable, Sendable, Hashable {
     public let tags: [String]
     public let entities: [String]
     public let score: Double?
+    /// Détail du score d'une recherche : classement (reranker), sens, mots, score final avec ses bonus.
+    public let scores: RecallScores?
+    /// Observation : nombre de faits qui l'appuient (recherche, serveur 1.3.1).
+    public let proofCount: Int?
     public let sourceFactIDs: [String]
     public let attachments: [ChunkAttachment]
     public let state: String?
@@ -22,8 +26,8 @@ public struct FactHit: Identifiable, Sendable, Hashable {
     public init(
         id: String, text: String, type: String? = nil, context: String? = nil, mentionedAt: String? = nil,
         occurredStart: String? = nil, occurredEnd: String? = nil, documentID: String? = nil, chunkID: String? = nil,
-        tags: [String] = [], entities: [String] = [], score: Double? = nil, sourceFactIDs: [String] = [],
-        attachments: [ChunkAttachment] = [], state: String? = nil
+        tags: [String] = [], entities: [String] = [], score: Double? = nil, scores: RecallScores? = nil,
+        proofCount: Int? = nil, sourceFactIDs: [String] = [], attachments: [ChunkAttachment] = [], state: String? = nil
     ) {
         self.id = id
         self.text = text
@@ -37,6 +41,8 @@ public struct FactHit: Identifiable, Sendable, Hashable {
         self.tags = tags
         self.entities = entities
         self.score = score
+        self.scores = scores
+        self.proofCount = proofCount
         self.sourceFactIDs = sourceFactIDs
         self.attachments = attachments
         self.state = state
@@ -46,8 +52,8 @@ public struct FactHit: Identifiable, Sendable, Hashable {
         self.init(
             id: r.id, text: r.text, type: r.type, context: r.context, mentionedAt: r.mentionedAt,
             occurredStart: r.occurredStart, occurredEnd: r.occurredEnd, documentID: r.documentId, chunkID: r.chunkId,
-            tags: r.tags ?? [], entities: r.entities ?? [], score: r.scores?.final, sourceFactIDs: r.sourceFactIds ?? [],
-            attachments: r.attachments ?? [])
+            tags: r.tags ?? [], entities: r.entities ?? [], score: r.scores?.final, scores: r.scores,
+            proofCount: r.proofCount, sourceFactIDs: r.sourceFactIds ?? [], attachments: r.attachments ?? [])
     }
 
     public init(_ u: MemoryUnitListItem) {

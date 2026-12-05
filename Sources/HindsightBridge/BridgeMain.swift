@@ -1110,6 +1110,9 @@ final class DesktopBridge {
                 // Lien de secours si le client n'a pas pu ouvrir le navigateur ; il ne contient aucune clé.
                 "connectingAccount": wire(settings.connections.activeAccount?.rawValue),
                 "authorizationURL": wire(settings.connections.authorizationURL?.absoluteString),
+                // Ce que la barre d'enregistrement de la page Modèles résume, secrets masqués.
+                "changes": settings.draftChanges.map { ["name": $0.name, "role": wire($0.role), "label": $0.label,
+                                                        "before": wire($0.before), "after": wire($0.after)] as [String: Any] },
                 "diff": wire(settings.compactDiff), "backups": wire(settings.backups), "error": wire(settings.state.errorMessage),
                 "diagnostic": wire(app.session?.dashboard.llmHealth?.operations.map { row in
                     ["role": row.operation, "title": LLMHealthSummary.roleTitle(row.operation), "ok": row.ok,
@@ -1141,6 +1144,8 @@ final class DesktopBridge {
         }
         let cloud = settings.connections.status(.hindsightCloud)
         return ["serverIs120": ServerCapabilities.is120(app.connection.version?.apiVersion),
+                // text2date (lecture des dates des questions) arrive avec la 1.3.1.
+                "serverIs131": ServerCapabilities.atLeast(app.connection.version?.apiVersion, "1.3.1"),
                 "decision": settings.decisionModelSource.rawValue, "reranker": settings.rerankerSource.rawValue,
                 "cloudConnected": cloud.isConnected,
                 // Seulement une fois le compte vérifié : pas d'alerte pendant la vérification.

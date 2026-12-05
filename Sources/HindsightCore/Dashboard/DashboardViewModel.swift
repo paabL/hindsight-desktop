@@ -60,6 +60,8 @@ public final class DashboardViewModel {
             async let worldReq = Self.capture { try await client.listMemories(bank, MemoryListQuery(type: "world", limit: 1)).total }
             async let experienceReq = Self.capture { try await client.listMemories(bank, MemoryListQuery(type: "experience", limit: 1)).total }
             async let observationReq = Self.capture { try await client.listMemories(bank, MemoryListQuery(type: "observation", limit: 1)).total }
+            let window = Self.summaryWindow(now: Date())
+            async let summaryReq = Self.capture { try await client.statsSummary(bank, start: window.start, end: window.end) }
 
             var snap = DashboardSnapshot(stats: try await statsReq)
             snap.consultationOnly = await modeReq ?? false
@@ -96,6 +98,11 @@ public final class DashboardViewModel {
             snap.consolidation = ConsolidationStatus(
                 stats: snap.stats, config: snap.config, serverObservations: snap.version?.features.observations, operations: active)
             snap.llmHealth = llmHealth  // conservé d'un test précédent
+            let summary = await summaryReq
+            // Un serveur antérieur à la 1.3.1 n'a pas ce bilan (404) : sa carte n'apparaît simplement pas.
+            if case .failure(HindsightError.http(404, _, _)) = summary {} else {
+                snap.periodSummary = take(summary, "bilan des 30 derniers jours")
+            }
             partialErrors = errors
             state = .loaded(snap)
             insights = DashboardInsights.compute(snap)
@@ -152,6 +159,15 @@ public final class DashboardViewModel {
                 llmTestMessage = "Le test des LLM n'a pas abouti : \(error.userMessage)"
             }
         }
+    }
+
+    /// Fenêtre du bilan : les 30 derniers jours du calendrier de ce Mac, aujourd'hui compris (début inclus, fin
+    /// exclue, à minuit). L'interface regroupe les heures UTC du serveur en jours de ce même calendrier.
+    static func summaryWindow(now: Date, calendar: Calendar = .current) -> (start: Date, end: Date) {
+        let today = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+        let start = calendar.date(byAdding: .day, value: -30, to: end) ?? end.addingTimeInterval(-30 * 86_400)
+        return (start, end)
     }
 
     private static func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {

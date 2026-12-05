@@ -329,16 +329,40 @@ public final class ServerSettingsViewModel {
 
     public var compactDiff: [DiffLine] { LineDiff.compact(diff) }
 
-    /// Résumé lisible des changements (secrets masqués) pour la confirmation.
-    public var changeSummary: [String] {
+    /// Un changement du brouillon, valeurs secrètes masquées (nil : la variable n'est pas définie).
+    public struct DraftChange: Sendable, Equatable {
+        public let name: String
+        /// Rôle de la page Modèles qui montre la variable ; nil si la page ne la montre pas.
+        public let role: String?
+        /// Libellé du réglage, ou la variable elle-même quand la page ne la montre pas.
+        public let label: String
+        public let before: String?
+        public let after: String?
+    }
+
+    /// Les variables changées, dans l'ordre de la page Modèles, puis celles qu'elle ne montre pas.
+    public var draftChanges: [DraftChange] {
         guard let original, let draft else { return [] }
         let names = Set(original.hindsightVariables.map(\.name)).union(draft.hindsightVariables.map(\.name))
-        return names.sorted().compactMap { n in
+        return names.compactMap { n -> (rank: Int, change: DraftChange)? in
             let a = original.value(n), b = draft.value(n)
             guard a != b else { return nil }
-            func show(_ v: String?) -> String { v.map { "« \(LaunchScript.maskValue(n, $0)) »" } ?? "(non défini)" }
+            let place = ServerSettingsCatalog.place(forVariable: n)
+            let change = DraftChange(
+                name: n, role: place?.role, label: place?.label ?? n,
+                before: a.map { LaunchScript.maskValue(n, $0) }, after: b.map { LaunchScript.maskValue(n, $0) })
+            return (place?.rank ?? Int.max, change)
+        }
+        .sorted { ($0.rank, $0.change.name) < ($1.rank, $1.change.name) }
+        .map(\.change)
+    }
+
+    /// Résumé lisible des changements (secrets masqués) pour la confirmation.
+    public var changeSummary: [String] {
+        draftChanges.map { c in
+            func show(_ v: String?) -> String { v.map { "« \($0) »" } ?? "(non défini)" }
             // Le nom de la page Modèles ; la variable seulement quand la page ne la montre pas (détail dans le diff).
-            return "\(ServerSettingsCatalog.label(forVariable: n) ?? n) : \(show(a)) → \(show(b))"
+            return "\(c.role.map { "\($0) › \(c.label)" } ?? c.label) : \(show(c.before)) → \(show(c.after))"
         }
     }
 
@@ -385,6 +409,10 @@ public final class ServerSettingsViewModel {
             let suggestions = ["openai-codex", "chatgpt"].contains(provider) && !codexModelChoices.isEmpty
                 ? codexModelChoices : LLMModelCatalog.suggestions(for: provider)
             setValue(modelField.name, suggestions.first?.id ?? ServerSettingsCatalog.defaultModel(for: provider))
+        }
+        if var next = draft {
+            Self.dropAccountCredentials(ofRole: id, in: &next)
+            if next != draft { draft = next }
         }
     }
 
@@ -504,7 +532,8 @@ public final class ServerSettingsViewModel {
             ("EMBEDDINGS", "EMBEDDINGS_HINDSIGHT_API_KEY", "EMBEDDINGS_BASE_URL"),
             ("DECISION_MODEL", "DECISION_MODEL_API_KEY", "DECISION_MODEL_BASE_URL"),
         ]
-        var problems = targets.compactMap { role, key, url -> String? in
+        var problems = credentialProblems(for: draft, replacing: original)
+        problems += targets.compactMap { role, key, url -> String? in
             let provider = "HINDSIGHT_API_" + role + "_PROVIDER"
             let keyName = "HINDSIGHT_API_" + key
             let urlName = "HINDSIGHT_API_" + url

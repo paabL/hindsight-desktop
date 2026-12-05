@@ -2,8 +2,8 @@ import Foundation
 
 /// Réglages serveur connus (variables d'environnement `HINDSIGHT_API_*`), regroupés par rôle.
 ///
-/// Source : `hindsight-api-slim/hindsight_api/config.py` du dépôt vectorize-io/hindsight (tag v1.3.0,
-/// novembre 2026). Les noms peuvent différer selon la version installée : toute variable présente dans le
+/// Source : `hindsight-api-slim/hindsight_api/config.py` du dépôt vectorize-io/hindsight (tag v1.3.1,
+/// décembre 2026). Les noms peuvent différer selon la version installée : toute variable présente dans le
 /// script est de toute façon affichée et éditable, même absente de ce catalogue.
 public enum ServerSettingsCatalog {
     public struct Provider: Identifiable, Sendable, Hashable {
@@ -48,12 +48,22 @@ public enum ServerSettingsCatalog {
         public var isModelRole: Bool { ["default", "retain", "consolidation", "reflect", "mental_model", "vlm"].contains(id) }
     }
 
-    /// « Extraction des faits › Modèle » : où la page Modèles montre cette variable ; nil si elle n'y figure pas.
-    public static func label(forVariable name: String) -> String? {
+    /// Où la page Modèles montre cette variable : son rôle (« Extraction des faits ») et son libellé (« Modèle »),
+    /// avec leur rang dans le catalogue pour les lister dans l'ordre de la page ; nil si elle n'y figure pas.
+    public static func place(forVariable name: String) -> (role: String, label: String, rank: Int)? {
+        var rank = 0
         for role in roles {
-            if let field = role.fields.first(where: { $0.name == name }) { return "\(role.title) › \(field.label)" }
+            for field in role.fields {
+                if field.name == name { return (role.title, field.label, rank) }
+                rank += 1
+            }
         }
         return nil
+    }
+
+    /// « Extraction des faits › Modèle » : où la page Modèles montre cette variable ; nil si elle n'y figure pas.
+    public static func label(forVariable name: String) -> String? {
+        place(forVariable: name).map { "\($0.role) › \($0.label)" }
     }
 
     static func llmFields(_ prefix: String) -> [Field] {
@@ -79,12 +89,19 @@ public enum ServerSettingsCatalog {
                     help: "Fournisseur chatgpt (serveur 1.1.0) ; vide = ~/.hindsight/chatgpt"),
             ], fallback: nil, caution: nil),
         Role(id: "retain", title: "Extraction des faits", help: "LLM qui lit les documents et extrait les faits.",
-            fields: llmFields("RETAIN_LLM_"), fallback: "default", caution: nil),
+            fields: llmFields("RETAIN_LLM_") + [
+                Field(
+                    name: "HINDSIGHT_API_RETAIN_CHUNK_CONTEXT_TOKENS", label: "Contexte des extraits voisins (jetons)",
+                    help: "0 = désactivé (défaut). Sinon, chaque extrait est lu avec la fin du précédent et le début du suivant, coupés à ce nombre de jetons et donnés en contexte seulement : les pronoms et renvois d'un extrait à l'autre se comprennent mieux, chaque appel coûte plus de jetons. Serveur 1.3.1"),
+            ], fallback: "default", caution: nil),
         Role(id: "consolidation", title: "Consolidation", help: "LLM qui fusionne les faits en observations.",
             fields: llmFields("CONSOLIDATION_LLM_") + [
                 Field(name: "HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE", label: "Taille de lot", help: ""),
                 Field(name: "HINDSIGHT_API_CONSOLIDATION_LLM_PARALLELISM", label: "Parallélisme",
                     help: "N'agit qu'entre portées d'observation différentes : les lots d'une même portée passent l'un après l'autre"),
+                Field(
+                    name: "HINDSIGHT_API_CONSOLIDATION_MAX_OUTAGE_RETRIES", label: "Reprises après une panne du fournisseur",
+                    help: "Passes qu'une panne du fournisseur (service indisponible, quota) peut interrompre sur un même fait avant qu'il soit marqué en échec ; défaut 5, minimum 1. Serveur 1.3.1"),
             ], fallback: "default", caution: nil),
         Role(id: "reflect", title: "Réponses", help: "LLM qui rédige les réponses à partir de la mémoire.",
             fields: llmFields("REFLECT_LLM_"), fallback: "default", caution: nil),
@@ -93,8 +110,8 @@ public enum ServerSettingsCatalog {
         Role(id: "vlm", title: "Vision (VLM)", help: "Modèle qui décrit les images des documents.",
             fields: Array(llmFields("VLM_").prefix(4)), fallback: nil, caution: nil),
         Role(
-            id: "decision", title: "Modèle de décision (1.1.0+ ; Hindsight en 1.2.0)",
-            help: "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense.",
+            id: "decision", title: "Modèle de décision",
+            help: "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense. Serveur 1.1.0 et suivants ; fournisseur hindsight à partir de la 1.2.0.",
             fields: [
                 Field(
                     name: "HINDSIGHT_API_DECISION_MODEL_PROVIDER", label: "Fournisseur",
@@ -116,6 +133,9 @@ public enum ServerSettingsCatalog {
                 Field(
                     name: "HINDSIGHT_API_RECALL_DECISION_MODEL_DEDUP", label: "Recherche : retirer les doublons",
                     help: "true / false (défaut) ; une requête de plus par recherche. Serveur 1.2.0"),
+                Field(
+                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK", label: "Recherche : se replier sur le reranker",
+                    help: "false (défaut) : si le modèle de décision ne répond pas, la recherche qu'il classe échoue ; true : elle est classée par le reranker, avec une réponse moins bonne. Serveur 1.3.0"),
             ] + ["RECALL", "REFLECT", "CONSOLIDATION"].flatMap { operation in
                 // Noms des fonctions tels que l'app les affiche partout (Recherche, Réponses, Consolidation).
                 let name = ["RECALL": "Recherche", "REFLECT": "Réponses"][operation] ?? "Consolidation"
@@ -158,7 +178,7 @@ public enum ServerSettingsCatalog {
                     help: "Vide = clé enregistrée par « hindsight-admin cloud login »"),
             ], fallback: nil,
             caution: "Changer de modèle ou de dimension d'embeddings rend les vecteurs existants incompatibles : la recherche se dégrade jusqu'au recalcul des vecteurs (« hindsight-admin reembed », serveur 1.2.1, après une sauvegarde)."),
-        Role(id: "reranker", title: "Reranker", help: "Réordonnancement des résultats de recherche.",
+        Role(id: "reranker", title: "Classement", help: "Le reranker : il réordonne les résultats de chaque recherche.",
             fields: [
                 Field(
                     name: "HINDSIGHT_API_RERANKER_PROVIDER", label: "Fournisseur",
@@ -184,6 +204,20 @@ public enum ServerSettingsCatalog {
                     help: "Vide = 0.2 : après le reranker, un fait récent gagne jusqu'à α/2 et un ancien perd autant ; 0 = ignorer la date. Serveur 1.3.0"),
             ], fallback: nil,
             caution: "Le reranker ne touche pas aux vecteurs : on peut en changer sans ré-indexer. En 1.2.0, le modèle local par défaut devient hs-rerank-1."),
+        Role(
+            id: "query", title: "Lecture des questions",
+            help: "Comment la recherche lit une question : ses dates (« la semaine dernière ») et ses mots.",
+            fields: [
+                Field(
+                    name: "HINDSIGHT_API_QUERY_ANALYZER", label: "Lecture des dates",
+                    help: "text2date (défaut, serveur 1.3.1) : un petit modèle livré avec le serveur lit les dates d'une question en 16 langues, en 1 ms environ, sans appel à un LLM ; dateparser : la lecture d'avant (bibliothèque et règles), plus de 200 langues."),
+                Field(
+                    name: "HINDSIGHT_API_QUERY_ANALYZER_LANGUAGES", label: "Langues de dateparser",
+                    help: "Codes séparés par des virgules (ex. fr,en) pour limiter la détection de langue ; seulement avec dateparser : text2date lit toutes ses langues."),
+                Field(
+                    name: "HINDSIGHT_API_TEXT_SEARCH_EXTENSION_NATIVE_MAX_TERM_DOC_FREQ", label: "Écarter les mots trop fréquents",
+                    help: "Recherche par mots (PostgreSQL) : part des faits au-delà de laquelle un mot de la question est ignoré, ex. 0.5 pour les mots présents dans plus de la moitié des faits ; 1.0 = tous gardés (défaut). Le mot le plus rare reste toujours. Serveur 1.3.1"),
+            ], fallback: nil, caution: nil),
         Role(id: "observability", title: "Journalisation", help: "Audit des accès et traces des appels LLM.",
             fields: [
                 Field(name: "HINDSIGHT_API_AUDIT_LOG_ENABLED", label: "Journal d'audit", help: "true / false"),

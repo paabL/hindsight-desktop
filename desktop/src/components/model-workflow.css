@@ -167,10 +167,6 @@
   text-align: left;
   padding: 0;
 }
-.mw-provider > span {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 .mw-model-button {
   display: flex;
   align-items: center;
@@ -182,6 +178,34 @@
   border-radius: 9px;
   background: var(--surface);
   padding: 10px 12px;
+}
+/* Décision et classement se règlent dans « Modèles spécialisés » : leur étape y mène. */
+.mw-linked {
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-2) ease,
+    box-shadow var(--dur-2) ease;
+}
+.mw-linked > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mw-linked > svg {
+  flex-shrink: 0;
+  color: var(--faint);
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    color var(--dur-2) ease;
+}
+.mw-linked:hover {
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-tiny);
+}
+.mw-linked:hover > svg {
+  color: var(--accent);
+  transform: translateY(2px);
 }
 .mw-row small {
   display: block;
@@ -226,36 +250,6 @@
   z-index: 2;
   pointer-events: none;
 }
-.mw-embeddings {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 20px;
-  font-size: var(--text-sm);
-  color: var(--secondary);
-}
-.mw-embeddings .mw-help {
-  font-size: var(--text-sm);
-}
-.mw-embeddings > span {
-  overflow-wrap: anywhere;
-}
-.mw-footer {
-  border-top: 1px solid var(--line);
-  padding: 14px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--text-md);
-  color: var(--secondary);
-}
-.mw-footer > div {
-  display: flex;
-  gap: 8px;
-}
 .mw-recall-options {
   display: flex;
   flex-wrap: wrap;
@@ -272,14 +266,30 @@
   min-height: 0;
   margin: 0;
 }
+/* Le modèle de décision n'est pas prêt pour cette fonction : où le régler, avant l'interrupteur. */
 .mw-setup {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   margin-bottom: 22px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }
-.mw-setup .mw-choice {
+.mw-setup > svg {
+  flex-shrink: 0;
+  color: var(--amber-ink);
+}
+.mw-setup > span {
   flex: 1;
+  min-width: 220px;
+}
+.mw-setup .button {
+  font-size: var(--text-sm);
 }
 @media (max-width: 1100px) {
   .mw-row {
@@ -289,8 +299,7 @@
 }
 @media (max-width: 700px) {
   .mw-heading,
-  .mw-body,
-  .mw-footer {
+  .mw-body {
     padding-left: 14px;
     padding-right: 14px;
   }
@@ -309,11 +318,5 @@
   }
   .mw-node {
     padding: 12px;
-  }
-  .mw-footer {
-    flex-wrap: wrap;
-  }
-  .mw-footer > div {
-    margin-left: auto;
   }
 }

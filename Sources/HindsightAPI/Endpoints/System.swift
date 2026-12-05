@@ -44,6 +44,16 @@ extension HindsightClient {
                 query: Q.str("period", period) +++ Q.str("time_field", timeField)))
     }
 
+    /// `GET …/stats/summary` (1.3.1) — la fenêtre `[start, end)` résumée par le serveur : mémoires par heure UTC
+    /// (sur `mentioned_at`, sinon `created_at`), documents créés et leurs agents de code, entités les plus citées,
+    /// observation la plus appuyée, premier souvenir. Un serveur plus ancien répond 404.
+    public func statsSummary(_ bank: String, start: Date, end: Date) async throws -> StatsSummaryResponse {
+        try await send(
+            APIRequest(
+                "GET", Self.bank(bank, "stats", "summary"),
+                query: Q.str("start_date", HSDate.format(start)) +++ Q.str("end_date", HSDate.format(end))))
+    }
+
     /// `POST …/health/llm` — teste la connectivité LLM par rôle (peut consommer une requête LLM minimale).
     public func llmHealth(_ bank: String) async throws -> BankLlmHealthResponse {
         try await send(APIRequest("POST", Self.bank(bank, "health", "llm"), timeout: 120))

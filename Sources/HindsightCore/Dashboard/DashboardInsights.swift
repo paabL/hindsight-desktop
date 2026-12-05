@@ -23,6 +23,8 @@ public struct DashboardSnapshot: Sendable {
     public var liveFactTypes: [String: Int]?
     public var liveDocumentTotal: Int?
     public var llmHealth: BankLlmHealthResponse?
+    /// Les 30 derniers jours résumés par le serveur (1.3.1) ; nil sur un serveur plus ancien.
+    public var periodSummary: StatsSummaryResponse?
     public var consultationOnly = false
     public var fetchedAt: Date
 

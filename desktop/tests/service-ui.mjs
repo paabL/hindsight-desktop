@@ -94,10 +94,13 @@ try {
   await expect(card).toContainText('Accessible', { timeout: 7000 });
   await expect(card).not.toContainText('missing reranker credential');
   assert.equal(await page.evaluate(() => window.__serviceFixture.starts), 2);
-  // Les rôles se règlent dans Modèles, repliés sous le schéma.
+  // Les rôles se règlent dans Modèles, repliés sous « Réglage fin ».
   await page.goto(base + '/#model-settings');
-  await page.locator('summary', { hasText: 'Tous les rôles et réglages avancés' }).click();
-  await page.locator('.role-card').filter({ hasText: 'Décision' }).click();
+  await page.locator('summary', { hasText: 'Réglage fin' }).click();
+  await page
+    .locator('.role-card')
+    .filter({ has: page.getByRole('heading', { name: 'Modèle de décision', exact: true }) })
+    .click();
   const editor = page.getByRole('dialog');
   for (const name of ['Modèle', 'Recherche', 'Réponses', 'Consolidation', 'Connaissances']) {
     await editor.getByRole('tab', { name, exact: true }).click();

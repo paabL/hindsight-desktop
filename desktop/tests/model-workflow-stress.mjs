@@ -34,7 +34,7 @@ const prepare = (dialog) =>
 const dialog = (page) => page.getByRole('dialog');
 async function openRole(page, title) {
   // Les rôles sont repliés sous le schéma : on déplie la section avant de choisir une carte.
-  const summary = page.locator('summary', { hasText: 'All roles and advanced settings' });
+  const summary = page.locator('summary', { hasText: 'Fine tuning' });
   if (!(await summary.evaluate((node) => node.parentElement.open))) await summary.click();
   await page
     .locator('.role-card')
@@ -226,7 +226,7 @@ check(
 
 check('decision tabs support arrows, Home and End without preparing changes', async (page) => {
   await open(page);
-  const editor = await openRole(page, 'Décision');
+  const editor = await openRole(page, 'Modèle de décision');
   await editor.getByRole('tab', { name: 'Model', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(editor.getByRole('tab', { name: 'Search', exact: true })).toBeFocused();
@@ -335,7 +335,7 @@ check(
   'local and Cloud selection updates the URL immediately and preserves later explicit advanced fields',
   async (page) => {
     await open(page);
-    const editor = await openRole(page, 'Décision');
+    const editor = await openRole(page, 'Modèle de décision');
     const provider = editor.getByRole('combobox', { name: 'Fournisseur', exact: true });
     await expect(provider).toHaveValue('__hindsight_local__');
     await provider.selectOption('hindsight');

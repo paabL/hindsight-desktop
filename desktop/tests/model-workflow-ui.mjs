@@ -49,6 +49,26 @@ try {
     .selectOption({ label: 'Claude Haiku 5.5' });
   await expect(graph.locator('[data-node="answer"]')).toContainText('Claude Haiku 5.5');
   await expect(graph.getByRole('button', { name: /Modifier/ })).toHaveCount(0);
+  // La barre d'enregistrement de la page dit ce qui est préparé, avec les mots de la page.
+  const bar = page.locator('.save-bar');
+  await expect(bar).toContainText('2 modifications préparées');
+  await expect(bar).toContainText(
+    'Réponses › Modèle : « Claude Sonnet 5.5 » → « Claude Haiku 5.5 » et 1 autre',
+  );
+  await bar.getByRole('button', { name: 'Voir le détail', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText(
+    'Modèle de décision › Réponses : utiliser la décision',
+  );
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Continuer à modifier', exact: true })
+    .click();
+  // Décision et classement ne se règlent qu'à un endroit : leur étape mène à leur ligne.
+  await graph
+    .getByRole('button', { name: 'hs-rerank-1 · Régler dans Modèles spécialisés', exact: true })
+    .click();
+  await expect(page.locator('[data-special="reranker"]')).toHaveClass(/open/);
+  await expect(page.locator('[data-special="reranker"] .special-toggle')).toBeFocused();
   // Comptes et rôles sont sur la même page, sous le schéma : rien à ouvrir ailleurs.
   await expect(page.getByRole('button', { name: 'Gérer les modèles', exact: true })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#model-settings');
@@ -72,9 +92,11 @@ try {
     animations: 'disabled',
   });
   await page.getByRole('button', { name: 'Activer le thème sombre', exact: true }).click();
-  // Tous les rôles sont repliés par défaut ; le brouillon du schéma s’y retrouve.
+  // Tous les rôles sont repliés par défaut ; le brouillon du schéma s’y retrouve, signalé.
   await expect(page.locator('.role-card').first()).toBeHidden();
-  await page.locator('summary', { hasText: 'Tous les rôles et réglages avancés' }).click();
+  const fine = page.locator('summary', { hasText: 'Réglage fin' });
+  await expect(fine).toContainText('2 usages modifiés');
+  await fine.click();
   await expect(
     page
       .locator('.role-card')
@@ -152,6 +174,12 @@ try {
   await editor.getByRole('button', { name: 'Annuler', exact: true }).click();
   await page.locator('.role-card').filter({ hasText: 'Classement' }).click();
   const cohereModel = editor.getByRole('combobox', { name: 'Modèle Cohere', exact: true });
+  await expect(provider).toHaveValue('local');
+  await expect(editor.getByRole('combobox', { name: 'Modèle local', exact: true })).toHaveValue(
+    'hindsight-ai/hs-rerank-1',
+  );
+  await expect(cohereModel).toHaveCount(0);
+  await provider.selectOption('cohere');
   await expect(cohereModel).toHaveValue('rerank-v4.0-fast');
   await expect(editor.getByRole('textbox', { name: 'Clé Hindsight Inference' })).toHaveCount(0);
   await provider.selectOption('hindsight');
@@ -269,7 +297,7 @@ try {
     'aria-selected',
     'true',
   );
-  await graph.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await bar.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(graph.getByRole('switch')).not.toBeChecked();
   await graph.getByRole('tab', { name: 'Réponses', exact: true }).click();
   await expect(graph.getByRole('switch')).toBeChecked();
@@ -285,10 +313,14 @@ try {
   await graph.getByRole('tab', { name: 'Réponses', exact: true }).click();
   await graph.getByRole('switch').click();
   await expect(graph.getByRole('switch')).not.toBeChecked();
-  await graph.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await bar.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(graph).toContainText('Redémarrage requis');
+  await expect(bar).toContainText('Redémarrage requis');
+  await expect(
+    bar.getByRole('button', { name: 'Redémarrer le serveur…', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('summary', { hasText: 'Réglage fin' })).not.toContainText('modifié');
   await graph.getByRole('switch').click();
   await expect(graph.getByRole('switch')).toBeChecked();
   for (const width of [1440, 1000]) {
@@ -312,7 +344,7 @@ try {
   });
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(
-    'Sidebar Models: selectors, accounts and roles on the same page with a shared draft, independent decisions, loops, tooltips and save/cancel verified.',
+    'Sidebar Models: selectors, specialized models, accounts and roles on the same page with a shared draft, the page save bar and its details, independent decisions, loops, tooltips and save/cancel verified.',
   );
 } finally {
   await browser?.close();

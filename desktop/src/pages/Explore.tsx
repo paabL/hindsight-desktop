@@ -1,5 +1,5 @@
 import { translate as t, useI18n } from '../i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -39,6 +39,7 @@ import { DocumentReader } from './Library';
 import { requestGraphMode } from '../graph-mode';
 import { nativeSystemMessage } from '../native-messages';
 import { serverFunctionLabel } from '../server-functions';
+import { axisMax, harnessName, summaryDays, type SummaryDay } from '../period-summary';
 
 export function Dashboard({ data, navigate, run, busy }: PageProps) {
   useI18n();
@@ -201,6 +202,12 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
           </div>
         </section>
       </div>
+      {data.snapshot.periodSummary && (
+        <PeriodSummary
+          summary={data.snapshot.periodSummary}
+          onTimeline={() => navigate('timeline')}
+        />
+      )}
       <section className="card">
         <CardHeader
           title={t('Derniers documents', 'Recent documents')}
@@ -235,6 +242,182 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
         <DocumentReader reader={reader} busy={busy} run={run} onClose={() => setReader(null)} />
       )}
     </>
+  );
+}
+
+/** « A », « A et B », « A, B et C » (ou « and » en anglais). */
+function listOf(items: string[]) {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} ${t('et', 'and')} ${items.at(-1)}`;
+}
+
+/** Bilan des 30 derniers jours (serveur 1.3.1) : faits par jour, documents ajoutés et leurs agents de code, sujets
+ * les plus cités, observation la plus appuyée. Les faits sont placés au jour où ils ont été mentionnés. */
+function PeriodSummary({ summary, onTimeline }: { summary: Row; onTimeline: () => void }) {
+  const days = useMemo(() => summaryDays(summary), [summary]);
+  const total = days.reduce((sum, d) => sum + d.total, 0);
+  const observations = days.reduce((sum, d) => sum + d.observation, 0);
+  const active = days.filter((d) => d.total > 0).length;
+  const peak = axisMax(Math.max(0, ...days.map((d) => d.total)));
+  const busiest = days.reduce<SummaryDay | undefined>(
+    (best, d) => (d.total > (best?.total ?? 0) ? d : best),
+    undefined,
+  );
+  const documents = typeof summary.documents === 'number' ? summary.documents : null;
+  const harnesses: Row[] = (summary.harnesses || []).slice(0, 3);
+  const entities: Row[] = (summary.entities || []).slice(0, 5);
+  const topEntity = Math.max(1, ...entities.map((e) => Number(e.count) || 0));
+  const strongest: Row | null = summary.strongest_observation || null;
+  const dayText = (d: SummaryDay) =>
+    `${date(d.day.toISOString())} : ${number(d.total)} ${d.total > 1 ? t('faits', 'facts') : t('fait', 'fact')}` +
+    (d.total
+      ? ` (${(['world', 'experience', 'observation'] as const)
+          .filter((type) => d[type])
+          .map((type) => `${number(d[type])} ${factTypePluralLabel(type).toLowerCase()}`)
+          .join(', ')})`
+      : '');
+  const harnessText = harnesses.length
+    ? harnesses.length === 1 && harnesses[0].count === documents
+      ? t(`tous de ${harnessName(harnesses[0].name)}`, `all from ${harnessName(harnesses[0].name)}`)
+      : t('dont ', 'including ') +
+        listOf(harnesses.map((h) => `${number(h.count)} ${t('de', 'from')} ${harnessName(h.name)}`))
+    : null;
+  return (
+    <section className="card period-card">
+      <CardHeader
+        title={t('Ces 30 derniers jours', 'The last 30 days')}
+        subtitle={t(
+          'Les faits au jour où ils ont été mentionnés',
+          'Facts on the day they were mentioned',
+        )}
+        action={
+          <Button kind="ghost" icon={ArrowRight} onClick={onTimeline}>
+            {t('Ouvrir la chronologie', 'Open the timeline')}
+          </Button>
+        }
+      />
+      {!total && !documents ? (
+        <Empty
+          icon={CalendarDays}
+          title={t('Rien de neuf ces 30 derniers jours', 'Nothing new in the last 30 days')}
+          description={t(
+            'Les faits et documents ajoutés apparaîtront ici, jour par jour.',
+            'Facts and documents you add will appear here, day by day.',
+          )}
+        />
+      ) : (
+        <>
+          <div className="period-figures">
+            <div>
+              <strong>{number(total)}</strong>
+              <span>
+                {total > 1 ? t('faits', 'facts') : t('fait', 'fact')}
+                {observations > 0 &&
+                  t(
+                    `, dont ${number(observations)} ${observations > 1 ? 'observations' : 'observation'}`,
+                    `, including ${number(observations)} ${observations === 1 ? 'observation' : 'observations'}`,
+                  )}
+              </span>
+            </div>
+            {documents !== null && (
+              <div>
+                <strong>{number(documents)}</strong>
+                <span>
+                  {documents > 1
+                    ? t('documents ajoutés', 'documents added')
+                    : t('document ajouté', 'document added')}
+                  {harnessText && `, ${harnessText}`}
+                </span>
+              </div>
+            )}
+            <div>
+              <strong>{number(active)}</strong>
+              <span>
+                {t(
+                  `${active > 1 ? 'jours actifs' : 'jour actif'} sur ${days.length}`,
+                  `active ${active === 1 ? 'day' : 'days'} out of ${days.length}`,
+                )}
+              </span>
+            </div>
+          </div>
+          <div
+            className="bar-chart period-chart"
+            role="img"
+            aria-label={
+              t('Faits par jour', 'Facts per day') +
+              (busiest ? ` ; ${t('le plus actif', 'busiest')} : ${dayText(busiest)}` : '')
+            }
+          >
+            <div className="chart-y">
+              <span>{number(peak, true)}</span>
+              <span>{number(peak / 2, true)}</span>
+              <span>0</span>
+            </div>
+            <div className="chart-bars">
+              {days.map((d, i) => (
+                <div className="bar-column" key={d.day.getTime()} title={dayText(d)}>
+                  {d.total > 0 && (
+                    <span
+                      className="chart-bar"
+                      style={
+                        {
+                          height: `round(${Math.max(2, (d.total / peak) * 100)}%, 1px)`,
+                          '--i': i,
+                        } as CSSProperties
+                      }
+                    />
+                  )}
+                  <small>{i % 7 === 0 ? date(d.day.toISOString()) : ''}</small>
+                </div>
+              ))}
+            </div>
+          </div>
+          {(entities.length > 0 || strongest) && (
+            <div className={`period-details ${entities.length && strongest ? '' : 'single'}`}>
+              {entities.length > 0 && (
+                <div>
+                  <h3>{t('Sujets les plus cités', 'Most mentioned topics')}</h3>
+                  <ol className="period-topics">
+                    {entities.map((entity) => (
+                      <li key={entity.name}>
+                        <span>{entity.name}</span>
+                        <span className="progress-track">
+                          <span
+                            style={{
+                              width: `${Math.min(100, ((Number(entity.count) || 0) / topEntity) * 100)}%`,
+                            }}
+                          />
+                        </span>
+                        <strong>{number(entity.count)}</strong>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {strongest && (
+                <div>
+                  <h3>{t('Observation la plus appuyée', 'Best-supported observation')}</h3>
+                  <blockquote className="period-quote">
+                    <p>{strongest.text}</p>
+                    <footer>
+                      {Number(strongest.proof_count) > 1
+                        ? t(
+                            `Appuyée par ${number(strongest.proof_count)} faits`,
+                            `Backed by ${number(strongest.proof_count)} facts`,
+                          )
+                        : t('Appuyée par 1 fait', 'Backed by 1 fact')}
+                      {' · '}
+                      {date(strongest.time)}
+                    </footer>
+                  </blockquote>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

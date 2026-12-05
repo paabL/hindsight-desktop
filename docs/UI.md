@@ -89,7 +89,7 @@ views are visible through these groups; there is no Advanced navigation section.
 | Memory | Facts, Consolidation, Timeline, Graph |
 | Knowledge | Knowledge pages and mental models |
 | Search | Recall, exact text and confirmed reflect |
-| Models | The model behind each memory function: diagram, accounts, every role and installation |
+| Models | The model behind each memory function: who does what, specialized models, accounts, fine tuning |
 | Documents | The bank's documents, under the folders on this Mac that provide them |
 | Activity | Processing, Usage, Logs |
 | Settings | Application, Memory bank, Memory behavior, Server |
@@ -201,28 +201,37 @@ explicitly falls back to the loaded operations.
 
 ## Models and accounts
 
-**Models** is the only place for model settings. At the top, its Answers,
-Extraction & consolidation, Knowledge and Search tabs show colored roles connected by arrows, including the return
-path when more evidence is needed. Each role explains itself on hover, focus or
-tap. Model menus and the decision switch prepare changes in a shared draft.
-Embeddings remain read-only in the diagram. Save and server restart are separate
-actions.
+**Models** is the only place for model settings. A save bar appears at the top
+only while changes are prepared or a restart is due; it names the first change in
+the page's words, lists them all under **See details**, and offers **Cancel** and
+**Save**, then **Restart the server…**. Save and restart stay separate actions.
+
+**Who does what** comes next: its Answers, Extraction & consolidation, Knowledge
+and Search tabs show colored steps connected by arrows, including the return path
+when more evidence is needed. Each step explains itself on hover, focus or tap.
+Writing models are chosen in their step. The decision and ranking steps show their
+model and where it runs, and lead to their row below instead of repeating its
+controls.
+
+**Specialized models** has one row per model that is not an LLM: Decision, Ranking,
+Dates in questions and Embeddings. Each row says what runs and where, and switches
+between Hindsight Cloud and this Mac in one click; its details unfold underneath
+with the decision service, the engine on this Mac, the last engine change and a
+link to the role's settings. Embeddings stay read-only there.
+
+**Accounts** follows, then **Fine tuning**, collapsed, with one card per role for
+providers, keys, endpoints and custom models, and **Test models**. Its title counts
+the roles with prepared changes and each changed card carries a mark. Provider,
+Model and Reasoning effort use dropdowns, and changing the provider updates the
+model choices and the effort levels it accepts. Custom identifiers require the
+explicit advanced **Other model…** option, and an unlisted effort level the
+**Other value…** option; a saved value outside the list stays visible. Cancelling
+a dialog discards its local edits.
 
 **Test models** asks the server to call each LLM role and lists the result with
 the role names of this page: responds, key refused, unreachable or no provider
 configured. The button stays visible but is disabled, with the reason, when the
 server is in consultation mode or does not offer the check.
-
-Under the diagram, on the same page: account connections, then two collapsed
-sections. **All roles and advanced settings** has one card per role for providers,
-keys, endpoints and custom models; the diagram's settings buttons open the same
-role. **Model installation and services** installs, starts and stops Hindsight
-models on this Mac or connects Hindsight Cloud. Provider, Model and Reasoning
-effort use dropdowns, and changing the provider updates the model choices and the
-effort levels it accepts. Custom identifiers require the explicit advanced
-**Other model…** option, and an unlisted effort level the **Other value…** option;
-a saved value outside the list stays visible. Cancelling a dialog discards its
-local edits.
 
 **Memory behavior** (Settings) shows the essentials of each tab. The rest is in
 **Advanced options**, which opens by itself when it holds unsaved changes and

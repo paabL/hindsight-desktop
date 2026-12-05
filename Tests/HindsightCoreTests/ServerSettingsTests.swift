@@ -299,6 +299,14 @@ final class ServerSettingsViewModelTests: XCTestCase {
         // Les noms de la page Modèles, pas les variables du script (elles restent dans le diff).
         XCTAssertTrue(vm.changeSummary.contains("Extraction des faits › Modèle : (non défini) → « gemini-3.5-flash »"), "\(vm.changeSummary)")
         XCTAssertTrue(vm.changeSummary.contains { $0.hasPrefix("Vision (VLM) › Clé d'API : « ••••34 » → « ••••99 »") }, "\(vm.changeSummary)")
+        // La barre d'enregistrement reçoit les mêmes changements, dans l'ordre de la page et sans secret.
+        XCTAssertEqual(vm.draftChanges.map(\.name), [
+            "HINDSIGHT_API_RETAIN_LLM_PROVIDER", "HINDSIGHT_API_RETAIN_LLM_MODEL", "HINDSIGHT_API_VLM_API_KEY",
+        ])
+        XCTAssertEqual(vm.draftChanges[1], .init(
+            name: "HINDSIGHT_API_RETAIN_LLM_MODEL", role: "Extraction des faits", label: "Modèle",
+            before: nil, after: "gemini-3.5-flash"))
+        XCTAssertFalse(vm.draftChanges.contains { ($0.before ?? "").contains("AIza") || ($0.after ?? "").contains("AIza") })
         vm.revert("HINDSIGHT_API_VLM_API_KEY")
         XCTAssertEqual(vm.changeSummary.count, 2)
         vm.revertAll()

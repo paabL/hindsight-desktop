@@ -41,16 +41,19 @@ extension HindsightClient {
     }
 
     // MARK: Base de connaissance
+    // Chemins `knowledge-base/*` : dépréciés en 1.3 au profit de `pages/*`, mais seuls présents en 1.2.
 
-    public func knowledgeTree(_ bank: String) async throws -> KnowledgeTreeResponse {
-        try await send(APIRequest("GET", Self.bank(bank, "knowledge-base", "tree")))
+    /// `detail=basic` (1.3.1) : l'arbre sans les métadonnées des pages, plus léger ; un serveur plus ancien ignore
+    /// ce paramètre et renvoie l'arbre complet.
+    public func knowledgeTree(_ bank: String, detail: String? = nil) async throws -> PageTreeResponse {
+        try await send(APIRequest("GET", Self.bank(bank, "knowledge-base", "tree"), query: Q.str("detail", detail)))
     }
 
-    public func knowledgePage(_ bank: String, id: String) async throws -> KnowledgePageResponse {
+    public func knowledgePage(_ bank: String, id: String) async throws -> PageResponse {
         try await send(APIRequest("GET", Self.bank(bank, "knowledge-base", "pages", id)))
     }
 
-    public func searchKnowledgeBase(_ bank: String, q: String, limit: Int = 20) async throws -> KnowledgePageSearchResponse {
+    public func searchKnowledgeBase(_ bank: String, q: String, limit: Int = 20) async throws -> PageSearchResponse {
         try await send(
             APIRequest("GET", Self.bank(bank, "knowledge-base", "search"), query: Q.str("q", q) +++ Q.int("limit", limit)))
     }
@@ -62,7 +65,7 @@ extension HindsightClient {
     /// `PATCH …/knowledge-base/nodes/{id}` — renomme une page (son nœud et le modèle qui la porte, ensemble) ou
     /// change ses options. Une nouvelle `source_query` fait régénérer la page par le serveur (appel LLM).
     /// Un `parentId` nil n'est pas envoyé : la page ne bouge pas dans l'arborescence.
-    public func updateKnowledgeNode(_ bank: String, id: String, _ request: UpdateNodeRequest) async throws -> KnowledgeNode {
+    public func updateKnowledgeNode(_ bank: String, id: String, _ request: UpdateNodeRequest) async throws -> PageNode {
         try await send(try APIRequest.json("PATCH", Self.bank(bank, "knowledge-base", "nodes", id), body: request))
     }
 }

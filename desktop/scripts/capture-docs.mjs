@@ -143,10 +143,13 @@ try {
   const workflow = page.getByRole('region', { name: 'Model settings' });
   await expect(workflow).toBeVisible();
   await expect(workflow.locator('[data-edge="decision-query"]')).toHaveCount(1);
-  await expect(workflow.getByRole('combobox', { name: 'Decision model', exact: true })).toHaveValue(
-    'local',
-  );
-  await expect(workflow.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Where the decision model runs', exact: true })
+      .getByRole('radio', { name: 'On this Mac', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+  // Rien de préparé : la barre d'enregistrement n'apparaît pas.
+  await expect(page.locator('.save-bar')).toHaveCount(0);
   await page.mouse.move(1420, 20);
   await page.screenshot({
     path: path.join(output, 'hindsight-desktop.png'),

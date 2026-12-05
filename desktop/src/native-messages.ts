@@ -1,6 +1,6 @@
 import { getLanguage } from './i18n-core.ts';
 import { advancedConfirmationMessage, operationTitle } from './native-confirmations.ts';
-import { nativeCatalogText, nativeRoleEffective } from './native-catalog.ts';
+import { nativeCatalogText, nativeEngineText, nativeRoleEffective } from './native-catalog.ts';
 import type { Confirmation, Row, Snapshot } from './types';
 
 // Seuls les champs système du pont sont localisés. Le contenu des documents, les noms,
@@ -1854,6 +1854,13 @@ export function localizeNativeSnapshot(snapshot: Snapshot): Snapshot {
         fields: Array.isArray(role.fields) ? fields(role.fields) : role.fields,
       }));
     if (Array.isArray(data.otherVariables)) data.otherVariables = fields(data.otherVariables);
+    // Les valeurs restent telles quelles : seuls les noms du catalogue (rôle, réglage) se traduisent.
+    if (Array.isArray(data.changes))
+      data.changes = data.changes.map((change: Row) => ({
+        ...change,
+        role: text(change.role),
+        label: text(change.label),
+      }));
     if (Array.isArray(data.diagnostic))
       data.diagnostic = data.diagnostic.map((row: Row) => ({
         ...row,
@@ -1883,6 +1890,32 @@ export function localizeNativeSnapshot(snapshot: Snapshot): Snapshot {
           ...data.hindsightModels.local,
           problem: text(data.hindsightModels.local.problem),
           summary: text(data.hindsightModels.local.summary),
+        },
+      };
+    // Catalogue des moteurs de ce Mac : libellés, mesures et notes écrits en français par le gestionnaire.
+    const engines = data.hindsightModels?.localModels?.status;
+    if (engines?.catalog && typeof engines.catalog === 'object')
+      data.hindsightModels = {
+        ...data.hindsightModels,
+        localModels: {
+          ...data.hindsightModels.localModels,
+          status: {
+            ...engines,
+            catalog: Object.fromEntries(
+              Object.entries(engines.catalog as Record<string, unknown>).map(([role, options]) => [
+                role,
+                Array.isArray(options)
+                  ? options.map((option: Row) => ({
+                      ...option,
+                      label: nativeEngineText(option.label),
+                      latency: nativeEngineText(option.latency),
+                      memory: nativeEngineText(option.memory),
+                      note: nativeEngineText(option.note),
+                    }))
+                  : options,
+              ]),
+            ),
+          },
         },
       };
   }

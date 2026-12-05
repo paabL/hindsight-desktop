@@ -776,6 +776,26 @@ function AnswerPending({
   );
 }
 
+/** Pertinence affichée : le score final porte des bonus (date, récence, preuves) et peut dépasser 1. */
+const relevance = (score: number) => Math.min(100, Math.round(score * 100));
+/** Détail d’un score de recherche, au survol : chaque étape présente, puis le score final. */
+function scoreDetail(hit: Row, t: (fr: string, en: string) => string): string | undefined {
+  const s = hit.scores;
+  if (!s || typeof s.final !== 'number') return undefined;
+  const f = (n: number) => n.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
+  return [
+    s.reranker != null && t(`Classement : ${f(s.reranker)}`, `Ranking: ${f(s.reranker)}`),
+    s.semantic != null && t(`Sens : ${f(s.semantic)}`, `Meaning: ${f(s.semantic)}`),
+    s.keyword != null && t(`Mots : ${f(s.keyword)}`, `Words: ${f(s.keyword)}`),
+    t(
+      `Score final : ${f(s.final)}, avec les bonus de date, de récence et de preuves`,
+      `Final score: ${f(s.final)}, with date, recency and evidence boosts`,
+    ),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export function SearchPage({ data, run, busy, notify }: PageProps) {
   const { t } = useI18n();
   const [mode, setMode] = useState('recall');
@@ -1070,11 +1090,21 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
                     {factTypeLabel(hit.type)}
                   </Badge>
                   <span>{date(hit.occurredStart || hit.mentionedAt)}</span>
+                  {hit.type === 'observation' && hit.proofCount != null && (
+                    <span>
+                      {hit.proofCount === 1
+                        ? t('Appuyée par 1 fait', 'Backed by 1 fact')
+                        : t(
+                            `Appuyée par ${number(hit.proofCount)} faits`,
+                            `Backed by ${number(hit.proofCount)} facts`,
+                          )}
+                    </span>
+                  )}
                   {hit.score != null && (
-                    <span className="match-score">
+                    <span className="match-score" title={scoreDetail(hit, t)}>
                       {t(
-                        `${Math.round(hit.score * 100)} % de pertinence`,
-                        `${Math.round(hit.score * 100)}% relevance`,
+                        `${relevance(hit.score)} % de pertinence`,
+                        `${relevance(hit.score)}% relevance`,
                       )}
                     </span>
                   )}

@@ -62,6 +62,24 @@ export function modelWorkflowDemo() {
       fields: [
         { name: P + prefix + 'PROVIDER', label: 'Fournisseur', value: provider },
         { name: P + prefix + 'MODEL', label: 'Modèle', value: model },
+        // Réglages ajoutés par le serveur 1.3.1, comme dans le catalogue.
+        ...(id === 'retain'
+          ? [
+              {
+                name: P + 'RETAIN_CHUNK_CONTEXT_TOKENS',
+                label: 'Contexte des extraits voisins (jetons)',
+                value: null,
+              },
+            ]
+          : id === 'consolidation'
+            ? [
+                {
+                  name: P + 'CONSOLIDATION_MAX_OUTAGE_RETRIES',
+                  label: 'Reprises après une panne du fournisseur',
+                  value: null,
+                },
+              ]
+            : []),
         // Comme le catalogue : la vision n'a pas d'effort de raisonnement.
         ...(id === 'vlm'
           ? []
@@ -78,7 +96,7 @@ export function modelWorkflowDemo() {
   });
   roles.push({
     id: 'decision',
-    title: 'Décision',
+    title: 'Modèle de décision',
     effective: 'hindsight · hs-decide-1-flash',
     fields: [
       { name: P + 'DECISION_MODEL_PROVIDER', label: 'Fournisseur', value: 'hindsight' },
@@ -94,9 +112,9 @@ export function modelWorkflowDemo() {
   roles.push({
     id: 'reranker',
     title: 'Classement',
-    effective: 'cohere · rerank-v4.0-fast',
+    effective: 'local · hindsight-ai/hs-rerank-1',
     fields: [
-      { name: P + 'RERANKER_PROVIDER', label: 'Fournisseur', value: 'cohere' },
+      { name: P + 'RERANKER_PROVIDER', label: 'Fournisseur', value: 'local' },
       { name: P + 'RERANKER_COHERE_MODEL', label: 'Modèle Cohere', value: 'rerank-v4.0-fast' },
       { name: P + 'RERANKER_COHERE_API_KEY', label: 'Clé Cohere', secret: true, configured: true },
       {
@@ -142,6 +160,21 @@ export function modelWorkflowDemo() {
       value: '7000',
     },
   );
+  roles.push({
+    id: 'query',
+    title: 'Lecture des questions',
+    effective: 'text2date',
+    fields: [
+      { name: P + 'QUERY_ANALYZER', label: 'Lecture des dates', value: null },
+      { name: P + 'QUERY_ANALYZER_LANGUAGES', label: 'Langues de dateparser', value: null },
+      {
+        name: P + 'TEXT_SEARCH_EXTENSION_NATIVE_MAX_TERM_DOC_FREQ',
+        label: 'Écarter les mots trop fréquents',
+        value: null,
+      },
+    ],
+    models: [],
+  });
   roles.push({
     id: 'embeddings',
     title: 'Embeddings',
@@ -204,24 +237,118 @@ export function modelWorkflowDemo() {
 
 type DemoState = { saved: Row; pending?: Row; revision: number };
 const states = new WeakMap<Row, DemoState>();
+const LOCAL_DECISION = 'http://127.0.0.1:8766';
+const LOCAL_RERANKER = 'hindsight-ai/hs-rerank-1';
 function modelSnapshot(server: Row): Row {
   return structuredClone({
     roles: server.roles,
     modelWorkflow: server.modelWorkflow,
     decision: server.hindsightModels?.decision,
+    reranker: server.hindsightModels?.reranker,
   });
 }
 function restoreSnapshot(server: Row, snapshot: Row) {
   const saved = structuredClone(snapshot);
   server.roles = saved.roles;
   server.modelWorkflow = saved.modelWorkflow;
-  if (server.hindsightModels) server.hindsightModels.decision = saved.decision;
+  if (server.hindsightModels) {
+    server.hindsightModels.decision = saved.decision;
+    server.hindsightModels.reranker = saved.reranker;
+  }
+}
+/** Valeur d'une variable du brouillon de démonstration (null : non définie). */
+function valueOf(server: Row, name: string): string | null {
+  for (const role of server.roles)
+    for (const field of role.fields) if (field.name === name) return field.value || null;
+  return server.modelWorkflow.values[name] ?? null;
+}
+function setVariable(server: Row, name: string, value: string | null) {
+  const w = server.modelWorkflow;
+  if (!value) delete w.values[name];
+  else w.values[name] = value;
+  for (const role of server.roles)
+    for (const field of role.fields)
+      if (field.name === name) {
+        field.value = value || null;
+        const identity = w.identities[role.id];
+        if (identity && name.endsWith('_MODEL')) identity.model = value || 'gpt-6-luna';
+        if (identity && name.endsWith('_PROVIDER')) identity.provider = value || 'openai-codex';
+        if (identity) role.effective = `${identity.provider} · ${identity.model}`;
+        else if (role.id === 'reranker' || role.id === 'decision') {
+          const provider = valueOf(
+            server,
+            P + (role.id === 'reranker' ? 'RERANKER_PROVIDER' : 'DECISION_MODEL_PROVIDER'),
+          );
+          const model =
+            role.id === 'decision'
+              ? 'hs-decide-1-flash'
+              : provider === 'local'
+                ? valueOf(server, P + 'RERANKER_LOCAL_MODEL')
+                : provider === 'cohere'
+                  ? valueOf(server, P + 'RERANKER_COHERE_MODEL')
+                  : provider === 'hindsight'
+                    ? 'hs-rerank-1'
+                    : '';
+          role.effective = provider ? [provider, model].filter(Boolean).join(' · ') : 'none';
+        } else if (role.id === 'query')
+          role.effective = valueOf(server, P + 'QUERY_ANALYZER') || 'text2date';
+      }
+}
+/** Comme le cœur Swift : où tournent la décision et le classement, déduit du brouillon. */
+function sources(server: Row) {
+  const provider = (valueOf(server, P + 'DECISION_MODEL_PROVIDER') || '').toLowerCase();
+  const url = valueOf(server, P + 'DECISION_MODEL_BASE_URL') || '';
+  server.hindsightModels.decision =
+    !provider || provider === 'none'
+      ? 'off'
+      : provider !== 'hindsight'
+        ? 'other'
+        : url === LOCAL_DECISION
+          ? 'local'
+          : url
+            ? 'other'
+            : 'cloud';
+  const reranker = (valueOf(server, P + 'RERANKER_PROVIDER') || '').toLowerCase();
+  server.hindsightModels.reranker =
+    reranker === 'hindsight'
+      ? 'cloud'
+      : reranker === 'local' && valueOf(server, P + 'RERANKER_LOCAL_MODEL') === LOCAL_RERANKER
+        ? 'local'
+        : 'other';
+}
+/** Ce que la barre d'enregistrement résume : les variables changées depuis l'enregistrement, dans l'ordre de la page. */
+function markChanges(server: Row, saved: Row) {
+  const before = new Map<string, string | null>(Object.entries(saved.modelWorkflow.values));
+  for (const role of saved.roles)
+    for (const field of role.fields) before.set(field.name, field.value || null);
+  const changes: Row[] = [];
+  const add = (name: string, role: string | null, label: string, after: string | null) => {
+    const old = before.get(name) ?? null;
+    if ((after || null) === old || changes.some((c) => c.name === name)) return false;
+    changes.push({ name, role, label, before: old, after: after || null });
+    return true;
+  };
+  for (const role of server.roles)
+    for (const field of role.fields)
+      field.changed =
+        add(field.name, role.title, field.label, field.value) ||
+        changes.some((c) => c.name === field.name);
+  // Interrupteurs du schéma que la page ne montre pas dans un rôle : la variable elle-même.
+  const names = new Set([
+    ...Object.keys(saved.modelWorkflow.values),
+    ...Object.keys(server.modelWorkflow.values),
+  ]);
+  for (const name of names) add(name, null, name, server.modelWorkflow.values[name] ?? null);
+  server.changes = changes;
+  server.hasChanges = changes.length > 0;
 }
 export function changeModelWorkflowDemo(server: Row, command: string, args: Row): boolean {
   if (
     ![
       'server.models.prepare',
       'server.decision',
+      'server.reranker',
+      'server.field',
       'server.revert',
       'server.save',
       'confirm',
@@ -238,6 +365,7 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
     restoreSnapshot(server, state.saved);
     state.pending = undefined;
     server.hasChanges = false;
+    markChanges(server, state.saved);
     return true;
   }
   if (command === 'server.save') {
@@ -250,31 +378,30 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
     state.pending = undefined;
     restoreSnapshot(server, state.saved);
     server.hasChanges = false;
+    markChanges(server, state.saved);
     server.needsRestart = true;
     return true;
   }
   const w = server.modelWorkflow;
   if (command === 'server.models.prepare') {
     if (args.revision !== w.revision) throw new Error('Brouillon de démonstration périmé.');
-    for (const [name, value] of Object.entries(args.changes)) {
-      if (value === '') delete w.values[name];
-      else w.values[name] = value;
-      for (const role of server.roles)
-        for (const field of role.fields)
-          if (field.name === name) {
-            field.value = value || null;
-            const identity = w.identities[role.id];
-            if (identity && name.endsWith('_MODEL')) identity.model = value || 'gpt-6-luna';
-            if (identity && name.endsWith('_PROVIDER')) identity.provider = value || 'openai-codex';
-            if (identity) role.effective = `${identity.provider} · ${identity.model}`;
-          }
-    }
+    for (const [name, value] of Object.entries(args.changes))
+      setVariable(server, name, value as string);
+  } else if (command === 'server.field') {
+    setVariable(server, args.name, args.value);
+  } else if (command === 'server.decision') {
+    const off = args.source === 'off';
+    setVariable(server, P + 'DECISION_MODEL_PROVIDER', off ? null : 'hindsight');
+    setVariable(
+      server,
+      P + 'DECISION_MODEL_BASE_URL',
+      args.source === 'local' ? LOCAL_DECISION : null,
+    );
   } else {
-    server.hindsightModels.decision = args.source;
-    Object.values(w.decisions).forEach((d: any) => {
-      d.source = args.source;
-    });
+    setVariable(server, P + 'RERANKER_PROVIDER', args.source === 'cloud' ? 'hindsight' : 'local');
+    if (args.source === 'local') setVariable(server, P + 'RERANKER_LOCAL_MODEL', LOCAL_RERANKER);
   }
+  sources(server);
   const global = server.hindsightModels.decision !== 'off';
   const enabled = (name: string) => w.values[P + name] !== 'false';
   const flagOf: Row = {
@@ -283,6 +410,7 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
   };
   for (const op of ['reflect', 'consolidation', 'pages', 'pagesDelta', 'recall']) {
     const d = w.decisions[op];
+    d.source = server.hindsightModels.decision;
     d.configured =
       global && (op !== 'recall' || w.values[P + 'RECALL_DECISION_MODEL_PROVIDER'] === 'hindsight');
     d.enabled =
@@ -291,5 +419,6 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
   }
   w.revision = 'example-' + ++state.revision;
   server.hasChanges = true;
+  markChanges(server, state.saved);
   return true;
 }

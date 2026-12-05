@@ -13,7 +13,7 @@ export function decisionProviderValue(role: Row, draft: Row): string {
     : provider;
 }
 export function isBooleanField(field: Row): boolean {
-  return /_(ENABLED|PRUNE|DEDUP)$|_USE_DECISION_MODEL$/.test(field.name);
+  return /_(ENABLED|PRUNE|DEDUP|FALLBACK)$|_USE_DECISION_MODEL$/.test(field.name);
 }
 const genericRoles = ['default', 'retain', 'consolidation', 'reflect', 'mental_model', 'vlm'];
 const serviceProviders: Record<string, string[]> = {
@@ -172,6 +172,46 @@ export function effortOptions(role: Row, field: Row, draft: Row, data: Row): Mod
       .filter(Boolean)
       .map((id) => ({ id, title: effortLabel(id) })),
   );
+}
+/** Réglages à valeurs fixes du serveur, proposés dans un menu plutôt qu'en saisie libre. */
+export function fixedChoices(field: Row): ModelOption[] | null {
+  if (field.name === 'HINDSIGHT_API_QUERY_ANALYZER')
+    return [
+      {
+        id: 'text2date',
+        title: t('text2date · multilingue, sans appel', 'text2date · multilingual, no call'),
+      },
+      {
+        id: 'dateparser',
+        title: t('dateparser · lecture d’avant', 'dateparser · previous parser'),
+      },
+    ];
+  return null;
+}
+/** Fournisseurs à compte : ils se connectent avec la session du client officiel de ce Mac. */
+export const accountProviders = ['claude-code', 'openai-codex', 'chatgpt'];
+/**
+ * Note à montrer quand le formulaire passe un usage sur un compte alors qu'il a sa propre clé ou URL : le
+ * script les retire (Claude Code prendrait la clé pour un jeton de connexion), sauf un jeton claude setup-token.
+ */
+export function accountSwitchNote(role: Row, draft: Row, data: Row): string {
+  const field = role.fields?.find((f: Row) => f.name.endsWith('_PROVIDER'));
+  const chosen = field ? draft[field.name] : undefined;
+  if (!role.isModelRole || !accountProviders.includes(chosen)) return '';
+  const own = role.fields.some(
+    (f: Row) => /_(API_KEY|BASE_URL)$/.test(f.name) && (f.configured || f.value),
+  );
+  if (!own) return '';
+  const title = data.providerChoices?.find((p: Row) => p.id === chosen)?.title || chosen;
+  return chosen === 'claude-code'
+    ? t(
+        `${title} se connecte avec la session de ce Mac : la clé d’API et l’URL propres à cet usage seront retirées, sauf un jeton « claude setup-token ».`,
+        `${title} signs in with this Mac's session: this usage's own API key and URL will be removed, except a "claude setup-token" token.`,
+      )
+    : t(
+        `${title} se connecte avec la session de ce Mac : la clé d’API et l’URL propres à cet usage seront retirées.`,
+        `${title} signs in with this Mac's session: this usage's own API key and URL will be removed.`,
+      );
 }
 export function chooseProvider(role: Row, field: Row, value: string, draft: Row, data: Row): Row {
   const next: Row = { ...draft, [field.name]: value };

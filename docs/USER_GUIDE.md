@@ -27,8 +27,9 @@ If needed, create one in **Settings → Memory bank → New bank**.
   mental models, which follow a question you ask. Each card names its kind.
 - **Search** offers **Find facts**, **Exact text** and **Ask memory**. The first
   two find stored information; **Ask memory** generates an answer from it.
-- **Models** holds every model setting: the diagram of their roles in the memory
-  workflow, account connections, all roles and installation. Hover or focus a role
+- **Models** holds every model setting: who does what in each memory function,
+  the specialized models (decision, ranking, dates in questions, embeddings),
+  accounts and, folded away, the fine tuning of every role. Hover or focus a step
   for a short explanation. Saving and restarting remain separate actions.
 - **Activity** groups **Processing**, **Usage** and **Logs**. Check these when
   an upload is waiting or a request fails. **Processing** is where you pause or
@@ -39,21 +40,33 @@ before generating or refreshing knowledge or asking for an answer.
 
 ## Choose models
 
-Open **Models** in the sidebar and choose **Answer**, **Remember**, **Pages** or
-**Search**. Select a model in the diagram; hover or focus a role for its explanation.
-The decision switch applies to the selected function. Search ranking and Answer
-evidence checks are separate choices. In Answer, the return arrow means another
-search is needed before an answer can be written.
+Open **Models** in the sidebar. **Who does what** shows each function, **Answers**,
+**Extraction & consolidation**, **Knowledge** and **Search**, step by step. Select
+a model in a step; hover or focus a step for its explanation. The decision switch
+applies to the selected function. Search ranking and Answer evidence checks are
+separate choices. In Answers, the return arrow means another search is needed
+before an answer can be written.
 
-Choose **Save**, review the changes and confirm. The server uses the new settings
-after a separate restart. The diagram shows your prepared settings; bank-specific
-overrides can still apply. Its embedding display is read-only.
+The decision and ranking steps lead to **Specialized models**, the one place where
+you choose where they run: Hindsight Cloud, billed to the account, or this Mac.
+Open a row for its details: the decision service on this Mac, the engine used on
+this Mac and the role's other settings. **Dates in questions** chooses how search
+reads dates such as “last week”: text2date, the default from server 1.3.1, or
+dateparser. Embeddings are shown but not changed there, since another model means
+reindexing.
 
-Under the diagram, on the same page, are account connections, **All roles and
-advanced settings** for providers, keys and custom models, and **Model installation
-and services**. Provider and Model are menus; changing the provider updates the
-available models. Select **Prepare these changes** to add them to the shared draft,
-or **Cancel** to discard the dialog's edits.
+Every choice goes into one draft, summarized in the bar at the top of the page.
+Choose **Save**, review the changes and confirm; **See details** lists them first.
+The server uses the new settings after a separate restart, which the bar then
+offers. Bank-specific overrides can still apply.
+
+**Fine tuning**, at the bottom, holds one card per role for providers, keys,
+endpoints and custom models, and **Test models**; its title says how many roles
+have prepared changes. Provider and Model are menus; changing the provider updates
+the available models. Select **Prepare these changes** to add them to the draft, or
+**Cancel** to discard the dialog's edits. Choosing Claude Code or ChatGPT / Codex
+for a role removes that role's API key: these accounts use the session on this
+Mac, and Claude Code would otherwise send the key as its login token.
 
 Account indicators are green for an available session, red for a disconnected or
 unavailable account, amber while checking or connecting, and gray when unchecked.

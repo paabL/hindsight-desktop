@@ -104,6 +104,14 @@ const facts = demoRecords.map((r, i) => ({
   tags: [`projet:${r.project}`],
   entities: ['Horizon', 'Mémoire'],
   score: 0.96 - i * 0.03,
+  // Recherche 1.3.1 : détail du score, et nombre de faits qui appuient une observation.
+  scores: {
+    final: 0.96 - i * 0.03,
+    reranker: 0.93 - i * 0.03,
+    semantic: 0.71 - i * 0.02,
+    keyword: 8.4 - i,
+  },
+  proofCount: i % 3 === 0 ? 4 + i : null,
 }));
 const events = Array.from({ length: 72 }, (_, i) => ({
   id: `event-${i}`,
@@ -401,6 +409,7 @@ const data: Partial<Record<Section, Row>> = {
       log: 'Exemple : le serveur est prêt.',
     },
     ...modelWorkflowDemo(),
+    changes: [],
     warnings: [],
     backups: [],
     accounts: [
@@ -431,6 +440,7 @@ const data: Partial<Record<Section, Row>> = {
     ],
     hindsightModels: {
       serverIs120: true,
+      serverIs131: true,
       decision: 'local',
       reranker: 'local',
       cloudConnected: true,
@@ -759,15 +769,75 @@ function operationsData() {
     consolidation: consolidationData(),
   };
 }
+/** Bilan des 30 derniers jours (serveur 1.3.1), calé sur aujourd’hui comme celui de l’app : des heures UTC que la vue
+ * regroupe en jours de ce Mac, une semaine de travail plus calme le week-end, et deux journées chargées. */
+function periodSummaryData(): Row {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 30);
+  const hours: Row[] = [];
+  for (let i = 0; i < 30; i++) {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const weekend = day.getDay() === 0 || day.getDay() === 6;
+    const total =
+      (weekend ? (i % 3 ? 5 : 0) : 16 + ((i * 7) % 11) * 3) + (i === 9 || i === 23 ? 58 : 0);
+    for (const [hour, share] of [
+      [10, 0.6],
+      [15, 0.4],
+    ]) {
+      const n = Math.round(total * share);
+      if (!n) continue;
+      const world = Math.round(n * 0.55);
+      const experience = Math.round(n * 0.3);
+      hours.push({
+        time: new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour).toISOString(),
+        world,
+        experience,
+        observation: n - world - experience,
+      });
+    }
+  }
+  return {
+    bank_id: selectedBank,
+    start_date: start.toISOString(),
+    end_date: end.toISOString(),
+    hours,
+    documents: 9,
+    harnesses: [
+      { name: 'claude-code', count: 6 },
+      { name: 'codex', count: 3 },
+    ],
+    entities: [
+      { name: 'Horizon', count: 214 },
+      { name: 'Architecture', count: 131 },
+      { name: 'Interface', count: 88 },
+      { name: 'Provenance', count: 57 },
+      { name: 'Conversations', count: 41 },
+    ],
+    strongest_observation: {
+      text: facts[2].text,
+      time: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 23, 15).toISOString(),
+      proof_count: 14,
+    },
+    first_memory: {
+      text: facts[1].text,
+      time: new Date(start.getFullYear(), start.getMonth(), start.getDate(), 10).toISOString(),
+    },
+  };
+}
 // Vue d'ensemble et chronologie suivent la banque choisie, comme la barre latérale.
 function bankSectionData(section: Section): Row {
   const base = structuredClone(data[section] || {});
   if (section === 'dashboard' && base.snapshot)
-    base.snapshot.stats = {
-      ...base.snapshot.stats,
-      total_nodes: totalFacts(),
-      total_observations: bankFacts.observation,
-      nodes_by_fact_type: { ...bankFacts },
+    base.snapshot = {
+      ...base.snapshot,
+      stats: {
+        ...base.snapshot.stats,
+        total_nodes: totalFacts(),
+        total_observations: bankFacts.observation,
+        nodes_by_fact_type: { ...bankFacts },
+      },
+      periodSummary: periodSummaryData(),
     };
   if (section === 'timeline') base.total = totalFacts();
   return base;

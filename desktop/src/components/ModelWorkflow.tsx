@@ -1,13 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowDown,
   ArrowUpRight,
   CircleHelp,
-  Cloud,
   Database,
   GitBranch,
-  Laptop,
-  LockKeyhole,
   MessagesSquare,
   NotebookText,
   PenLine,
@@ -19,7 +17,7 @@ import {
 import { useI18n } from '../i18n';
 import { Button, ErrorNotice, Tabs } from '../ui';
 import type { PageProps, Row } from '../types';
-import { localDecisionNotice, serviceModelField } from '../model-field-options';
+import { serviceModelField } from '../model-field-options';
 import './model-workflow.css';
 
 type Flow = 'reflect' | 'retain' | 'pages' | 'recall';
@@ -202,17 +200,25 @@ function Diagram({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
 const PICK = '\u001f';
 type Op = 'reflect' | 'consolidation' | 'pages' | 'pagesDelta' | 'recall';
 
+/**
+ * Qui fait quoi : chaque fonction de la mémoire, étape par étape, avec le modèle de chaque étape. Les étapes
+ * d'écriture se choisissent ici ; la décision et le classement se règlent dans « Modèles spécialisés », vers
+ * lesquels leurs étapes renvoient (`specialized`). L'enregistrement est celui de la page.
+ */
 export function ModelWorkflowSettings({
   data,
   run,
   busy,
   configure,
-  tools,
-  quick = false,
+  specialized = () => {},
+  title,
+  description,
 }: Pick<PageProps, 'data' | 'run' | 'busy'> & {
   configure: (id: string) => void;
-  tools: () => void;
-  quick?: boolean;
+  /** Montre la ligne de ce modèle spécialisé (« decision », « reranker ») plus bas sur la page. */
+  specialized?: (id: 'decision' | 'reranker') => void;
+  title?: string;
+  description?: string;
 }) {
   const { t } = useI18n();
   const [flow, setFlow] = useState<Flow>('reflect');
@@ -351,26 +357,11 @@ export function ModelWorkflowSettings({
           {/* Fournisseur pas encore prêt (clé, adresse) : l’éditeur du rôle, plus bas sur la page. */}
           <option value="__other__">{t('Autre fournisseur…', 'Other provider…')}</option>
         </select>
-        {quick ? (
-          <div className="mw-provider">
-            {current.dynamic
-              ? t('Valeur définie ailleurs', 'Defined elsewhere')
-              : providerTitle(current.provider) || t('Fournisseur', 'Provider')}
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="mw-provider"
-            disabled={locked}
-            onClick={() => configure(id)}
-          >
-            <Settings2 size={12} />
-            {current.dynamic
-              ? t('Valeur définie ailleurs', 'Defined elsewhere')
-              : providerTitle(current.provider) || t('Fournisseur', 'Provider')}
-            <span>{t('Réglages…', 'Settings…')}</span>
-          </button>
-        )}
+        <div className="mw-provider">
+          {current.dynamic
+            ? t('Valeur définie ailleurs', 'Defined elsewhere')
+            : providerTitle(current.provider) || t('Fournisseur', 'Provider')}
+        </div>
       </div>
     );
   }
@@ -445,6 +436,43 @@ export function ModelWorkflowSettings({
         (provider === 'hindsight' ? 'hs-rerank-1' : provider === 'rrf' ? 'RRF' : r.effective),
     };
   };
+  /** Où tourne un modèle spécialisé, dans les mots de « Modèles spécialisés ». */
+  const where = (provider: string): string =>
+    ({
+      local: t('Sur ce Mac', 'On this Mac'),
+      hindsight: 'Hindsight Cloud',
+      cloud: 'Hindsight Cloud',
+      cohere: 'Cohere',
+      tei: 'TEI',
+      litellm: 'LiteLLM',
+      google: 'Google',
+      typesafe: 'TypeSafe',
+      cloudflare: 'Cloudflare',
+      openai: 'OpenAI',
+      rrf: t('Fusion des listes, sans modèle', 'List fusion, no model'),
+    })[provider] || provider;
+  /** Un modèle spécialisé n'a qu'un endroit où se régler : son étape montre son nom et mène à sa ligne. */
+  function linked(name: string, place: string, target: 'decision' | 'reranker', note?: string) {
+    const label = t('Régler dans Modèles spécialisés', 'Set in Specialized models');
+    return (
+      <div className="mw-choice">
+        <button
+          type="button"
+          className="mw-model-button mw-linked"
+          aria-label={`${name} · ${label}`}
+          title={label}
+          onClick={() => specialized(target)}
+        >
+          <span>{name}</span>
+          <ArrowDown size={14} />
+        </button>
+        <div className="mw-provider">
+          {place}
+          {note && ` · ${note}`}
+        </div>
+      </div>
+    );
+  }
   /** Classement des candidats : le reranker, sauf quand le modèle de décision le remplace (Recherche). */
   function rank(id = 'rank', title = t('Recherche', 'Search')): Node {
     const { provider, text } = rerankerName();
@@ -478,77 +506,19 @@ export function ModelWorkflowSettings({
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  className="mw-model-button"
-                  disabled={locked}
-                  onClick={() => configure('reranker')}
-                >
-                  {text || t('Classement du serveur', 'Server ranking')} <Settings2 size={14} />
-                </button>
-                <small>
-                  {provider}
-                  {recall.uncertain &&
-                    ` · ${t('décision à vérifier', 'check decision configuration')}`}
-                </small>
-              </>
+              linked(
+                String(text || t('Classement du serveur', 'Server ranking'))
+                  .split('/')
+                  .pop() || '',
+                where(provider),
+                'reranker',
+                recall.uncertain ? t('décision à vérifier', 'check decision configuration') : '',
+              )
             )}
           </div>
         </div>
       ),
     };
-  }
-  function sourcePicker() {
-    const source = data.hindsightModels?.decision || 'off';
-    return (
-      <div className="mw-choice">
-        <select
-          aria-label={t('Modèle de décision', 'Decision model')}
-          disabled={locked || !is120}
-          value={source}
-          onChange={(e) => {
-            if (e.target.value === 'advanced') configure('decision');
-            else void request('server.decision', { source: e.target.value });
-          }}
-        >
-          {/* Choisir cette option coupe le modèle de décision : même libellé que dans Réglages. */}
-          <option value="off">{t('Désactivé', 'Off')}</option>
-          {source === 'other' && (
-            <option value="other">
-              {t('Configuration personnalisée', 'Custom configuration')}
-            </option>
-          )}
-          <optgroup label={t('Sur ce Mac', 'On this Mac')}>
-            <option value="local" disabled={data.hindsightModels?.local?.phase !== 'running'}>
-              hs-decide-1-flash
-            </option>
-          </optgroup>
-          <optgroup label="Hindsight Cloud">
-            <option
-              value="cloud"
-              disabled={
-                quick &&
-                !data.hindsightModels?.cloudConnected &&
-                !(source === 'cloud' && !data.hindsightModels?.needsCloudAccount)
-              }
-            >
-              hs-decide-1-flash
-            </option>
-          </optgroup>
-          {!quick && (
-            <option value="advanced">{t('Autre configuration…', 'Other configuration…')}</option>
-          )}
-        </select>
-        <button className="mw-provider" type="button" onClick={tools}>
-          {source === 'local' ? <Laptop size={12} /> : <Cloud size={12} />}
-          {source === 'local'
-            ? t('Sur ce Mac', 'On this Mac')
-            : source === 'cloud'
-              ? 'Hindsight Cloud'
-              : t('Installer ou connecter…', 'Install or connect…')}
-        </button>
-      </div>
-    );
   }
   function judge(op: Op, title: string, tip: string): Node {
     const decision = decisionOf(op);
@@ -560,12 +530,16 @@ export function ModelWorkflowSettings({
           <div className="mw-row">
             <Help title={title} text={tip} icon={GitBranch} />
             {decision.shared ? (
-              sourcePicker()
+              linked(
+                decision.model || decision.provider,
+                where(decision.source === 'other' ? decision.provider : decision.source),
+                'decision',
+              )
             ) : (
               <div>
                 <span>{decision.model || decision.provider}</span>
                 <button className="mw-related" onClick={() => configure('decision')}>
-                  {t('Configuration propre à ce rôle', 'Role-specific configuration')}{' '}
+                  {t('Réglage propre à cette fonction', 'Setting specific to this function')}{' '}
                   <Settings2 size={13} />
                 </button>
               </div>
@@ -876,24 +850,15 @@ export function ModelWorkflowSettings({
     <section className="card model-workflow" aria-label={t('Choix des modèles', 'Model settings')}>
       <header className="mw-heading">
         <div>
-          {!quick && <h2>{t('Modèles', 'Models')}</h2>}
+          <h2>{title || t('Qui fait quoi', 'Who does what')}</h2>
           <p>
-            {t(
-              'Réglages du serveur · applicables après enregistrement et redémarrage',
-              'Server settings · applied after saving and restarting',
-            )}
+            {description ||
+              t(
+                'Chaque fonction de la mémoire, étape par étape, avec le modèle de chaque étape.',
+                'Each memory function, step by step, with the model behind each step.',
+              )}
           </p>
         </div>
-        {!quick && (
-          <Button
-            kind="ghost"
-            icon={Settings2}
-            disabled={locked}
-            onClick={() => configure('default')}
-          >
-            {t('Défaut', 'Default')}
-          </Button>
-        )}
       </header>
       <Tabs
         value={flow}
@@ -910,33 +875,20 @@ export function ModelWorkflowSettings({
             )}
           </p>
         )}
-        {data.hindsightModels?.needsCloudAccount && (
-          <div className="notice">
+        {needsSetup && is120 && (
+          <div className="mw-setup">
+            <GitBranch size={16} />
             <span>
               {t(
-                'Connectez Hindsight Cloud avant d’utiliser ces modèles.',
-                'Connect Hindsight Cloud before using these models.',
+                'Le modèle de décision n’est pas prêt pour cette fonction : choisissez d’abord où il tourne.',
+                'The decision model is not ready for this function: first choose where it runs.',
               )}
             </span>
-            <Button kind="ghost" onClick={tools}>
-              {t('Connexions', 'Connections')}
-            </Button>
-          </div>
-        )}
-        {data.hindsightModels?.decision === 'local' &&
-          data.hindsightModels?.local?.phase !== 'running' && (
-            <div className="notice">
-              <span>{localDecisionNotice(data.hindsightModels?.local?.phase)}</span>
-              <Button kind="ghost" onClick={tools}>
-                {t('Gérer le modèle local', 'Manage local model')}
-              </Button>
-            </div>
-          )}
-        {needsSetup && (
-          <div className="mw-setup">
-            {sourcePicker()}
             <Button kind="ghost" onClick={() => configure('decision')}>
-              {t('Options du rôle', 'Role options')}
+              {t('Réglages du rôle', 'Role settings')}
+            </Button>
+            <Button onClick={() => specialized('decision')}>
+              {t('Choisir où il tourne', 'Choose where it runs')}
             </Button>
           </div>
         )}
@@ -954,52 +906,7 @@ export function ModelWorkflowSettings({
             )}
           </div>
         ))}
-        <div className="mw-embeddings">
-          <Help
-            title="Embeddings"
-            text={t(
-              'Représentent le sens des textes. Le schéma conserve votre modèle et vos vecteurs existants.',
-              'Represent the meaning of text. This diagram preserves your current model and existing vectors.',
-            )}
-            icon={LockKeyhole}
-          />
-          <span>
-            {workflow.embeddings || t('Configuration conservée', 'Configuration preserved')}
-          </span>
-        </div>
       </div>
-      <footer className="mw-footer">
-        <span>
-          {data.hasChanges
-            ? t('Modifications préparées', 'Changes prepared')
-            : data.needsRestart
-              ? t('Redémarrage requis', 'Restart required')
-              : t('Aucune modification', 'No changes')}
-        </span>
-        <div>
-          {quick && data.needsRestart && !data.hasChanges && (
-            <Button
-              disabled={locked}
-              onClick={() => (data.service?.installed ? void request('service.restart') : tools())}
-            >
-              {t('Appliquer au serveur…', 'Apply to server…')}
-            </Button>
-          )}
-          <Button
-            disabled={locked || !data.hasChanges}
-            onClick={() => void request('server.revert')}
-          >
-            {t('Annuler', 'Cancel')}
-          </Button>
-          <Button
-            kind="primary"
-            disabled={locked || !data.hasChanges}
-            onClick={() => void request('server.save')}
-          >
-            {t('Enregistrer', 'Save')}
-          </Button>
-        </div>
-      </footer>
     </section>
   );
 }

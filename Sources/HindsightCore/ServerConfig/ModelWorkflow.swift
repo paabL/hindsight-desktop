@@ -108,7 +108,8 @@ extension ServerSettingsViewModel {
             embeddings: embedding)
     }
 
-    /// All fields are checked before changing the draft. No embeddings, keys, endpoint, file write or restart.
+    /// All fields are checked before changing the draft. No embeddings, file write or restart, and no key or
+    /// endpoint is ever set: moving a usage to an account provider only removes its own (`dropAccountCredentials`).
     public func prepareModelWorkflow(_ changes: [String: String], revision: String) throws {
         guard let current = modelWorkflow, current.revision == revision, var next = draft else {
             throw WorkflowError("Les réglages ont changé. Actualisez avant de réessayer.")
@@ -133,6 +134,10 @@ extension ServerSettingsViewModel {
                 throw WorkflowError("Nom de modèle invalide.")
             }
             if value.isEmpty { next.unset(name) } else { next.set(name, to: value) }
+        }
+        for role in ServerSettingsCatalog.roles where role.isModelRole
+            && role.fields.contains(where: { $0.name.hasSuffix("_PROVIDER") && changes[$0.name] != nil }) {
+            Self.dropAccountCredentials(ofRole: role.id, in: &next)
         }
         restoreDraft(next)
     }

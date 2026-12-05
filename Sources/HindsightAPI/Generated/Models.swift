@@ -1,4 +1,4 @@
-// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.2.0).
+// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.3.1).
 // NE PAS ÉDITER À LA MAIN : relancer le script.
 import Foundation
 
@@ -439,8 +439,10 @@ public struct BankStatsResponse: Codable, Sendable, Hashable {
     public var failedConsolidation: Int
     /// Total number of observations
     public var totalObservations: Int
+    /// Number of mental models whose last refresh failed, so the automatic triggers (`refresh_after_consolidation`, `refresh_cron`, `full_refresh_c
+    public var pausedMentalModels: Int
 
-    public init(bankId: String, totalNodes: Int, totalLinks: Int, totalDocuments: Int, nodesByFactType: [String: Int], linksByLinkType: [String: Int], linksByFactType: [String: Int], linksBreakdown: [String: [String: Int]], pendingOperations: Int, failedOperations: Int, operationsByStatus: [String: Int]? = nil, lastConsolidatedAt: String? = nil, lastMemoryWriteAt: String? = nil, pendingConsolidation: Int = 0, failedConsolidation: Int = 0, totalObservations: Int = 0) {
+    public init(bankId: String, totalNodes: Int, totalLinks: Int, totalDocuments: Int, nodesByFactType: [String: Int], linksByLinkType: [String: Int], linksByFactType: [String: Int], linksBreakdown: [String: [String: Int]], pendingOperations: Int, failedOperations: Int, operationsByStatus: [String: Int]? = nil, lastConsolidatedAt: String? = nil, lastMemoryWriteAt: String? = nil, pendingConsolidation: Int = 0, failedConsolidation: Int = 0, totalObservations: Int = 0, pausedMentalModels: Int = 0) {
         self.bankId = bankId
         self.totalNodes = totalNodes
         self.totalLinks = totalLinks
@@ -457,6 +459,7 @@ public struct BankStatsResponse: Codable, Sendable, Hashable {
         self.pendingConsolidation = pendingConsolidation
         self.failedConsolidation = failedConsolidation
         self.totalObservations = totalObservations
+        self.pausedMentalModels = pausedMentalModels
     }
 
     enum CodingKeys: String, CodingKey {
@@ -476,6 +479,7 @@ public struct BankStatsResponse: Codable, Sendable, Hashable {
         case pendingConsolidation = "pending_consolidation"
         case failedConsolidation = "failed_consolidation"
         case totalObservations = "total_observations"
+        case pausedMentalModels = "paused_mental_models"
     }
 
     public init(from decoder: Decoder) throws {
@@ -496,6 +500,7 @@ public struct BankStatsResponse: Codable, Sendable, Hashable {
         self.pendingConsolidation = try c.decodeIfPresent(Int.self, forKey: .pendingConsolidation) ?? 0
         self.failedConsolidation = try c.decodeIfPresent(Int.self, forKey: .failedConsolidation) ?? 0
         self.totalObservations = try c.decodeIfPresent(Int.self, forKey: .totalObservations) ?? 0
+        self.pausedMentalModels = try c.decodeIfPresent(Int.self, forKey: .pausedMentalModels) ?? 0
     }
 }
 
@@ -527,9 +532,9 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var enableReranking: Bool?
     /// When the server has a decision model, reflect lets it prune evidence and decide when to stop
     public var reflectUseDecisionModel: Bool?
-    /// The same, for knowledge-page refreshes
+    /// The same, for page refreshes
     public var mentalModelRefreshUseDecisionModel: Bool?
-    /// When the server has a decision model, a delta knowledge-page refresh asks it which new memories could change the page instead of running ref
+    /// When the server has a decision model, a delta page refresh asks it which new memories could change the page instead of running reflect
     public var mentalModelDeltaUseDecisionModel: Bool?
     /// Skepticism trait (1-5)
     public var dispositionSkepticism: Int?
@@ -551,6 +556,14 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var retainMaxAttachmentsPerChunk: Int?
     /// MCP tool allowlist for this bank (None = all tools)
     public var mcpEnabledTools: [String]?
+    /// Instructions sent to MCP clients in the initialize response when they connect to this bank
+    public var mcpServerInstructions: String?
+    /// Knowledge banks whose passages this bank's reflect reads
+    public var knowledgeBanks: [String]?
+    /// Media types reflect's knowledge-bank search may return (None = all)
+    public var reflectKbSearchMediaTypes: [String]?
+    /// Filter the knowledge-bank search by the reflect's tags, as its memories are
+    public var reflectKbSearchApplyTags: Bool?
     /// LLM batch size for observation consolidation
     public var consolidationLlmBatchSize: Int?
     /// Max tokens of source facts per consolidation batch
@@ -567,7 +580,9 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var consolidationStrategies: [ConsolidationStrategySpec]?
     /// Max tokens of source facts per reflect call
     public var reflectSourceFactsMaxTokens: Int?
-    /// Trigger fields merged over the built-in knowledge-page default when a page is created (e.g. {"refresh_cron": "0 * * * *"}). A trigger sent w
+    /// Trigger fields merged over the built-in page default when a page is created (e.g. {"refresh_cron": "0 * * * *"}). A trigger sent with the cr
+    public var pageDefaultTrigger: [String: JSONValue]?
+    /// Deprecated alias of page_default_trigger. Remove in 2.x.
     public var knowledgePageDefaultTrigger: [String: JSONValue]?
     /// Default reflect options for this bank (e.g. {"reflect_search_observations_max_tokens": 3000, "reflect_search_observations_include_entities":
     public var reflectDefaultOptions: [String: JSONValue]?
@@ -597,7 +612,7 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var auditLogEnabled: Bool?
     /// Persist raw source text (documents.original_text / chunks.chunk_text). Set false to keep only derived facts.
     public var storeDocumentText: Bool?
-    /// IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset.
+    /// IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset, and the zone the LL
     public var defaultTimezone: String?
     /// Automatically consolidate observations after retain
     public var enableAutoConsolidation: Bool?
@@ -622,7 +637,7 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     /// Memory Defense policy for this bank (validated against the DefensePolicy schema on write)
     public var memoryDefense: [String: JSONValue]?
 
-    public init(reflectMission: String? = nil, retainMission: String? = nil, retainExtractionMode: String? = nil, retainCustomInstructions: String? = nil, retainChunkSize: Int? = nil, retainStructuredChunkSize: Int? = nil, enableObservations: Bool? = nil, observationsMission: String? = nil, enableTextSearch: Bool? = nil, enableTemporalRetrieval: Bool? = nil, enableGraphRetrieval: Bool? = nil, enableReranking: Bool? = nil, reflectUseDecisionModel: Bool? = nil, mentalModelRefreshUseDecisionModel: Bool? = nil, mentalModelDeltaUseDecisionModel: Bool? = nil, dispositionSkepticism: Int? = nil, dispositionLiteralism: Int? = nil, dispositionEmpathy: Int? = nil, entityLabels: [LabelGroupOutput]? = nil, entitiesAllowFreeForm: Bool? = nil, retainDefaultStrategy: String? = nil, retainStrategies: [String: JSONValue]? = nil, retainChunkBatchSize: Int? = nil, retainMaxAttachmentsPerChunk: Int? = nil, mcpEnabledTools: [String]? = nil, consolidationLlmBatchSize: Int? = nil, consolidationSourceFactsMaxTokens: Int? = nil, consolidationSourceFactsMaxTokensPerObservation: Int? = nil, maxObservationsPerScope: Int? = nil, observationScopeLimits: [[String: JSONValue]]? = nil, defaultObservationScopes: JSONValue? = nil, consolidationStrategies: [ConsolidationStrategySpec]? = nil, reflectSourceFactsMaxTokens: Int? = nil, knowledgePageDefaultTrigger: [String: JSONValue]? = nil, reflectDefaultOptions: [String: JSONValue]? = nil, mentalModelMinRefreshIntervalSeconds: Int? = nil, llmGeminiSafetySettings: [JSONValue]? = nil, recallBudgetFunction: String? = nil, recallBudgetFixedLow: Int? = nil, recallBudgetFixedMid: Int? = nil, recallBudgetFixedHigh: Int? = nil, recallBudgetAdaptiveLow: Double? = nil, recallBudgetAdaptiveMid: Double? = nil, recallBudgetAdaptiveHigh: Double? = nil, recallBudgetMin: Int? = nil, recallBudgetMax: Int? = nil, auditLogEnabled: Bool? = nil, storeDocumentText: Bool? = nil, defaultTimezone: String? = nil, enableAutoConsolidation: Bool? = nil, consolidationUseDecisionModel: Bool? = nil, consolidationMaxMemoriesPerRound: Int? = nil, consolidationLlmParallelism: Int? = nil, recallIncludeChunks: Bool? = nil, recallPreferObservations: Bool? = nil, recallDecisionModelPrune: Bool? = nil, recallDecisionModelDedup: Bool? = nil, recallMaxTokens: Int? = nil, recallChunksMaxTokens: Int? = nil, memoryDefense: [String: JSONValue]? = nil) {
+    public init(reflectMission: String? = nil, retainMission: String? = nil, retainExtractionMode: String? = nil, retainCustomInstructions: String? = nil, retainChunkSize: Int? = nil, retainStructuredChunkSize: Int? = nil, enableObservations: Bool? = nil, observationsMission: String? = nil, enableTextSearch: Bool? = nil, enableTemporalRetrieval: Bool? = nil, enableGraphRetrieval: Bool? = nil, enableReranking: Bool? = nil, reflectUseDecisionModel: Bool? = nil, mentalModelRefreshUseDecisionModel: Bool? = nil, mentalModelDeltaUseDecisionModel: Bool? = nil, dispositionSkepticism: Int? = nil, dispositionLiteralism: Int? = nil, dispositionEmpathy: Int? = nil, entityLabels: [LabelGroupOutput]? = nil, entitiesAllowFreeForm: Bool? = nil, retainDefaultStrategy: String? = nil, retainStrategies: [String: JSONValue]? = nil, retainChunkBatchSize: Int? = nil, retainMaxAttachmentsPerChunk: Int? = nil, mcpEnabledTools: [String]? = nil, mcpServerInstructions: String? = nil, knowledgeBanks: [String]? = nil, reflectKbSearchMediaTypes: [String]? = nil, reflectKbSearchApplyTags: Bool? = nil, consolidationLlmBatchSize: Int? = nil, consolidationSourceFactsMaxTokens: Int? = nil, consolidationSourceFactsMaxTokensPerObservation: Int? = nil, maxObservationsPerScope: Int? = nil, observationScopeLimits: [[String: JSONValue]]? = nil, defaultObservationScopes: JSONValue? = nil, consolidationStrategies: [ConsolidationStrategySpec]? = nil, reflectSourceFactsMaxTokens: Int? = nil, pageDefaultTrigger: [String: JSONValue]? = nil, knowledgePageDefaultTrigger: [String: JSONValue]? = nil, reflectDefaultOptions: [String: JSONValue]? = nil, mentalModelMinRefreshIntervalSeconds: Int? = nil, llmGeminiSafetySettings: [JSONValue]? = nil, recallBudgetFunction: String? = nil, recallBudgetFixedLow: Int? = nil, recallBudgetFixedMid: Int? = nil, recallBudgetFixedHigh: Int? = nil, recallBudgetAdaptiveLow: Double? = nil, recallBudgetAdaptiveMid: Double? = nil, recallBudgetAdaptiveHigh: Double? = nil, recallBudgetMin: Int? = nil, recallBudgetMax: Int? = nil, auditLogEnabled: Bool? = nil, storeDocumentText: Bool? = nil, defaultTimezone: String? = nil, enableAutoConsolidation: Bool? = nil, consolidationUseDecisionModel: Bool? = nil, consolidationMaxMemoriesPerRound: Int? = nil, consolidationLlmParallelism: Int? = nil, recallIncludeChunks: Bool? = nil, recallPreferObservations: Bool? = nil, recallDecisionModelPrune: Bool? = nil, recallDecisionModelDedup: Bool? = nil, recallMaxTokens: Int? = nil, recallChunksMaxTokens: Int? = nil, memoryDefense: [String: JSONValue]? = nil) {
         self.reflectMission = reflectMission
         self.retainMission = retainMission
         self.retainExtractionMode = retainExtractionMode
@@ -648,6 +663,10 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         self.retainChunkBatchSize = retainChunkBatchSize
         self.retainMaxAttachmentsPerChunk = retainMaxAttachmentsPerChunk
         self.mcpEnabledTools = mcpEnabledTools
+        self.mcpServerInstructions = mcpServerInstructions
+        self.knowledgeBanks = knowledgeBanks
+        self.reflectKbSearchMediaTypes = reflectKbSearchMediaTypes
+        self.reflectKbSearchApplyTags = reflectKbSearchApplyTags
         self.consolidationLlmBatchSize = consolidationLlmBatchSize
         self.consolidationSourceFactsMaxTokens = consolidationSourceFactsMaxTokens
         self.consolidationSourceFactsMaxTokensPerObservation = consolidationSourceFactsMaxTokensPerObservation
@@ -656,6 +675,7 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         self.defaultObservationScopes = defaultObservationScopes
         self.consolidationStrategies = consolidationStrategies
         self.reflectSourceFactsMaxTokens = reflectSourceFactsMaxTokens
+        self.pageDefaultTrigger = pageDefaultTrigger
         self.knowledgePageDefaultTrigger = knowledgePageDefaultTrigger
         self.reflectDefaultOptions = reflectDefaultOptions
         self.mentalModelMinRefreshIntervalSeconds = mentalModelMinRefreshIntervalSeconds
@@ -711,6 +731,10 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         case retainChunkBatchSize = "retain_chunk_batch_size"
         case retainMaxAttachmentsPerChunk = "retain_max_attachments_per_chunk"
         case mcpEnabledTools = "mcp_enabled_tools"
+        case mcpServerInstructions = "mcp_server_instructions"
+        case knowledgeBanks = "knowledge_banks"
+        case reflectKbSearchMediaTypes = "reflect_kb_search_media_types"
+        case reflectKbSearchApplyTags = "reflect_kb_search_apply_tags"
         case consolidationLlmBatchSize = "consolidation_llm_batch_size"
         case consolidationSourceFactsMaxTokens = "consolidation_source_facts_max_tokens"
         case consolidationSourceFactsMaxTokensPerObservation = "consolidation_source_facts_max_tokens_per_observation"
@@ -719,6 +743,7 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         case defaultObservationScopes = "default_observation_scopes"
         case consolidationStrategies = "consolidation_strategies"
         case reflectSourceFactsMaxTokens = "reflect_source_facts_max_tokens"
+        case pageDefaultTrigger = "page_default_trigger"
         case knowledgePageDefaultTrigger = "knowledge_page_default_trigger"
         case reflectDefaultOptions = "reflect_default_options"
         case mentalModelMinRefreshIntervalSeconds = "mental_model_min_refresh_interval_seconds"
@@ -870,7 +895,7 @@ public struct BankTemplateManifest: Codable, Sendable, Hashable {
 
 /// A mental model definition within a bank template manifest.
 public struct BankTemplateMentalModel: Codable, Sendable, Hashable, Identifiable {
-    /// Unique ID for the mental model (alphanumeric lowercase with hyphens)
+    /// Unique ID for the mental model (same rules as a bank id: at most 192 bytes of UTF-8, no '/' and no control characters)
     public var id: String
     /// Human-readable name for the mental model
     public var name: String
@@ -959,6 +984,21 @@ public struct Base64AttachmentSource: Codable, Sendable, Hashable {
         self.type = try c.decodeIfPresent(String.self, forKey: .type) ?? "base64"
         self.mediaType = try c.decode(String.self, forKey: .mediaType)
         self.data = try c.decode(String.self, forKey: .data)
+    }
+}
+
+public struct Bodyingestknowledgefiles: Codable, Sendable, Hashable {
+    public var files: [String]
+    public var request: String?
+
+    public init(files: [String], request: String? = nil) {
+        self.files = files
+        self.request = request
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case files
+        case request
     }
 }
 
@@ -1276,7 +1316,7 @@ public struct ConsolidationStrategySpec: Codable, Sendable, Hashable {
 
 /// Request model for adding an alias to a bank.
 public struct CreateBankAliasRequest: Codable, Sendable, Hashable {
-    /// The extra bank id. Same rules as a bank id (non-empty, at most 192 bytes of UTF-8, no control characters, no leading underscore), and it mus
+    /// The extra bank id. Same rules as a bank id (non-empty, at most 192 bytes of UTF-8, no '/', no control characters, no leading underscore), an
     public var alias: String
     /// Also show the bank under this alias, replacing whichever alias is shown today.
     public var primary: Bool
@@ -1443,28 +1483,22 @@ public struct CreateFolderRequest: Codable, Sendable, Hashable {
     }
 }
 
-/// Result of creating a page: the node id, its mental model, and the refresh op.
-public struct CreateKnowledgePageResponse: Codable, Sendable, Hashable {
-    public var pageId: String
-    public var mentalModelId: String
-    public var operationId: String?
+public struct CreateKnowledgeBankRequest: Codable, Sendable, Hashable {
+    /// Id of the new knowledge bank. It shares the id space of memory banks.
+    public var bankId: String
 
-    public init(pageId: String, mentalModelId: String, operationId: String? = nil) {
-        self.pageId = pageId
-        self.mentalModelId = mentalModelId
-        self.operationId = operationId
+    public init(bankId: String) {
+        self.bankId = bankId
     }
 
     enum CodingKeys: String, CodingKey {
-        case pageId = "page_id"
-        case mentalModelId = "mental_model_id"
-        case operationId = "operation_id"
+        case bankId = "bank_id"
     }
 }
 
 /// Request model for creating a mental model.
 public struct CreateMentalModelRequest: Codable, Sendable, Hashable {
-    /// Optional custom ID for the mental model (alphanumeric lowercase with hyphens)
+    /// Optional custom ID for the mental model (same rules as a bank id: at most 192 bytes of UTF-8, no '/' and no control characters)
     public var id: String?
     /// Human-readable name for the mental model
     public var name: String
@@ -1553,13 +1587,32 @@ public struct CreatePageRequest: Codable, Sendable, Hashable {
     }
 }
 
+/// Result of creating a page: the node id, its mental model, and the refresh op.
+public struct CreatePageResponse: Codable, Sendable, Hashable {
+    public var pageId: String
+    public var mentalModelId: String
+    public var operationId: String?
+
+    public init(pageId: String, mentalModelId: String, operationId: String? = nil) {
+        self.pageId = pageId
+        self.mentalModelId = mentalModelId
+        self.operationId = operationId
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case pageId = "page_id"
+        case mentalModelId = "mental_model_id"
+        case operationId = "operation_id"
+    }
+}
+
 /// Request model for registering a webhook.
 public struct CreateWebhookRequest: Codable, Sendable, Hashable {
     /// HTTP(S) endpoint URL to deliver events to
     public var url: String
     /// HMAC-SHA256 signing secret (optional)
     public var secret: String?
-    /// List of event types to deliver. Supported: 'retain.completed', 'consolidation.completed', 'memory_defense.triggered'.
+    /// List of event types to deliver. Supported: 'retain.completed', 'consolidation.completed', 'memory_defense.triggered', 'mental_model.refreshe
     public var eventTypes: [String]?
     /// Whether this webhook is active
     public var enabled: Bool
@@ -2042,7 +2095,7 @@ public struct DryRunExtractRequest: Codable, Sendable, Hashable {
     public var context: String
     /// Reference timestamp for resolving relative times (ISO 8601).
     public var timestamp: String?
-    /// Deprecated: describe the speaker in `context` instead. Narrator override (memory owner) primed in the prompt; still honored for backwards co
+    /// Deprecated and ignored: real retain never primes a narrator, so neither does the dry run. Describe the speaker in `context` instead. Still a
     public var agentName: String?
     /// Name of a retain strategy to extract under (a key of the bank's `retain_strategies`). Omit it and the bank's `retain_default_strategy` appli
     public var strategy: String?
@@ -2522,6 +2575,8 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
     public var documentExportApi: Bool
     /// Whether the document import endpoint is enabled
     public var documentImportApi: Bool
+    /// Whether knowledge banks are enabled
+    public var knowledgeBanks: Bool
     /// Whether audit logging is enabled by default (overridable per bank)
     public var auditLog: Bool
     /// Whether per-bank LLM request tracing is enabled
@@ -2529,7 +2584,7 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
     /// Whether raw source text is persisted. When false, document/chunk source text is not stored.
     public var storeDocumentText: Bool
 
-    public init(observations: Bool, mcp: Bool, worker: Bool, bankConfigApi: Bool, bankLlmHealth: Bool, fileUploadApi: Bool, documentExportApi: Bool, documentImportApi: Bool, auditLog: Bool, llmTrace: Bool, storeDocumentText: Bool) {
+    public init(observations: Bool, mcp: Bool, worker: Bool, bankConfigApi: Bool, bankLlmHealth: Bool, fileUploadApi: Bool, documentExportApi: Bool, documentImportApi: Bool, knowledgeBanks: Bool = false, auditLog: Bool, llmTrace: Bool, storeDocumentText: Bool) {
         self.observations = observations
         self.mcp = mcp
         self.worker = worker
@@ -2538,6 +2593,7 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
         self.fileUploadApi = fileUploadApi
         self.documentExportApi = documentExportApi
         self.documentImportApi = documentImportApi
+        self.knowledgeBanks = knowledgeBanks
         self.auditLog = auditLog
         self.llmTrace = llmTrace
         self.storeDocumentText = storeDocumentText
@@ -2552,9 +2608,26 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
         case fileUploadApi = "file_upload_api"
         case documentExportApi = "document_export_api"
         case documentImportApi = "document_import_api"
+        case knowledgeBanks = "knowledge_banks"
         case auditLog = "audit_log"
         case llmTrace = "llm_trace"
         case storeDocumentText = "store_document_text"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.observations = try c.decode(Bool.self, forKey: .observations)
+        self.mcp = try c.decode(Bool.self, forKey: .mcp)
+        self.worker = try c.decode(Bool.self, forKey: .worker)
+        self.bankConfigApi = try c.decode(Bool.self, forKey: .bankConfigApi)
+        self.bankLlmHealth = try c.decode(Bool.self, forKey: .bankLlmHealth)
+        self.fileUploadApi = try c.decode(Bool.self, forKey: .fileUploadApi)
+        self.documentExportApi = try c.decode(Bool.self, forKey: .documentExportApi)
+        self.documentImportApi = try c.decode(Bool.self, forKey: .documentImportApi)
+        self.knowledgeBanks = try c.decodeIfPresent(Bool.self, forKey: .knowledgeBanks) ?? false
+        self.auditLog = try c.decode(Bool.self, forKey: .auditLog)
+        self.llmTrace = try c.decode(Bool.self, forKey: .llmTrace)
+        self.storeDocumentText = try c.decode(Bool.self, forKey: .storeDocumentText)
     }
 }
 
@@ -2667,219 +2740,831 @@ public struct IncludeOptions: Codable, Sendable, Hashable {
     }
 }
 
-/// A node in the knowledge-base tree — a folder or a page.
-public struct KnowledgeNode: Codable, Sendable, Hashable, Identifiable {
-    public var id: String
-    public var kind: String
-    public var name: String
-    public var parentId: String?
-    /// Backing mental model id (pages only).
-    public var mentalModelId: String?
-    /// Client-set flag: true = system-owned, false = hand-authored.
-    public var managed: Bool
-    /// Page source query (the page's `description`).
-    public var `description`: String?
-    public var tags: [String]
-    /// Last refresh (page) or last update (folder).
-    public var timestamp: String?
-    /// Pages only, populated by the tree endpoint. True when a memory in *this page's* scope — its tags and fact types — has been written since the
-    public var isStale: Bool?
-    /// Pages only: when this page's most recent refresh failed, in ISO format, or null when the last one succeeded. While it is set the page does n
-    public var lastRefreshFailedAt: String?
-    /// Pages only: the page's refresh settings — when it rebuilds itself (`refresh_after_consolidation` or `refresh_cron`, plus any `full_refresh_c
-    public var trigger: MentalModelTriggerOutput?
-    public var children: [KnowledgeNode]
+public struct KnowledgeBankConfigResponse: Codable, Sendable, Hashable {
+    public var bankId: String
+    /// Every per-bank ingest setting as the bank splits files with it: its override, else the server's default.
+    public var config: KnowledgeBankSettings
+    /// Only the settings this bank overrides.
+    public var overrides: KnowledgeBankOverrides
 
-    public init(id: String, kind: String, name: String, parentId: String? = nil, mentalModelId: String? = nil, managed: Bool = false, `description`: String? = nil, tags: [String] = [], timestamp: String? = nil, isStale: Bool? = nil, lastRefreshFailedAt: String? = nil, trigger: MentalModelTriggerOutput? = nil, children: [KnowledgeNode] = []) {
-        self.id = id
-        self.kind = kind
-        self.name = name
-        self.parentId = parentId
-        self.mentalModelId = mentalModelId
-        self.managed = managed
-        self.`description` = `description`
-        self.tags = tags
-        self.timestamp = timestamp
-        self.isStale = isStale
-        self.lastRefreshFailedAt = lastRefreshFailedAt
-        self.trigger = trigger
-        self.children = children
+    public init(bankId: String, config: KnowledgeBankSettings, overrides: KnowledgeBankOverrides) {
+        self.bankId = bankId
+        self.config = config
+        self.overrides = overrides
     }
 
     enum CodingKeys: String, CodingKey {
-        case id
-        case kind
-        case name
-        case parentId = "parent_id"
-        case mentalModelId = "mental_model_id"
-        case managed
-        case `description`
-        case tags
-        case timestamp
-        case isStale = "is_stale"
-        case lastRefreshFailedAt = "last_refresh_failed_at"
-        case trigger
-        case children
+        case bankId = "bank_id"
+        case config
+        case overrides
+    }
+}
+
+public struct KnowledgeBankConfigUpdate: Codable, Sendable, Hashable {
+    /// Settings to override (named as in `config`); a null value clears that override. Each change applies to files ingested after it: re-uploading
+    public var updates: [String: JSONValue]
+
+    public init(updates: [String: JSONValue]) {
+        self.updates = updates
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case updates
+    }
+}
+
+public struct KnowledgeBankListResponse: Codable, Sendable, Hashable {
+    public var banks: [KnowledgeBankResponse]
+    /// Knowledge banks matching `q`, before paging
+    public var total: Int
+    public var limit: Int
+    public var offset: Int
+
+    public init(banks: [KnowledgeBankResponse], total: Int, limit: Int, offset: Int) {
+        self.banks = banks
+        self.total = total
+        self.limit = limit
+        self.offset = offset
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case banks
+        case total
+        case limit
+        case offset
+    }
+}
+
+/// What a bank overrides; a field left None follows the server. Strict, so ``"5"`` or ``true``
+public struct KnowledgeBankOverrides: Codable, Sendable, Hashable {
+    public var textPassageTokens: Int?
+    public var pdfPagePixels: Int?
+    public var pdfBands: Bool?
+    public var imageTokens: Int?
+    public var audioWindowSeconds: Int?
+    public var videoWindowSeconds: Int?
+    public var mediaOverlapSeconds: Int?
+    public var maxMediaSeconds: Int?
+    public var maxPdfPages: Int?
+    public var disabledMediaTypes: [String]?
+
+    public init(textPassageTokens: Int? = nil, pdfPagePixels: Int? = nil, pdfBands: Bool? = nil, imageTokens: Int? = nil, audioWindowSeconds: Int? = nil, videoWindowSeconds: Int? = nil, mediaOverlapSeconds: Int? = nil, maxMediaSeconds: Int? = nil, maxPdfPages: Int? = nil, disabledMediaTypes: [String]? = nil) {
+        self.textPassageTokens = textPassageTokens
+        self.pdfPagePixels = pdfPagePixels
+        self.pdfBands = pdfBands
+        self.imageTokens = imageTokens
+        self.audioWindowSeconds = audioWindowSeconds
+        self.videoWindowSeconds = videoWindowSeconds
+        self.mediaOverlapSeconds = mediaOverlapSeconds
+        self.maxMediaSeconds = maxMediaSeconds
+        self.maxPdfPages = maxPdfPages
+        self.disabledMediaTypes = disabledMediaTypes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case textPassageTokens = "text_passage_tokens"
+        case pdfPagePixels = "pdf_page_pixels"
+        case pdfBands = "pdf_bands"
+        case imageTokens = "image_tokens"
+        case audioWindowSeconds = "audio_window_seconds"
+        case videoWindowSeconds = "video_window_seconds"
+        case mediaOverlapSeconds = "media_overlap_seconds"
+        case maxMediaSeconds = "max_media_seconds"
+        case maxPdfPages = "max_pdf_pages"
+        case disabledMediaTypes = "disabled_media_types"
+    }
+}
+
+public struct KnowledgeBankResponse: Codable, Sendable, Hashable {
+    public var bankId: String
+    public var createdAt: String?
+    public var documentCount: Int
+    public var passageCount: Int
+    public var readyCount: Int
+    public var pendingCount: Int
+    public var failedCount: Int
+    public var documentsByMediaType: [String: Int]
+    /// When a document was last added or changed; null for an empty bank
+    public var lastDocumentAt: String?
+
+    public init(bankId: String, createdAt: String? = nil, documentCount: Int, passageCount: Int, readyCount: Int, pendingCount: Int, failedCount: Int, documentsByMediaType: [String: Int], lastDocumentAt: String? = nil) {
+        self.bankId = bankId
+        self.createdAt = createdAt
+        self.documentCount = documentCount
+        self.passageCount = passageCount
+        self.readyCount = readyCount
+        self.pendingCount = pendingCount
+        self.failedCount = failedCount
+        self.documentsByMediaType = documentsByMediaType
+        self.lastDocumentAt = lastDocumentAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case bankId = "bank_id"
+        case createdAt = "created_at"
+        case documentCount = "document_count"
+        case passageCount = "passage_count"
+        case readyCount = "ready_count"
+        case pendingCount = "pending_count"
+        case failedCount = "failed_count"
+        case documentsByMediaType = "documents_by_media_type"
+        case lastDocumentAt = "last_document_at"
+    }
+}
+
+/// The ingest settings a knowledge bank splits its files with: its overrides, else the server's.
+public struct KnowledgeBankSettings: Codable, Sendable, Hashable {
+    public var textPassageTokens: Int
+    public var pdfPagePixels: Int
+    public var pdfBands: Bool
+    public var imageTokens: Int
+    public var audioWindowSeconds: Int
+    public var videoWindowSeconds: Int
+    public var mediaOverlapSeconds: Int
+    public var maxMediaSeconds: Int
+    public var maxPdfPages: Int
+    public var disabledMediaTypes: [String]
+
+    public init(textPassageTokens: Int, pdfPagePixels: Int, pdfBands: Bool, imageTokens: Int, audioWindowSeconds: Int, videoWindowSeconds: Int, mediaOverlapSeconds: Int, maxMediaSeconds: Int, maxPdfPages: Int, disabledMediaTypes: [String]) {
+        self.textPassageTokens = textPassageTokens
+        self.pdfPagePixels = pdfPagePixels
+        self.pdfBands = pdfBands
+        self.imageTokens = imageTokens
+        self.audioWindowSeconds = audioWindowSeconds
+        self.videoWindowSeconds = videoWindowSeconds
+        self.mediaOverlapSeconds = mediaOverlapSeconds
+        self.maxMediaSeconds = maxMediaSeconds
+        self.maxPdfPages = maxPdfPages
+        self.disabledMediaTypes = disabledMediaTypes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case textPassageTokens = "text_passage_tokens"
+        case pdfPagePixels = "pdf_page_pixels"
+        case pdfBands = "pdf_bands"
+        case imageTokens = "image_tokens"
+        case audioWindowSeconds = "audio_window_seconds"
+        case videoWindowSeconds = "video_window_seconds"
+        case mediaOverlapSeconds = "media_overlap_seconds"
+        case maxMediaSeconds = "max_media_seconds"
+        case maxPdfPages = "max_pdf_pages"
+        case disabledMediaTypes = "disabled_media_types"
+    }
+}
+
+public struct KnowledgeDeletedResponse: Codable, Sendable, Hashable {
+    public var deleted: Bool
+
+    public init(deleted: Bool = true) {
+        self.deleted = deleted
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deleted
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try c.decode(String.self, forKey: .id)
-        self.kind = try c.decode(String.self, forKey: .kind)
-        self.name = try c.decode(String.self, forKey: .name)
-        self.parentId = try c.decodeIfPresent(String.self, forKey: .parentId)
-        self.mentalModelId = try c.decodeIfPresent(String.self, forKey: .mentalModelId)
-        self.managed = try c.decodeIfPresent(Bool.self, forKey: .managed) ?? false
-        self.`description` = try c.decodeIfPresent(String.self, forKey: .`description`)
-        self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
-        self.timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
-        self.isStale = try c.decodeIfPresent(Bool.self, forKey: .isStale)
-        self.lastRefreshFailedAt = try c.decodeIfPresent(String.self, forKey: .lastRefreshFailedAt)
-        self.trigger = try c.decodeIfPresent(MentalModelTriggerOutput.self, forKey: .trigger)
-        self.children = try c.decodeIfPresent([KnowledgeNode].self, forKey: .children) ?? []
+        self.deleted = try c.decodeIfPresent(Bool.self, forKey: .deleted) ?? true
     }
 }
 
-/// One file in a portable markdown bundle.
-public struct KnowledgePageBundleFile: Codable, Sendable, Hashable {
-    public var path: String
-    public var content: String
-
-    public init(path: String, content: String) {
-        self.path = path
-        self.content = content
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case path
-        case content
-    }
-}
-
-/// A portable markdown bundle — a flat set of markdown files (index + pages + logs).
-public struct KnowledgePageBundleResponse: Codable, Sendable, Hashable {
-    public var files: [KnowledgePageBundleFile]
-
-    public init(files: [KnowledgePageBundleFile]) {
-        self.files = files
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case files
-    }
-}
-
-/// A knowledge page rendered as a markdown document.
-public struct KnowledgePageResponse: Codable, Sendable, Hashable, Identifiable {
-    public var id: String
-    public var name: String
-    /// Page type — from a `type:<x>` tag, else 'knowledge-page'.
-    public var type: String
-    /// The source query that rebuilds the page.
-    public var `description`: String?
+public struct KnowledgeDocumentDetailResponse: Codable, Sendable, Hashable {
+    public var documentId: String
+    public var filename: String?
+    public var contentType: String
+    public var mediaType: String
+    public var sizeBytes: Int
+    public var status: String
+    public var error: String?
+    public var passageCount: Int
     public var tags: [String]
-    /// Last refresh time (falls back to creation).
-    public var timestamp: String?
-    /// The page's synthesized markdown body, exactly as stored. Empty until a refresh writes one — unlike `markdown`, which says so in words. Build
-    public var body: String?
-    /// The full markdown document: YAML frontmatter + markdown body. A page with no body yet renders 'No content yet.' as its body rather than fron
-    public var markdown: String
+    public var createdAt: String?
+    public var updatedAt: String?
+    /// API path that streams the original file.
+    public var documentUrl: String
+    /// The document a pre-processing strategy split this one out of.
+    public var sourceDocumentId: String?
+    public var passages: [KnowledgePassageResponse]
 
-    public init(id: String, name: String, type: String, `description`: String? = nil, tags: [String] = [], timestamp: String? = nil, body: String? = nil, markdown: String) {
-        self.id = id
-        self.name = name
-        self.type = type
-        self.`description` = `description`
+    public init(documentId: String, filename: String? = nil, contentType: String, mediaType: String, sizeBytes: Int, status: String, error: String? = nil, passageCount: Int, tags: [String], createdAt: String? = nil, updatedAt: String? = nil, documentUrl: String, sourceDocumentId: String? = nil, passages: [KnowledgePassageResponse]) {
+        self.documentId = documentId
+        self.filename = filename
+        self.contentType = contentType
+        self.mediaType = mediaType
+        self.sizeBytes = sizeBytes
+        self.status = status
+        self.error = error
+        self.passageCount = passageCount
         self.tags = tags
-        self.timestamp = timestamp
-        self.body = body
-        self.markdown = markdown
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.documentUrl = documentUrl
+        self.sourceDocumentId = sourceDocumentId
+        self.passages = passages
     }
 
     enum CodingKeys: String, CodingKey {
-        case id
-        case name
-        case type
-        case `description`
+        case documentId = "document_id"
+        case filename
+        case contentType = "content_type"
+        case mediaType = "media_type"
+        case sizeBytes = "size_bytes"
+        case status
+        case error
+        case passageCount = "passage_count"
         case tags
-        case timestamp
-        case body
-        case markdown
-    }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try c.decode(String.self, forKey: .id)
-        self.name = try c.decode(String.self, forKey: .name)
-        self.type = try c.decode(String.self, forKey: .type)
-        self.`description` = try c.decodeIfPresent(String.self, forKey: .`description`)
-        self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
-        self.timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
-        self.body = try c.decodeIfPresent(String.self, forKey: .body)
-        self.markdown = try c.decode(String.self, forKey: .markdown)
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+        case documentUrl = "document_url"
+        case sourceDocumentId = "source_document_id"
+        case passages
     }
 }
 
-/// Ranked knowledge-page search results (BM25 + vector, RRF-fused).
-public struct KnowledgePageSearchResponse: Codable, Sendable, Hashable {
-    public var results: [KnowledgePageSearchResult]
+public struct KnowledgeDocumentListResponse: Codable, Sendable, Hashable {
+    public var documents: [KnowledgeDocumentResponse]
     public var total: Int
 
-    public init(results: [KnowledgePageSearchResult], total: Int) {
-        self.results = results
+    public init(documents: [KnowledgeDocumentResponse], total: Int) {
+        self.documents = documents
         self.total = total
     }
 
     enum CodingKeys: String, CodingKey {
-        case results
+        case documents
         case total
     }
 }
 
-/// One hybrid-search hit: a knowledge page and its fused relevance score.
-public struct KnowledgePageSearchResult: Codable, Sendable, Hashable, Identifiable {
-    public var id: String
-    public var name: String
-    public var mentalModelId: String?
-    /// The question the page answers.
-    public var sourceQuery: String?
-    /// The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller
-    public var snippet: String
-    /// Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not ho
-    public var score: Double
+public struct KnowledgeDocumentResponse: Codable, Sendable, Hashable {
+    public var documentId: String
+    public var filename: String?
+    public var contentType: String
+    public var mediaType: String
+    public var sizeBytes: Int
+    public var status: String
+    public var error: String?
+    public var passageCount: Int
+    public var tags: [String]
+    public var createdAt: String?
     public var updatedAt: String?
+    /// API path that streams the original file.
+    public var documentUrl: String
+    /// The document a pre-processing strategy split this one out of.
+    public var sourceDocumentId: String?
 
-    public init(id: String, name: String, mentalModelId: String? = nil, sourceQuery: String? = nil, snippet: String, score: Double, updatedAt: String? = nil) {
-        self.id = id
-        self.name = name
-        self.mentalModelId = mentalModelId
-        self.sourceQuery = sourceQuery
-        self.snippet = snippet
-        self.score = score
+    public init(documentId: String, filename: String? = nil, contentType: String, mediaType: String, sizeBytes: Int, status: String, error: String? = nil, passageCount: Int, tags: [String], createdAt: String? = nil, updatedAt: String? = nil, documentUrl: String, sourceDocumentId: String? = nil) {
+        self.documentId = documentId
+        self.filename = filename
+        self.contentType = contentType
+        self.mediaType = mediaType
+        self.sizeBytes = sizeBytes
+        self.status = status
+        self.error = error
+        self.passageCount = passageCount
+        self.tags = tags
+        self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.documentUrl = documentUrl
+        self.sourceDocumentId = sourceDocumentId
     }
 
     enum CodingKeys: String, CodingKey {
-        case id
-        case name
-        case mentalModelId = "mental_model_id"
-        case sourceQuery = "source_query"
-        case snippet
-        case score
+        case documentId = "document_id"
+        case filename
+        case contentType = "content_type"
+        case mediaType = "media_type"
+        case sizeBytes = "size_bytes"
+        case status
+        case error
+        case passageCount = "passage_count"
+        case tags
+        case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case documentUrl = "document_url"
+        case sourceDocumentId = "source_document_id"
     }
 }
 
-/// The knowledge base as a nested folder/page tree.
-public struct KnowledgeTreeResponse: Codable, Sendable, Hashable {
-    public var roots: [KnowledgeNode]
+public struct KnowledgeIngestRequest: Codable, Sendable, Hashable {
+    public var items: [KnowledgeIngestTextItem]
+    /// If true, queue each document and return at once (202), as the file ingest always does. If false, return once every document is searchable (d
+    public var `async`: Bool
 
-    public init(roots: [KnowledgeNode]) {
-        self.roots = roots
+    public init(items: [KnowledgeIngestTextItem], `async`: Bool = false) {
+        self.items = items
+        self.`async` = `async`
     }
 
     enum CodingKeys: String, CodingKey {
-        case roots
+        case items
+        case `async`
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.items = try c.decode([KnowledgeIngestTextItem].self, forKey: .items)
+        self.`async` = try c.decodeIfPresent(Bool.self, forKey: .`async`) ?? false
+    }
+}
+
+public struct KnowledgeIngestResponse: Codable, Sendable, Hashable {
+    /// Every document ingested, in request order.
+    public var documentIds: [String]
+    /// For each document that was queued, the one background operation that processes the whole ingest (the same id for all of them). Empty for a s
+    public var operationIds: [String]
+    /// Documents identical to what is stored: nothing was queued for them.
+    public var unchangedDocumentIds: [String]?
+
+    public init(documentIds: [String], operationIds: [String], unchangedDocumentIds: [String]? = nil) {
+        self.documentIds = documentIds
+        self.operationIds = operationIds
+        self.unchangedDocumentIds = unchangedDocumentIds
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentIds = "document_ids"
+        case operationIds = "operation_ids"
+        case unchangedDocumentIds = "unchanged_document_ids"
+    }
+}
+
+public struct KnowledgeIngestTextItem: Codable, Sendable, Hashable {
+    /// Stable id; ingesting it again replaces the document.
+    public var documentId: String?
+    public var text: String
+    /// Defaults to <document_id>.md.
+    public var filename: String?
+    public var tags: [String]?
+    /// Ingestion strategy for this item (one of the server's `HINDSIGHT_API_KB_INGEST_STRATEGIES`). Omit it and the server's default applies. A fil
+    public var strategy: String?
+
+    public init(documentId: String? = nil, text: String, filename: String? = nil, tags: [String]? = nil, strategy: String? = nil) {
+        self.documentId = documentId
+        self.text = text
+        self.filename = filename
+        self.tags = tags
+        self.strategy = strategy
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentId = "document_id"
+        case text
+        case filename
+        case tags
+        case strategy
+    }
+}
+
+public struct KnowledgePassageResponse: Codable, Sendable, Hashable {
+    public var index: Int
+    public var mediaType: String
+    public var text: String?
+    /// 1-based page number (PDF pages and images).
+    public var page: Int?
+    /// Window start, for audio and video.
+    public var startMs: Int?
+    public var endMs: Int?
+    /// API path that streams this passage's page image or audio/video clip.
+    public var passageUrl: String?
+
+    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil) {
+        self.index = index
+        self.mediaType = mediaType
+        self.text = text
+        self.page = page
+        self.startMs = startMs
+        self.endMs = endMs
+        self.passageUrl = passageUrl
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case index
+        case mediaType = "media_type"
+        case text
+        case page
+        case startMs = "start_ms"
+        case endMs = "end_ms"
+        case passageUrl = "passage_url"
+    }
+}
+
+public struct KnowledgeSearchRequest: Codable, Sendable, Hashable {
+    /// Text query.
+    public var query: String?
+    /// Base64 image to search with (alone or with text).
+    public var queryImage: String?
+    /// Base64 MP4 clip to search with. Text, image and video can be combined: they are embedded together as one query.
+    public var queryVideo: String?
+    /// How deep the search ranks before `max_tokens` picks from it: low is fastest, high reaches the most candidates (as memory-bank recall's budge
+    public var budget: String
+    /// What the results may weigh in all, as the tokens of their text. Hits come best first, each text hit with the passages around it joined into
+    public var maxTokens: Int
+    /// Filter by document tags, matched as memory-bank recall matches memory tags.
+    public var tags: [String]?
+    /// How to match tags: 'any' (OR, includes untagged), 'all' (AND, includes untagged), 'any_strict' (OR, excludes untagged), 'all_strict' (AND, e
+    public var tagsMatch: String
+    /// Compound tag filter using boolean groups, as memory-bank recall takes it. Groups in the list are AND-ed. Each group is a leaf {tags, match}
+    public var tagGroups: [TagGroup]?
+    public var documentIds: [String]?
+    public var mediaTypes: [String]?
+    /// false keeps the search's own order; true reranks the best hits when the server has a knowledge reranker (HINDSIGHT_API_KB_RERANKER_URL); wit
+    public var enableReranking: Bool?
+    /// Also return how the search ranked and what the token budget kept: every ranked candidate with its score step by step, the keyword words and
+    public var trace: Bool
+
+    public init(query: String? = nil, queryImage: String? = nil, queryVideo: String? = nil, budget: String = "mid", maxTokens: Int = 4096, tags: [String]? = nil, tagsMatch: String = "any", tagGroups: [TagGroup]? = nil, documentIds: [String]? = nil, mediaTypes: [String]? = nil, enableReranking: Bool? = nil, trace: Bool = false) {
+        self.query = query
+        self.queryImage = queryImage
+        self.queryVideo = queryVideo
+        self.budget = budget
+        self.maxTokens = maxTokens
+        self.tags = tags
+        self.tagsMatch = tagsMatch
+        self.tagGroups = tagGroups
+        self.documentIds = documentIds
+        self.mediaTypes = mediaTypes
+        self.enableReranking = enableReranking
+        self.trace = trace
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case query
+        case queryImage = "query_image"
+        case queryVideo = "query_video"
+        case budget
+        case maxTokens = "max_tokens"
+        case tags
+        case tagsMatch = "tags_match"
+        case tagGroups = "tag_groups"
+        case documentIds = "document_ids"
+        case mediaTypes = "media_types"
+        case enableReranking = "enable_reranking"
+        case trace
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.query = try c.decodeIfPresent(String.self, forKey: .query)
+        self.queryImage = try c.decodeIfPresent(String.self, forKey: .queryImage)
+        self.queryVideo = try c.decodeIfPresent(String.self, forKey: .queryVideo)
+        self.budget = try c.decodeIfPresent(String.self, forKey: .budget) ?? "mid"
+        self.maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens) ?? 4096
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        self.tagsMatch = try c.decodeIfPresent(String.self, forKey: .tagsMatch) ?? "any"
+        self.tagGroups = try c.decodeIfPresent([TagGroup].self, forKey: .tagGroups)
+        self.documentIds = try c.decodeIfPresent([String].self, forKey: .documentIds)
+        self.mediaTypes = try c.decodeIfPresent([String].self, forKey: .mediaTypes)
+        self.enableReranking = try c.decodeIfPresent(Bool.self, forKey: .enableReranking)
+        self.trace = try c.decodeIfPresent(Bool.self, forKey: .trace) ?? false
+    }
+}
+
+/// Results best first. Ranks are what a caller compares: scores are fused per query and mean nothing
+public struct KnowledgeSearchResponse: Codable, Sendable, Hashable {
+    public var results: [KnowledgeSearchResult]
+    public var trace: KnowledgeSearchTrace?
+
+    public init(results: [KnowledgeSearchResult], trace: KnowledgeSearchTrace? = nil) {
+        self.results = results
+        self.trace = trace
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case results
+        case trace
+    }
+}
+
+public struct KnowledgeSearchResult: Codable, Sendable, Hashable {
+    public var index: Int
+    public var mediaType: String
+    public var text: String?
+    /// 1-based page number (PDF pages and images).
+    public var page: Int?
+    /// Window start, for audio and video.
+    public var startMs: Int?
+    public var endMs: Int?
+    /// API path that streams this passage's page image or audio/video clip.
+    public var passageUrl: String?
+    public var documentId: String
+    public var filename: String?
+    public var tags: [String]
+    public var documentUrl: String
+
+    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil, documentId: String, filename: String? = nil, tags: [String], documentUrl: String) {
+        self.index = index
+        self.mediaType = mediaType
+        self.text = text
+        self.page = page
+        self.startMs = startMs
+        self.endMs = endMs
+        self.passageUrl = passageUrl
+        self.documentId = documentId
+        self.filename = filename
+        self.tags = tags
+        self.documentUrl = documentUrl
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case index
+        case mediaType = "media_type"
+        case text
+        case page
+        case startMs = "start_ms"
+        case endMs = "end_ms"
+        case passageUrl = "passage_url"
+        case documentId = "document_id"
+        case filename
+        case tags
+        case documentUrl = "document_url"
+    }
+}
+
+public struct KnowledgeSearchTrace: Codable, Sendable, Hashable {
+    public var budget: String
+    /// How many of the scored candidates the budget level keeps for max_tokens
+    public var depth: Int
+    public var maxTokens: Int
+    /// What the results weigh, in tokens of their text
+    public var tokensUsed: Int
+    /// Passages the candidate searches found, before scoring
+    public var candidates: Int
+    /// The keyword score's share of the final score
+    public var keywordWeight: Double
+    /// Each query word the keyword search used, with its IDF; a word less than half as rare (IDF) as the query's rarest word is left out, unless it
+    public var keywordTerms: [String: Double]
+    /// Each phase's time: open_bank, embed, store.search (and its store.* parts), rerank, context
+    public var timingsMs: [String: Double]
+    /// Step 1: each candidate search's own list
+    public var candidateSearches: [KnowledgeTraceArm]
+    /// Steps 2-3: every candidate scored, best first
+    public var hits: [KnowledgeSearchTraceHit]
+    /// Step 4: how max_tokens was filled, in order
+    public var budgetSteps: [KnowledgeTraceBudgetStep]
+
+    public init(budget: String, depth: Int, maxTokens: Int, tokensUsed: Int, candidates: Int, keywordWeight: Double, keywordTerms: [String: Double], timingsMs: [String: Double], candidateSearches: [KnowledgeTraceArm], hits: [KnowledgeSearchTraceHit], budgetSteps: [KnowledgeTraceBudgetStep]) {
+        self.budget = budget
+        self.depth = depth
+        self.maxTokens = maxTokens
+        self.tokensUsed = tokensUsed
+        self.candidates = candidates
+        self.keywordWeight = keywordWeight
+        self.keywordTerms = keywordTerms
+        self.timingsMs = timingsMs
+        self.candidateSearches = candidateSearches
+        self.hits = hits
+        self.budgetSteps = budgetSteps
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case budget
+        case depth
+        case maxTokens = "max_tokens"
+        case tokensUsed = "tokens_used"
+        case candidates
+        case keywordWeight = "keyword_weight"
+        case keywordTerms = "keyword_terms"
+        case timingsMs = "timings_ms"
+        case candidateSearches = "candidate_searches"
+        case hits
+        case budgetSteps = "budget_steps"
+    }
+}
+
+/// One ranked candidate: its score step by step, and what the token budget did with it.
+public struct KnowledgeSearchTraceHit: Codable, Sendable, Hashable {
+    /// Its place among all scored candidates, from 1
+    public var rank: Int
+    /// returned: a result of its own; merged: inside a better hit's text (merged_into_rank); over_budget: nothing of it fit in max_tokens; below_de
+    public var outcome: String
+    /// Its place in `results`, from 1, when returned
+    public var resultRank: Int?
+    /// The rank of the hit whose text holds it
+    public var mergedIntoRank: Int?
+    public var documentId: String
+    public var filename: String?
+    public var index: Int
+    public var mediaType: String
+    public var page: Int?
+    public var startMs: Int?
+    public var endMs: Int?
+    /// The start of the passage's own text
+    public var snippet: String?
+    /// The final score it was ranked by; comparable within this search only
+    public var score: Double
+    /// The candidate searches that found it: vector, extra_vectors, keyword, document (a text passage of one of the best documents)
+    public var foundBy: [String]
+    /// Cosine similarity of the query and the passage's main vector
+    public var similarity: Double
+    /// Best similarity of each extra vector (band, page_text, unit, sentence)
+    public var roles: [String: Double]
+    /// The similarity with the extra vectors mixed in
+    public var passageScore: Double
+    /// Averaged with its document's best passage score
+    public var withDocument: Double
+    /// Keyword score: the summed IDF of the query words it contains
+    public var keyword: Double
+
+    public init(rank: Int, outcome: String, resultRank: Int? = nil, mergedIntoRank: Int? = nil, documentId: String, filename: String? = nil, index: Int, mediaType: String, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, snippet: String? = nil, score: Double, foundBy: [String], similarity: Double, roles: [String: Double], passageScore: Double, withDocument: Double, keyword: Double) {
+        self.rank = rank
+        self.outcome = outcome
+        self.resultRank = resultRank
+        self.mergedIntoRank = mergedIntoRank
+        self.documentId = documentId
+        self.filename = filename
+        self.index = index
+        self.mediaType = mediaType
+        self.page = page
+        self.startMs = startMs
+        self.endMs = endMs
+        self.snippet = snippet
+        self.score = score
+        self.foundBy = foundBy
+        self.similarity = similarity
+        self.roles = roles
+        self.passageScore = passageScore
+        self.withDocument = withDocument
+        self.keyword = keyword
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case rank
+        case outcome
+        case resultRank = "result_rank"
+        case mergedIntoRank = "merged_into_rank"
+        case documentId = "document_id"
+        case filename
+        case index
+        case mediaType = "media_type"
+        case page
+        case startMs = "start_ms"
+        case endMs = "end_ms"
+        case snippet
+        case score
+        case foundBy = "found_by"
+        case similarity
+        case roles
+        case passageScore = "passage_score"
+        case withDocument = "with_document"
+        case keyword
+    }
+}
+
+public struct KnowledgeTagItem: Codable, Sendable, Hashable {
+    public var tag: String
+    /// How many of the bank's documents carry this tag
+    public var count: Int
+
+    public init(tag: String, count: Int) {
+        self.tag = tag
+        self.count = count
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case tag
+        case count
+    }
+}
+
+/// One page of a knowledge bank's document tags, most used first (as memory-bank `list_tags`).
+public struct KnowledgeTagsResponse: Codable, Sendable, Hashable {
+    public var items: [KnowledgeTagItem]
+    /// Distinct tags matching `q`, past this page too
+    public var total: Int
+    public var limit: Int
+    public var offset: Int
+
+    public init(items: [KnowledgeTagItem], total: Int, limit: Int, offset: Int) {
+        self.items = items
+        self.total = total
+        self.limit = limit
+        self.offset = offset
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case total
+        case limit
+        case offset
+    }
+}
+
+public struct KnowledgeTimeseriesBucket: Codable, Sendable, Hashable {
+    public var time: String
+    /// Documents first written in this bucket.
+    public var documents: Int
+    /// Passages those documents hold now.
+    public var passages: Int
+
+    public init(time: String, documents: Int, passages: Int) {
+        self.time = time
+        self.documents = documents
+        self.passages = passages
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case time
+        case documents
+        case passages
+    }
+}
+
+public struct KnowledgeTimeseriesResponse: Codable, Sendable, Hashable {
+    public var bankId: String
+    public var period: String
+    public var trunc: String
+    public var buckets: [KnowledgeTimeseriesBucket]
+
+    public init(bankId: String, period: String, trunc: String, buckets: [KnowledgeTimeseriesBucket]) {
+        self.bankId = bankId
+        self.period = period
+        self.trunc = trunc
+        self.buckets = buckets
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case bankId = "bank_id"
+        case period
+        case trunc
+        case buckets
+    }
+}
+
+/// One candidate search, with its own list, best first.
+public struct KnowledgeTraceArm: Codable, Sendable, Hashable {
+    public var name: String
+    public var results: [KnowledgeTraceArmHit]
+
+    public init(name: String, results: [KnowledgeTraceArmHit]) {
+        self.name = name
+        self.results = results
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case results
+    }
+}
+
+public struct KnowledgeTraceArmHit: Codable, Sendable, Hashable {
+    public var documentId: String
+    public var index: Int
+    /// Its score in this search: cosine similarity, or ts_rank_cd for keywords
+    public var score: Double
+
+    public init(documentId: String, index: Int, score: Double) {
+        self.documentId = documentId
+        self.index = index
+        self.score = score
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentId = "document_id"
+        case index
+        case score
+    }
+}
+
+/// One step of filling max_tokens, in order.
+public struct KnowledgeTraceBudgetStep: Codable, Sendable, Hashable {
+    /// window: a text hit with its free neighbours; alone: no room for its neighbours; media: an image, page or clip; merged: already inside a bett
+    public var action: String
+    /// The candidate's rank
+    public var rank: Int
+    public var documentId: String
+    /// The window's first passage after this step
+    public var first: Int
+    /// The window's last passage after this step
+    public var last: Int
+    /// Tokens this step added
+    public var tokens: Int
+    /// Tokens used after this step
+    public var total: Int
+    /// For merged: the rank of the hit whose result holds it
+    public var intoRank: Int?
+
+    public init(action: String, rank: Int, documentId: String, first: Int, last: Int, tokens: Int, total: Int, intoRank: Int? = nil) {
+        self.action = action
+        self.rank = rank
+        self.documentId = documentId
+        self.first = first
+        self.last = last
+        self.tokens = tokens
+        self.total = total
+        self.intoRank = intoRank
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case action
+        case rank
+        case documentId = "document_id"
+        case first
+        case last
+        case tokens
+        case total
+        case intoRank = "into_rank"
     }
 }
 
@@ -2889,15 +3574,26 @@ public struct LLMCallTrace: Codable, Sendable, Hashable {
     public var scope: String
     /// Execution time in milliseconds
     public var durationMs: Int
+    /// When the call started, in Unix epoch milliseconds
+    public var startedAtMs: Int
 
-    public init(scope: String, durationMs: Int) {
+    public init(scope: String, durationMs: Int, startedAtMs: Int = 0) {
         self.scope = scope
         self.durationMs = durationMs
+        self.startedAtMs = startedAtMs
     }
 
     enum CodingKeys: String, CodingKey {
         case scope
         case durationMs = "duration_ms"
+        case startedAtMs = "started_at_ms"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.scope = try c.decode(String.self, forKey: .scope)
+        self.durationMs = try c.decode(Int.self, forKey: .durationMs)
+        self.startedAtMs = try c.decodeIfPresent(Int.self, forKey: .startedAtMs) ?? 0
     }
 }
 
@@ -3008,19 +3704,25 @@ public struct LLMRequestListResponse: Codable, Sendable, Hashable {
     }
 }
 
-/// Calls and tokens (total + reasoning) of one model or operation within a time bucket.
+/// Calls, tokens (total + reasoning), failed calls and time in calls of one model or operation within a time bucket.
 public struct LLMRequestSeriesSums: Codable, Sendable, Hashable {
     public var calls: Int
     public var tokens: Int
+    public var errors: Int?
+    public var durationMs: Int?
 
-    public init(calls: Int, tokens: Int) {
+    public init(calls: Int, tokens: Int, errors: Int? = nil, durationMs: Int? = nil) {
         self.calls = calls
         self.tokens = tokens
+        self.errors = errors
+        self.durationMs = durationMs
     }
 
     enum CodingKeys: String, CodingKey {
         case calls
         case tokens
+        case errors
+        case durationMs = "duration_ms"
     }
 }
 
@@ -3030,13 +3732,15 @@ public struct LLMRequestStatsBucket: Codable, Sendable, Hashable {
     public var statuses: [String: Int]
     public var total: Int
     public var tokens: LLMRequestTokenSums
+    public var durationMs: Int?
     public var series: [String: LLMRequestSeriesSums]?
 
-    public init(time: String, statuses: [String: Int], total: Int, tokens: LLMRequestTokenSums, series: [String: LLMRequestSeriesSums]? = nil) {
+    public init(time: String, statuses: [String: Int], total: Int, tokens: LLMRequestTokenSums, durationMs: Int? = nil, series: [String: LLMRequestSeriesSums]? = nil) {
         self.time = time
         self.statuses = statuses
         self.total = total
         self.tokens = tokens
+        self.durationMs = durationMs
         self.series = series
     }
 
@@ -3045,6 +3749,7 @@ public struct LLMRequestStatsBucket: Codable, Sendable, Hashable {
         case statuses
         case total
         case tokens
+        case durationMs = "duration_ms"
         case series
     }
 }
@@ -3893,6 +4598,184 @@ public struct MemoryUnitListItem: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// One memory unit, as GET and PATCH /memories/{memory_id} return it.
+public struct MemoryUnitResponse: Codable, Sendable, Hashable, Identifiable {
+    /// Memory unit ID
+    public var id: String
+    /// The fact text
+    public var text: String
+    /// Context the memory was captured in
+    public var context: String
+    /// Event date (ISO 8601), empty when unknown
+    public var date: String
+    /// Fact type: world, experience or observation
+    public var type: String?
+    /// When the memory was mentioned (ISO 8601)
+    public var mentionedAt: String?
+    /// Start of the event interval (ISO 8601)
+    public var occurredStart: String?
+    /// End of the event interval (ISO 8601)
+    public var occurredEnd: String?
+    /// Canonical names of the entities the memory mentions
+    public var entities: [String]
+    /// Source document ID
+    public var documentId: String?
+    /// Source chunk ID
+    public var chunkId: String?
+    /// Tags on this memory unit
+    public var tags: [String]
+    /// Arbitrary metadata stored with the memory
+    public var metadata: [String: JSONValue]
+    /// Observation scopes the memory was retained with
+    public var observationScopes: JSONValue?
+    /// Curation state: 'valid' or 'invalidated'
+    public var state: String
+    /// Why the fact was invalidated, if it was
+    public var invalidationReason: String?
+    /// When the fact was invalidated (ISO 8601)
+    public var invalidatedAt: String?
+    /// When the fact was last edited by hand (ISO 8601)
+    public var editedAt: String?
+    /// When consolidation last succeeded (ISO 8601)
+    public var consolidatedAt: String?
+    /// When consolidation last failed permanently (ISO 8601)
+    public var consolidationFailedAt: String?
+    /// Deprecated, always empty, observations only. Use GET /memories/{memory_id}/history.
+    public var history: [JSONValue]?
+    /// An observation's source facts. Absent for a source fact.
+    public var sourceMemoryIds: [String]?
+    /// An observation's source facts, resolved. Absent for a source fact.
+    public var sourceMemories: [MemoryUnitSourceMemory]?
+    /// Attachments the memory came from. Omitted when there are none.
+    public var attachments: [ChunkAttachment]?
+
+    public init(id: String, text: String = "", context: String = "", date: String = "", type: String? = nil, mentionedAt: String? = nil, occurredStart: String? = nil, occurredEnd: String? = nil, entities: [String] = [], documentId: String? = nil, chunkId: String? = nil, tags: [String] = [], metadata: [String: JSONValue] = [:], observationScopes: JSONValue? = nil, state: String = "valid", invalidationReason: String? = nil, invalidatedAt: String? = nil, editedAt: String? = nil, consolidatedAt: String? = nil, consolidationFailedAt: String? = nil, history: [JSONValue]? = nil, sourceMemoryIds: [String]? = nil, sourceMemories: [MemoryUnitSourceMemory]? = nil, attachments: [ChunkAttachment]? = nil) {
+        self.id = id
+        self.text = text
+        self.context = context
+        self.date = date
+        self.type = type
+        self.mentionedAt = mentionedAt
+        self.occurredStart = occurredStart
+        self.occurredEnd = occurredEnd
+        self.entities = entities
+        self.documentId = documentId
+        self.chunkId = chunkId
+        self.tags = tags
+        self.metadata = metadata
+        self.observationScopes = observationScopes
+        self.state = state
+        self.invalidationReason = invalidationReason
+        self.invalidatedAt = invalidatedAt
+        self.editedAt = editedAt
+        self.consolidatedAt = consolidatedAt
+        self.consolidationFailedAt = consolidationFailedAt
+        self.history = history
+        self.sourceMemoryIds = sourceMemoryIds
+        self.sourceMemories = sourceMemories
+        self.attachments = attachments
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case text
+        case context
+        case date
+        case type
+        case mentionedAt = "mentioned_at"
+        case occurredStart = "occurred_start"
+        case occurredEnd = "occurred_end"
+        case entities
+        case documentId = "document_id"
+        case chunkId = "chunk_id"
+        case tags
+        case metadata
+        case observationScopes = "observation_scopes"
+        case state
+        case invalidationReason = "invalidation_reason"
+        case invalidatedAt = "invalidated_at"
+        case editedAt = "edited_at"
+        case consolidatedAt = "consolidated_at"
+        case consolidationFailedAt = "consolidation_failed_at"
+        case history
+        case sourceMemoryIds = "source_memory_ids"
+        case sourceMemories = "source_memories"
+        case attachments
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        self.context = try c.decodeIfPresent(String.self, forKey: .context) ?? ""
+        self.date = try c.decodeIfPresent(String.self, forKey: .date) ?? ""
+        self.type = try c.decodeIfPresent(String.self, forKey: .type)
+        self.mentionedAt = try c.decodeIfPresent(String.self, forKey: .mentionedAt)
+        self.occurredStart = try c.decodeIfPresent(String.self, forKey: .occurredStart)
+        self.occurredEnd = try c.decodeIfPresent(String.self, forKey: .occurredEnd)
+        self.entities = try c.decodeIfPresent([String].self, forKey: .entities) ?? []
+        self.documentId = try c.decodeIfPresent(String.self, forKey: .documentId)
+        self.chunkId = try c.decodeIfPresent(String.self, forKey: .chunkId)
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+        self.metadata = try c.decodeIfPresent([String: JSONValue].self, forKey: .metadata) ?? [:]
+        self.observationScopes = try c.decodeIfPresent(JSONValue.self, forKey: .observationScopes)
+        self.state = try c.decodeIfPresent(String.self, forKey: .state) ?? "valid"
+        self.invalidationReason = try c.decodeIfPresent(String.self, forKey: .invalidationReason)
+        self.invalidatedAt = try c.decodeIfPresent(String.self, forKey: .invalidatedAt)
+        self.editedAt = try c.decodeIfPresent(String.self, forKey: .editedAt)
+        self.consolidatedAt = try c.decodeIfPresent(String.self, forKey: .consolidatedAt)
+        self.consolidationFailedAt = try c.decodeIfPresent(String.self, forKey: .consolidationFailedAt)
+        self.history = try c.decodeIfPresent([JSONValue].self, forKey: .history)
+        self.sourceMemoryIds = try c.decodeIfPresent([String].self, forKey: .sourceMemoryIds)
+        self.sourceMemories = try c.decodeIfPresent([MemoryUnitSourceMemory].self, forKey: .sourceMemories)
+        self.attachments = try c.decodeIfPresent([ChunkAttachment].self, forKey: .attachments)
+    }
+}
+
+/// A source fact an observation was consolidated from, as the detail view shows it.
+public struct MemoryUnitSourceMemory: Codable, Sendable, Hashable, Identifiable {
+    /// Source memory unit ID
+    public var id: String
+    /// The source fact text
+    public var text: String
+    /// Fact type of the source fact
+    public var type: String?
+    /// Context the source fact was captured in
+    public var context: String?
+    /// Start of the event interval (ISO 8601)
+    public var occurredStart: String?
+    /// When the source fact was mentioned (ISO 8601)
+    public var mentionedAt: String?
+
+    public init(id: String, text: String = "", type: String? = nil, context: String? = nil, occurredStart: String? = nil, mentionedAt: String? = nil) {
+        self.id = id
+        self.text = text
+        self.type = type
+        self.context = context
+        self.occurredStart = occurredStart
+        self.mentionedAt = mentionedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case text
+        case type
+        case context
+        case occurredStart = "occurred_start"
+        case mentionedAt = "mentioned_at"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        self.type = try c.decodeIfPresent(String.self, forKey: .type)
+        self.context = try c.decodeIfPresent(String.self, forKey: .context)
+        self.occurredStart = try c.decodeIfPresent(String.self, forKey: .occurredStart)
+        self.mentionedAt = try c.decodeIfPresent(String.self, forKey: .mentionedAt)
+    }
+}
+
 /// Structured operations a delta refresh emitted against the existing document.
 public struct MentalModelDeltaOperations: Codable, Sendable, Hashable {
     /// Operations applied to the document, in order.
@@ -4218,14 +5101,16 @@ public struct MentalModelResponse: Codable, Sendable, Hashable, Identifiable {
     /// When a refresh last ran in full mode for this model, in ISO format — requested (`mode: 'full'`, a `full_refresh_cron` tick, a full-mode mode
     public var lastFullRefreshedAt: String?
     public var createdAt: String?
-    /// True when this model holds a knowledge page's content rather than being a standalone mental model. Set by the list and get endpoints.
+    /// True when this model holds a page's content rather than being a standalone mental model. Set by the list and get endpoints.
+    public var isPage: Bool?
+    /// Deprecated: use is_page.
     public var isKnowledgePage: Bool?
     /// Full reflect API response payload including based_on facts and observations. On a single-model read, each world/experience/observation entry
     public var reflectResponse: [String: JSONValue]?
     /// True when memories matching this mental model's tag/fact_type scope have been written since last_memory_seen_at — the same check that decide
     public var isStale: Bool?
 
-    public init(id: String, bankId: String, name: String, sourceQuery: String? = nil, content: String? = nil, tags: [String] = [], maxTokens: Int? = nil, trigger: MentalModelTriggerOutput? = nil, lastRefreshedAt: String? = nil, lastMemorySeenAt: String? = nil, lastRefreshFailedAt: String? = nil, lastFullRefreshedAt: String? = nil, createdAt: String? = nil, isKnowledgePage: Bool? = nil, reflectResponse: [String: JSONValue]? = nil, isStale: Bool? = nil) {
+    public init(id: String, bankId: String, name: String, sourceQuery: String? = nil, content: String? = nil, tags: [String] = [], maxTokens: Int? = nil, trigger: MentalModelTriggerOutput? = nil, lastRefreshedAt: String? = nil, lastMemorySeenAt: String? = nil, lastRefreshFailedAt: String? = nil, lastFullRefreshedAt: String? = nil, createdAt: String? = nil, isPage: Bool? = nil, isKnowledgePage: Bool? = nil, reflectResponse: [String: JSONValue]? = nil, isStale: Bool? = nil) {
         self.id = id
         self.bankId = bankId
         self.name = name
@@ -4239,6 +5124,7 @@ public struct MentalModelResponse: Codable, Sendable, Hashable, Identifiable {
         self.lastRefreshFailedAt = lastRefreshFailedAt
         self.lastFullRefreshedAt = lastFullRefreshedAt
         self.createdAt = createdAt
+        self.isPage = isPage
         self.isKnowledgePage = isKnowledgePage
         self.reflectResponse = reflectResponse
         self.isStale = isStale
@@ -4258,6 +5144,7 @@ public struct MentalModelResponse: Codable, Sendable, Hashable, Identifiable {
         case lastRefreshFailedAt = "last_refresh_failed_at"
         case lastFullRefreshedAt = "last_full_refreshed_at"
         case createdAt = "created_at"
+        case isPage = "is_page"
         case isKnowledgePage = "is_knowledge_page"
         case reflectResponse = "reflect_response"
         case isStale = "is_stale"
@@ -4278,6 +5165,7 @@ public struct MentalModelResponse: Codable, Sendable, Hashable, Identifiable {
         self.lastRefreshFailedAt = try c.decodeIfPresent(String.self, forKey: .lastRefreshFailedAt)
         self.lastFullRefreshedAt = try c.decodeIfPresent(String.self, forKey: .lastFullRefreshedAt)
         self.createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+        self.isPage = try c.decodeIfPresent(Bool.self, forKey: .isPage)
         self.isKnowledgePage = try c.decodeIfPresent(Bool.self, forKey: .isKnowledgePage)
         self.reflectResponse = try c.decodeIfPresent([String: JSONValue].self, forKey: .reflectResponse)
         self.isStale = try c.decodeIfPresent(Bool.self, forKey: .isStale)
@@ -4328,8 +5216,10 @@ public struct MentalModelTraceToolCall: Codable, Sendable, Hashable {
     public var durationMs: Int
     /// Agent loop iteration (1-based) this call belongs to.
     public var iteration: Int
+    /// When the call started, in Unix epoch milliseconds.
+    public var startedAtMs: Int
 
-    public init(tool: String, reason: String? = nil, input: [String: JSONValue]? = nil, output: [String: JSONValue]? = nil, updatedAt: String? = nil, resultCount: Int? = nil, durationMs: Int, iteration: Int = 0) {
+    public init(tool: String, reason: String? = nil, input: [String: JSONValue]? = nil, output: [String: JSONValue]? = nil, updatedAt: String? = nil, resultCount: Int? = nil, durationMs: Int, iteration: Int = 0, startedAtMs: Int = 0) {
         self.tool = tool
         self.reason = reason
         self.input = input
@@ -4338,6 +5228,7 @@ public struct MentalModelTraceToolCall: Codable, Sendable, Hashable {
         self.resultCount = resultCount
         self.durationMs = durationMs
         self.iteration = iteration
+        self.startedAtMs = startedAtMs
     }
 
     enum CodingKeys: String, CodingKey {
@@ -4349,6 +5240,7 @@ public struct MentalModelTraceToolCall: Codable, Sendable, Hashable {
         case resultCount = "result_count"
         case durationMs = "duration_ms"
         case iteration
+        case startedAtMs = "started_at_ms"
     }
 
     public init(from decoder: Decoder) throws {
@@ -4361,6 +5253,7 @@ public struct MentalModelTraceToolCall: Codable, Sendable, Hashable {
         self.resultCount = try c.decodeIfPresent(Int.self, forKey: .resultCount)
         self.durationMs = try c.decode(Int.self, forKey: .durationMs)
         self.iteration = try c.decodeIfPresent(Int.self, forKey: .iteration) ?? 0
+        self.startedAtMs = try c.decodeIfPresent(Int.self, forKey: .startedAtMs) ?? 0
     }
 }
 
@@ -4664,6 +5557,115 @@ public struct ObservationScopesResponse: Codable, Sendable, Hashable {
     }
 }
 
+/// A markdown file in the observation tree: a folder's index.md or one topic (an OKF concept).
+public struct ObservationTreeFile: Codable, Sendable, Hashable {
+    /// Path from the tree root, e.g. `gemma/vllm.md` or `gemma/index.md`.
+    public var path: String
+    public var name: String
+    /// `index`: a folder's overview (OKF's reserved `index.md`) and best-supported observations. `topic`: every observation in one topic.
+    public var kind: String
+    public var title: String
+    /// Observations in the topic, or in the whole folder for an index.
+    public var observationCount: Int
+    /// The entities that set this topic apart from its siblings.
+    public var about: [String]
+    /// Paths of related topic files elsewhere in the tree.
+    public var related: [String]
+    /// What the file lists, best-supported first.
+    public var observations: [ObservationTreeObservation]
+    /// The same file as markdown, with dates and source counts on every line.
+    public var content: String
+
+    public init(path: String, name: String, kind: String, title: String, observationCount: Int, about: [String], related: [String], observations: [ObservationTreeObservation], content: String) {
+        self.path = path
+        self.name = name
+        self.kind = kind
+        self.title = title
+        self.observationCount = observationCount
+        self.about = about
+        self.related = related
+        self.observations = observations
+        self.content = content
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case name
+        case kind
+        case title
+        case observationCount = "observation_count"
+        case about
+        case related
+        case observations
+        case content
+    }
+}
+
+/// A topic folder in the observation tree.
+public struct ObservationTreeFolder: Codable, Sendable, Hashable {
+    /// Path from the tree root; empty for the root.
+    public var path: String
+    public var name: String
+    /// Human-readable topic name.
+    public var title: String
+    public var observationCount: Int
+    public var folders: [ObservationTreeFolder]
+    public var files: [ObservationTreeFile]
+
+    public init(path: String, name: String, title: String, observationCount: Int, folders: [ObservationTreeFolder], files: [ObservationTreeFile]) {
+        self.path = path
+        self.name = name
+        self.title = title
+        self.observationCount = observationCount
+        self.folders = folders
+        self.files = files
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case name
+        case title
+        case observationCount = "observation_count"
+        case folders
+        case files
+    }
+}
+
+/// An observation as the observation tree lists it.
+public struct ObservationTreeObservation: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var text: String
+    /// How many source memories back it.
+    public var proofCount: Int
+    public var occurredStart: String?
+    public var occurredEnd: String?
+    public var mentionedAt: String?
+    public var updatedAt: String?
+    public var tags: [String]
+
+    public init(id: String, text: String, proofCount: Int, occurredStart: String? = nil, occurredEnd: String? = nil, mentionedAt: String? = nil, updatedAt: String? = nil, tags: [String]) {
+        self.id = id
+        self.text = text
+        self.proofCount = proofCount
+        self.occurredStart = occurredStart
+        self.occurredEnd = occurredEnd
+        self.mentionedAt = mentionedAt
+        self.updatedAt = updatedAt
+        self.tags = tags
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case text
+        case proofCount = "proof_count"
+        case occurredStart = "occurred_start"
+        case occurredEnd = "occurred_end"
+        case mentionedAt = "mentioned_at"
+        case updatedAt = "updated_at"
+        case tags
+    }
+}
+
 /// Last-known progress snapshot for a long-running async operation.
 public struct OperationProgress: Codable, Sendable, Hashable {
     /// Coarse phase the operation last reported (e.g. 'processing_batch').
@@ -4713,6 +5715,10 @@ public struct OperationResponse: Codable, Sendable, Hashable, Identifiable {
     public var createdAt: String
     /// When this operation's row last changed (claim, progress heartbeat, or completion).
     public var updatedAt: String?
+    /// When a worker picked the operation up for its current or last attempt. A retry or a deferral clears it, so it describes the last attempt, no
+    public var startedAt: String?
+    /// When the operation ended: set when it completes, fails or is cancelled. Null while it runs.
+    public var completedAt: String?
     public var status: String
     public var errorMessage: String?
     /// Number of times this operation has been retried after failure.
@@ -4722,7 +5728,7 @@ public struct OperationResponse: Codable, Sendable, Hashable, Identifiable {
     /// Last-known progress snapshot for a running operation; null if none was recorded.
     public var progress: OperationProgress?
 
-    public init(id: String, taskType: String, operationId: String? = nil, operationType: String? = nil, itemsCount: Int, documentId: String? = nil, filename: String? = nil, mentalModelId: String? = nil, details: RefreshMentalModelOperationDetails? = nil, createdAt: String, updatedAt: String? = nil, status: String, errorMessage: String? = nil, retryCount: Int? = nil, nextRetryAt: String? = nil, progress: OperationProgress? = nil) {
+    public init(id: String, taskType: String, operationId: String? = nil, operationType: String? = nil, itemsCount: Int, documentId: String? = nil, filename: String? = nil, mentalModelId: String? = nil, details: RefreshMentalModelOperationDetails? = nil, createdAt: String, updatedAt: String? = nil, startedAt: String? = nil, completedAt: String? = nil, status: String, errorMessage: String? = nil, retryCount: Int? = nil, nextRetryAt: String? = nil, progress: OperationProgress? = nil) {
         self.id = id
         self.taskType = taskType
         self.operationId = operationId
@@ -4734,6 +5740,8 @@ public struct OperationResponse: Codable, Sendable, Hashable, Identifiable {
         self.details = details
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.startedAt = startedAt
+        self.completedAt = completedAt
         self.status = status
         self.errorMessage = errorMessage
         self.retryCount = retryCount
@@ -4753,6 +5761,8 @@ public struct OperationResponse: Codable, Sendable, Hashable, Identifiable {
         case details
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case startedAt = "started_at"
+        case completedAt = "completed_at"
         case status
         case errorMessage = "error_message"
         case retryCount = "retry_count"
@@ -4774,6 +5784,8 @@ public struct OperationStatusResponse: Codable, Sendable, Hashable {
     public var mentalModelId: String?
     public var createdAt: String?
     public var updatedAt: String?
+    /// When a worker picked the operation up for its current or last attempt. A retry or a deferral clears it, so it describes the last attempt, no
+    public var startedAt: String?
     public var completedAt: String?
     public var errorMessage: String?
     /// Number of times this operation has been retried after failure.
@@ -4791,7 +5803,7 @@ public struct OperationStatusResponse: Codable, Sendable, Hashable {
     /// Raw task payload (params the operation was submitted with). Only populated when include_payload=true.
     public var taskPayload: [String: JSONValue]?
 
-    public init(operationId: String, status: String, operationType: String? = nil, id: String? = nil, taskType: String? = nil, mentalModelId: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, completedAt: String? = nil, errorMessage: String? = nil, retryCount: Int? = nil, nextRetryAt: String? = nil, progress: OperationProgress? = nil, resultMetadata: [String: JSONValue]? = nil, details: RefreshMentalModelOperationDetails? = nil, childOperations: [ChildOperationStatus]? = nil, taskPayload: [String: JSONValue]? = nil) {
+    public init(operationId: String, status: String, operationType: String? = nil, id: String? = nil, taskType: String? = nil, mentalModelId: String? = nil, createdAt: String? = nil, updatedAt: String? = nil, startedAt: String? = nil, completedAt: String? = nil, errorMessage: String? = nil, retryCount: Int? = nil, nextRetryAt: String? = nil, progress: OperationProgress? = nil, resultMetadata: [String: JSONValue]? = nil, details: RefreshMentalModelOperationDetails? = nil, childOperations: [ChildOperationStatus]? = nil, taskPayload: [String: JSONValue]? = nil) {
         self.operationId = operationId
         self.status = status
         self.operationType = operationType
@@ -4800,6 +5812,7 @@ public struct OperationStatusResponse: Codable, Sendable, Hashable {
         self.mentalModelId = mentalModelId
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.startedAt = startedAt
         self.completedAt = completedAt
         self.errorMessage = errorMessage
         self.retryCount = retryCount
@@ -4820,6 +5833,7 @@ public struct OperationStatusResponse: Codable, Sendable, Hashable {
         case mentalModelId = "mental_model_id"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case startedAt = "started_at"
         case completedAt = "completed_at"
         case errorMessage = "error_message"
         case retryCount = "retry_count"
@@ -4854,6 +5868,222 @@ public struct OperationsListResponse: Codable, Sendable, Hashable {
         case limit
         case offset
         case operations
+    }
+}
+
+/// One file in a portable markdown bundle.
+public struct PageBundleFile: Codable, Sendable, Hashable {
+    public var path: String
+    public var content: String
+
+    public init(path: String, content: String) {
+        self.path = path
+        self.content = content
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case content
+    }
+}
+
+/// A portable markdown bundle — a flat set of markdown files (index + pages + logs).
+public struct PageBundleResponse: Codable, Sendable, Hashable {
+    public var files: [PageBundleFile]
+
+    public init(files: [PageBundleFile]) {
+        self.files = files
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case files
+    }
+}
+
+/// A node in the page tree — a folder or a page.
+public struct PageNode: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var kind: String
+    public var name: String
+    public var parentId: String?
+    /// Backing mental model id (pages only).
+    public var mentalModelId: String?
+    /// Client-set flag: true = system-owned, false = hand-authored.
+    public var managed: Bool
+    /// Page source query (the page's `description`).
+    public var `description`: String?
+    public var tags: [String]
+    /// Last refresh (page) or last update (folder).
+    public var timestamp: String?
+    /// Pages only, populated by the tree endpoint. True when a memory in *this page's* scope — its tags and fact types — has been written since the
+    public var isStale: Bool?
+    /// Pages only: when this page's most recent refresh failed, in ISO format, or null when the last one succeeded. While it is set the page does n
+    public var lastRefreshFailedAt: String?
+    /// Pages only: the page's refresh settings — when it rebuilds itself (`refresh_after_consolidation` or `refresh_cron`, plus any `full_refresh_c
+    public var trigger: MentalModelTriggerOutput?
+    public var children: [PageNode]
+
+    public init(id: String, kind: String, name: String, parentId: String? = nil, mentalModelId: String? = nil, managed: Bool = false, `description`: String? = nil, tags: [String] = [], timestamp: String? = nil, isStale: Bool? = nil, lastRefreshFailedAt: String? = nil, trigger: MentalModelTriggerOutput? = nil, children: [PageNode] = []) {
+        self.id = id
+        self.kind = kind
+        self.name = name
+        self.parentId = parentId
+        self.mentalModelId = mentalModelId
+        self.managed = managed
+        self.`description` = `description`
+        self.tags = tags
+        self.timestamp = timestamp
+        self.isStale = isStale
+        self.lastRefreshFailedAt = lastRefreshFailedAt
+        self.trigger = trigger
+        self.children = children
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case kind
+        case name
+        case parentId = "parent_id"
+        case mentalModelId = "mental_model_id"
+        case managed
+        case `description`
+        case tags
+        case timestamp
+        case isStale = "is_stale"
+        case lastRefreshFailedAt = "last_refresh_failed_at"
+        case trigger
+        case children
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.kind = try c.decode(String.self, forKey: .kind)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.parentId = try c.decodeIfPresent(String.self, forKey: .parentId)
+        self.mentalModelId = try c.decodeIfPresent(String.self, forKey: .mentalModelId)
+        self.managed = try c.decodeIfPresent(Bool.self, forKey: .managed) ?? false
+        self.`description` = try c.decodeIfPresent(String.self, forKey: .`description`)
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+        self.timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
+        self.isStale = try c.decodeIfPresent(Bool.self, forKey: .isStale)
+        self.lastRefreshFailedAt = try c.decodeIfPresent(String.self, forKey: .lastRefreshFailedAt)
+        self.trigger = try c.decodeIfPresent(MentalModelTriggerOutput.self, forKey: .trigger)
+        self.children = try c.decodeIfPresent([PageNode].self, forKey: .children) ?? []
+    }
+}
+
+/// A page rendered as a markdown document.
+public struct PageResponse: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    /// Page type — from a `type:<x>` tag, else 'page'.
+    public var type: String
+    /// The source query that rebuilds the page.
+    public var `description`: String?
+    public var tags: [String]
+    /// Last refresh time (falls back to creation).
+    public var timestamp: String?
+    /// The page's synthesized markdown body, exactly as stored. Empty until a refresh writes one — unlike `markdown`, which says so in words. Build
+    public var body: String?
+    /// The full markdown document: YAML frontmatter + markdown body. A page with no body yet renders 'No content yet.' as its body rather than fron
+    public var markdown: String
+
+    public init(id: String, name: String, type: String, `description`: String? = nil, tags: [String] = [], timestamp: String? = nil, body: String? = nil, markdown: String) {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.`description` = `description`
+        self.tags = tags
+        self.timestamp = timestamp
+        self.body = body
+        self.markdown = markdown
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case type
+        case `description`
+        case tags
+        case timestamp
+        case body
+        case markdown
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.type = try c.decode(String.self, forKey: .type)
+        self.`description` = try c.decodeIfPresent(String.self, forKey: .`description`)
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+        self.timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
+        self.body = try c.decodeIfPresent(String.self, forKey: .body)
+        self.markdown = try c.decode(String.self, forKey: .markdown)
+    }
+}
+
+/// Ranked page search results (BM25 + vector, RRF-fused).
+public struct PageSearchResponse: Codable, Sendable, Hashable {
+    public var results: [PageSearchResult]
+    public var total: Int
+
+    public init(results: [PageSearchResult], total: Int) {
+        self.results = results
+        self.total = total
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case results
+        case total
+    }
+}
+
+/// One hybrid-search hit: a page and its fused relevance score.
+public struct PageSearchResult: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var mentalModelId: String?
+    /// The question the page answers.
+    public var sourceQuery: String?
+    /// The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller
+    public var snippet: String
+    /// Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not ho
+    public var score: Double
+    public var updatedAt: String?
+
+    public init(id: String, name: String, mentalModelId: String? = nil, sourceQuery: String? = nil, snippet: String, score: Double, updatedAt: String? = nil) {
+        self.id = id
+        self.name = name
+        self.mentalModelId = mentalModelId
+        self.sourceQuery = sourceQuery
+        self.snippet = snippet
+        self.score = score
+        self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case mentalModelId = "mental_model_id"
+        case sourceQuery = "source_query"
+        case snippet
+        case score
+        case updatedAt = "updated_at"
+    }
+}
+
+/// The pages as a nested folder/page tree.
+public struct PageTreeResponse: Codable, Sendable, Hashable {
+    public var roots: [PageNode]
+
+    public init(roots: [PageNode]) {
+        self.roots = roots
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case roots
     }
 }
 
@@ -5122,11 +6352,12 @@ public struct RecallResult: Codable, Sendable, Hashable, Identifiable {
     public var chunkId: String?
     public var tags: [String]?
     public var sourceFactIds: [String]?
+    public var proofCount: Int?
     public var scores: RecallScores?
     /// Attachments this fact was drawn from, as recorded per fact at extraction time — the same edge the memory read endpoints return, not everythi
     public var attachments: [ChunkAttachment]?
 
-    public init(id: String, text: String, type: String? = nil, entities: [String]? = nil, context: String? = nil, occurredStart: String? = nil, occurredEnd: String? = nil, mentionedAt: String? = nil, documentId: String? = nil, metadata: [String: String]? = nil, chunkId: String? = nil, tags: [String]? = nil, sourceFactIds: [String]? = nil, scores: RecallScores? = nil, attachments: [ChunkAttachment]? = nil) {
+    public init(id: String, text: String, type: String? = nil, entities: [String]? = nil, context: String? = nil, occurredStart: String? = nil, occurredEnd: String? = nil, mentionedAt: String? = nil, documentId: String? = nil, metadata: [String: String]? = nil, chunkId: String? = nil, tags: [String]? = nil, sourceFactIds: [String]? = nil, proofCount: Int? = nil, scores: RecallScores? = nil, attachments: [ChunkAttachment]? = nil) {
         self.id = id
         self.text = text
         self.type = type
@@ -5140,6 +6371,7 @@ public struct RecallResult: Codable, Sendable, Hashable, Identifiable {
         self.chunkId = chunkId
         self.tags = tags
         self.sourceFactIds = sourceFactIds
+        self.proofCount = proofCount
         self.scores = scores
         self.attachments = attachments
     }
@@ -5158,6 +6390,7 @@ public struct RecallResult: Codable, Sendable, Hashable, Identifiable {
         case chunkId = "chunk_id"
         case tags
         case sourceFactIds = "source_fact_ids"
+        case proofCount = "proof_count"
         case scores
         case attachments
     }
@@ -5325,15 +6558,26 @@ public struct ReflectLLMCall: Codable, Sendable, Hashable {
     public var scope: String
     /// Execution time in milliseconds
     public var durationMs: Int
+    /// When the call started, in Unix epoch milliseconds
+    public var startedAtMs: Int
 
-    public init(scope: String, durationMs: Int) {
+    public init(scope: String, durationMs: Int, startedAtMs: Int = 0) {
         self.scope = scope
         self.durationMs = durationMs
+        self.startedAtMs = startedAtMs
     }
 
     enum CodingKeys: String, CodingKey {
         case scope
         case durationMs = "duration_ms"
+        case startedAtMs = "started_at_ms"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.scope = try c.decode(String.self, forKey: .scope)
+        self.durationMs = try c.decode(Int.self, forKey: .durationMs)
+        self.startedAtMs = try c.decodeIfPresent(Int.self, forKey: .startedAtMs) ?? 0
     }
 }
 
@@ -5497,13 +6741,16 @@ public struct ReflectToolCall: Codable, Sendable, Hashable {
     public var durationMs: Int
     /// Iteration number (1-based) when this tool was called
     public var iteration: Int
+    /// When the call started, in Unix epoch milliseconds
+    public var startedAtMs: Int
 
-    public init(tool: String, input: [String: JSONValue], output: [String: JSONValue]? = nil, durationMs: Int, iteration: Int = 0) {
+    public init(tool: String, input: [String: JSONValue], output: [String: JSONValue]? = nil, durationMs: Int, iteration: Int = 0, startedAtMs: Int = 0) {
         self.tool = tool
         self.input = input
         self.output = output
         self.durationMs = durationMs
         self.iteration = iteration
+        self.startedAtMs = startedAtMs
     }
 
     enum CodingKeys: String, CodingKey {
@@ -5512,6 +6759,7 @@ public struct ReflectToolCall: Codable, Sendable, Hashable {
         case output
         case durationMs = "duration_ms"
         case iteration
+        case startedAtMs = "started_at_ms"
     }
 
     public init(from decoder: Decoder) throws {
@@ -5521,6 +6769,7 @@ public struct ReflectToolCall: Codable, Sendable, Hashable {
         self.output = try c.decodeIfPresent([String: JSONValue].self, forKey: .output)
         self.durationMs = try c.decode(Int.self, forKey: .durationMs)
         self.iteration = try c.decodeIfPresent(Int.self, forKey: .iteration) ?? 0
+        self.startedAtMs = try c.decodeIfPresent(Int.self, forKey: .startedAtMs) ?? 0
     }
 }
 
@@ -5786,6 +7035,49 @@ public struct SourceFactsIncludeOptions: Codable, Sendable, Hashable {
     }
 }
 
+/// A bank's window summed up in the database: what a year-in-numbers view needs.
+public struct StatsSummaryResponse: Codable, Sendable, Hashable {
+    public var bankId: String
+    public var startDate: String
+    public var endDate: String
+    /// Memories per UTC hour by fact type, on mentioned_at (else created_at). Only hours that have memories, so a client can regroup them into its
+    public var hours: [MemoryTimeseriesBucket]?
+    /// Documents created in the window; null when the store can't say.
+    public var documents: Int?
+    /// Those documents per coding agent (`harness:<id>` tag), most first; null when the store can't say.
+    public var harnesses: [SummaryCount]?
+    /// The entities most memories in the window mention, most first; null when the store can't say.
+    public var entities: [SummaryCount]?
+    /// The window's observation backed by the most facts; null when there is none or the store can't say.
+    public var strongestObservation: SummaryMemory?
+    /// The window's earliest memory; null when there is none or the store can't say.
+    public var firstMemory: SummaryMemory?
+
+    public init(bankId: String, startDate: String, endDate: String, hours: [MemoryTimeseriesBucket]? = nil, documents: Int? = nil, harnesses: [SummaryCount]? = nil, entities: [SummaryCount]? = nil, strongestObservation: SummaryMemory? = nil, firstMemory: SummaryMemory? = nil) {
+        self.bankId = bankId
+        self.startDate = startDate
+        self.endDate = endDate
+        self.hours = hours
+        self.documents = documents
+        self.harnesses = harnesses
+        self.entities = entities
+        self.strongestObservation = strongestObservation
+        self.firstMemory = firstMemory
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case bankId = "bank_id"
+        case startDate = "start_date"
+        case endDate = "end_date"
+        case hours
+        case documents
+        case harnesses
+        case entities
+        case strongestObservation = "strongest_observation"
+        case firstMemory = "first_memory"
+    }
+}
+
 /// Preview of one strategy, aligned by position with the request.
 public struct StrategyPreview: Codable, Sendable, Hashable {
     /// False when the server would ignore this strategy (no usable rule, or no setting)
@@ -5853,6 +7145,43 @@ public struct StrategyScopePreview: Codable, Sendable, Hashable {
         case tags
         case count
         case handledBy = "handled_by"
+    }
+}
+
+/// A name and how often it appears in the window.
+public struct SummaryCount: Codable, Sendable, Hashable {
+    public var name: String
+    public var count: Int
+
+    public init(name: String, count: Int) {
+        self.name = name
+        self.count = count
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case count
+    }
+}
+
+/// One memory quoted by a stats summary.
+public struct SummaryMemory: Codable, Sendable, Hashable {
+    public var text: String
+    /// When it happened: mentioned_at, else created_at.
+    public var time: String
+    /// Facts backing it (observations only).
+    public var proofCount: Int?
+
+    public init(text: String, time: String, proofCount: Int? = nil) {
+        self.text = text
+        self.time = time
+        self.proofCount = proofCount
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case text
+        case time
+        case proofCount = "proof_count"
     }
 }
 
@@ -6039,16 +7368,24 @@ public struct UpdateDispositionRequest: Codable, Sendable, Hashable {
 public struct UpdateDocumentRequest: Codable, Sendable, Hashable {
     /// The complete new set of tags for the document and its memory units — this REPLACES the existing tags rather than adding to them, so omitting
     public var tags: [String]?
+    /// Tags to add to the document, keeping the ones it has. Cannot be combined with `tags`.
+    public var addTags: [String]?
+    /// Tags to remove from the document, keeping the rest (applied before `add_tags`). Cannot be combined with `tags`. Tags a memory carries from a
+    public var removeTags: [String]?
     /// New observation scoping for the document's memories, with the same values retain accepts (send 'combined' to scope by each memory's full tag
     public var observationScopes: JSONValue?
 
-    public init(tags: [String]? = nil, observationScopes: JSONValue? = nil) {
+    public init(tags: [String]? = nil, addTags: [String]? = nil, removeTags: [String]? = nil, observationScopes: JSONValue? = nil) {
         self.tags = tags
+        self.addTags = addTags
+        self.removeTags = removeTags
         self.observationScopes = observationScopes
     }
 
     enum CodingKeys: String, CodingKey {
         case tags
+        case addTags = "add_tags"
+        case removeTags = "remove_tags"
         case observationScopes = "observation_scopes"
     }
 }

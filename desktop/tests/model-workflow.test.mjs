@@ -92,6 +92,16 @@ test('model diagram edits persist only after confirmation, without changing embe
     });
     assert.equal(result.data.modelWorkflow.decisions.recall.enabled, true);
     assert.equal(result.data.hasChanges, true);
+    // La barre d'enregistrement reçoit les changements avec les noms de la page, dans son ordre, sans secret.
+    assert.deepEqual(
+      result.data.changes.map((change) => [change.role, change.label, change.before, change.after]),
+      [
+        ['Modèle de décision', 'Recherche : fournisseur', null, 'hindsight'],
+        ['Modèle de décision', 'Recherche : écarter les faits inutiles', null, 'true'],
+      ],
+    );
+    assert.equal(result.data.hindsightModels.serverIs131, false, 'text2date requires 1.3.1');
+    assert.equal(JSON.stringify(result).includes('fixture-private-key'), false);
     assert.equal(await readFile(file, 'utf8'), original);
     await assert.rejects(
       bridge.request('server.models.prepare', {

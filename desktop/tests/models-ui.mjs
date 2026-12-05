@@ -101,10 +101,21 @@ try {
   ]);
   await writing.selectOption({ label: 'GPT-6 Luna' });
   await expect(workflow.locator('.mw-provider', { hasText: 'ChatGPT / Codex' })).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Modèles Hindsight', exact: true })).toBeVisible();
-  // Un seul endroit : la carte Modèles Hindsight porte le service de décision et les modèles de ce Mac.
+  await expect(
+    page.getByRole('heading', { name: 'Modèles spécialisés', exact: true }),
+  ).toBeVisible();
+  // Un seul endroit : la carte Modèles spécialisés porte le service de décision et les moteurs de ce Mac,
+  // dans le détail de chaque ligne.
   await expect(page.locator('[data-model-tools]')).toHaveCount(1);
-  await expect(page.getByText('Service du modèle de décision', { exact: true })).toBeVisible();
+  await expect(page.getByText('Service sur ce Mac', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Détail · Décision', exact: true }).click();
+  await expect(page.getByText('Service sur ce Mac', { exact: true })).toBeVisible();
+  // Les dates des questions (serveur 1.3.1) : text2date par défaut, dateparser au choix.
+  const dates = page.getByRole('combobox', { name: 'Lecture des dates', exact: true });
+  await expect(dates).toHaveValue('');
+  await dates.selectOption('dateparser');
+  await expect(dates).toHaveValue('dateparser');
+  await expect(page.locator('.save-bar')).toContainText('modifications préparées');
   await mkdir(path.join(root, 'screenshots'), { recursive: true });
   for (const width of [1440, 1000]) {
     await page.setViewportSize({ width, height: 1000 });

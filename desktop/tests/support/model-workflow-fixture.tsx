@@ -156,8 +156,7 @@ function Harness({ mode, initial }: { mode: string; initial: any }) {
         onExploreExample={() => {}}
       />
     );
-  if (mode === 'workflow')
-    return <ModelWorkflowSettings {...props} configure={() => {}} tools={() => {}} />;
+  if (mode === 'workflow') return <ModelWorkflowSettings {...props} configure={() => {}} />;
   return <Controls />;
 }
 

@@ -347,16 +347,17 @@ public final class BankAdminViewModel {
         }
     }
 
-    /// Nœud de la base de connaissance qui porte ce modèle (une page), cherché dans toute l'arborescence.
+    /// Nœud de la base de connaissance qui porte ce modèle (une page), cherché dans toute l'arborescence. Sans
+    /// l'état « à régénérer » (`detail=basic`, 1.3.1), que le serveur calcule en relisant les faits de chaque page.
     private func knowledgeNodeID(of modelID: String) async throws -> String? {
-        func find(_ nodes: [KnowledgeNode]) -> String? {
+        func find(_ nodes: [PageNode]) -> String? {
             for node in nodes {
                 if node.mentalModelId == modelID { return node.id }
                 if let id = find(node.children) { return id }
             }
             return nil
         }
-        return find(try await client.knowledgeTree(bank).roots)
+        return find(try await client.knowledgeTree(bank, detail: "basic").roots)
     }
 
     /// Après une modification : la liste relue et, si elle est ouverte, la page aussi.

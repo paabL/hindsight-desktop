@@ -21,6 +21,9 @@ final class SpecConformanceTests: XCTestCase {
         c["list_banks"] = { _ = try await $0.listBanks(q: "x") }
         c["get_agent_stats"] = { _ = try await $0.bankStats(b, refresh: true) }
         c["get_memories_timeseries"] = { _ = try await $0.memoriesTimeseries(b, period: "30d", timeField: "mentioned_at") }
+        c["get_stats_summary"] = {
+            _ = try await $0.statsSummary(b, start: Date(timeIntervalSince1970: 1_700_000_000), end: Date(timeIntervalSince1970: 1_702_592_000))
+        }
         c["test_bank_llm"] = { _ = try await $0.llmHealth(b) }
         c["get_bank_config"] = { _ = try await $0.bankConfig(b) }
         c["update_bank_config"] = { _ = try await $0.updateBankConfig(b, updates: ["audit_log_enabled": true]) }
@@ -111,7 +114,7 @@ final class SpecConformanceTests: XCTestCase {
         c["refresh_mental_model"] = { _ = try await $0.refreshMentalModel(b, id: "mm1") }
         c["delete_mental_model"] = { _ = try await $0.deleteMentalModel(b, id: "mm1") }
         c["get_mental_model_history"] = { _ = try await $0.mentalModelHistory(b, id: "mm1") }
-        c["get_knowledge_base_tree"] = { _ = try await $0.knowledgeTree(b) }
+        c["get_knowledge_base_tree"] = { _ = try await $0.knowledgeTree(b, detail: "basic") }
         c["get_knowledge_page"] = { _ = try await $0.knowledgePage(b, id: "p1") }
         c["search_knowledge_base"] = { _ = try await $0.searchKnowledgeBase(b, q: "x") }
         c["delete_knowledge_node"] = { _ = try await $0.deleteKnowledgeNode(b, id: "n1") }
@@ -151,6 +154,40 @@ final class SpecConformanceTests: XCTestCase {
         "delete_webhook": "webhooks hors périmètre",
         "update_webhook": "webhooks hors périmètre",
         "list_webhook_deliveries": "webhooks hors périmètre",
+        // 1.3 : chemins `pages/*`, doublons de `knowledge-base/*` (dépréciés mais toujours servis) ; l'app garde
+        // ces derniers, seuls présents sur un serveur 1.2.
+        "get_page_tree": "doublon 1.3 de knowledge-base/tree",
+        "get_page": "doublon 1.3 de knowledge-base/pages/{id}",
+        "search_pages": "doublon 1.3 de knowledge-base/search",
+        "update_page_node": "doublon 1.3 de knowledge-base/nodes/{id}",
+        "delete_page_node": "doublon 1.3 de knowledge-base/nodes/{id}",
+        "create_page": "hors périmètre (doublon 1.3 de create_knowledge_page)",
+        "create_page_folder": "hors périmètre (doublon 1.3 de create_knowledge_folder)",
+        "export_pages": "hors périmètre (doublon 1.3 de export_knowledge_base)",
+        "get_observation_tree": "arbre des observations (1.3), hors périmètre",
+        // 1.3 : banques de connaissance, un produit à part : des documents dont on cherche les passages par le sens.
+        "list_knowledge_banks": "banques de connaissance, hors périmètre",
+        "create_knowledge_bank": "banques de connaissance, hors périmètre",
+        "get_knowledge_bank": "banques de connaissance, hors périmètre",
+        "delete_knowledge_bank": "banques de connaissance, hors périmètre",
+        "get_knowledge_bank_config": "banques de connaissance, hors périmètre",
+        "update_knowledge_bank_config": "banques de connaissance, hors périmètre",
+        "reset_knowledge_bank_config": "banques de connaissance, hors périmètre",
+        "get_knowledge_bank_timeseries": "banques de connaissance, hors périmètre",
+        "list_knowledge_bank_tags": "banques de connaissance, hors périmètre",
+        "list_knowledge_documents": "banques de connaissance, hors périmètre",
+        "get_knowledge_document": "banques de connaissance, hors périmètre",
+        "get_knowledge_document_file": "banques de connaissance, hors périmètre",
+        "delete_knowledge_document": "banques de connaissance, hors périmètre",
+        "get_knowledge_passage_media": "banques de connaissance, hors périmètre",
+        "ingest_knowledge_files": "banques de connaissance, hors périmètre",
+        "ingest_knowledge_texts": "banques de connaissance, hors périmètre",
+        "search_knowledge_bank": "banques de connaissance, hors périmètre",
+        "list_knowledge_bank_operations": "banques de connaissance, hors périmètre",
+        "get_knowledge_bank_operation": "banques de connaissance, hors périmètre",
+        "cancel_knowledge_bank_operation": "banques de connaissance, hors périmètre",
+        "delete_knowledge_bank_operation": "banques de connaissance, hors périmètre",
+        "retry_knowledge_bank_operation": "banques de connaissance, hors périmètre",
     ]
 
     func testEveryOperationIsEitherImplementedOrExplicitlyUnsupported() {

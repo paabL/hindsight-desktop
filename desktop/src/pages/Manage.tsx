@@ -2,7 +2,9 @@ import { useI18n } from '../i18n';
 import { translate as tr } from '../i18n-core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ArrowDownWideNarrow,
   BookOpen,
+  CalendarSearch,
   Check,
   ChevronDown,
   Copy,
@@ -10,21 +12,29 @@ import {
   FileArchive,
   FlaskConical,
   FolderOpen,
+  GitBranch,
   HardDrive,
+  Image as ImageIcon,
   Layers3,
+  MessagesSquare,
+  NotebookText,
   Pause,
   Play,
   Plus,
   RotateCcw,
   RotateCw,
   Save,
+  ScanText,
   Search,
   Server,
   Settings2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
+  Waypoints,
+  type LucideIcon,
 } from 'lucide-react';
 import type { PageProps, Row } from '../types';
 import {
@@ -47,7 +57,9 @@ import { takeMemoryTab } from '../memory-tab';
 import { OBSERVATION_SCOPES } from '../observation-scopes';
 import {
   type ModelOption,
+  accountSwitchNote,
   chooseProvider,
+  fixedChoices,
   modelOptions,
   effortOptions,
   providerOptions,
@@ -1320,9 +1332,23 @@ export function ServerSettings({
   );
 }
 
-export type ModelRequest = { kind: 'role' | 'tools'; id?: string; nonce: number };
+export type ModelRequest = { kind: 'role' | 'accounts'; id?: string; nonce: number };
 
-/** Tout ce qui touche aux modèles, sous le schéma de la page Modèles : comptes, rôles et installation. */
+/** Icône de chaque rôle, la même que sur le schéma et dans « Modèles spécialisés ». */
+const ROLE_ICONS: Record<string, LucideIcon> = {
+  default: SlidersHorizontal,
+  retain: ScanText,
+  consolidation: Database,
+  reflect: MessagesSquare,
+  mental_model: NotebookText,
+  vlm: ImageIcon,
+  decision: GitBranch,
+  reranker: ArrowDownWideNarrow,
+  query: CalendarSearch,
+  embeddings: Waypoints,
+};
+
+/** Le bas de la page Modèles : les comptes, puis le réglage fin de chaque rôle, replié. */
 export function ModelManagement({
   data,
   run,
@@ -1450,9 +1476,11 @@ export function ModelManagement({
       </>
     );
   }
-  // Le schéma ouvre le rôle sur place, ou montre les comptes et l'installation, sans quitter la page.
+  // Le schéma et les modèles spécialisés ouvrent un rôle sur place, ou montrent les comptes, sans quitter la page.
   useEffect(() => {
     if (!request) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = still ? 'auto' : 'smooth';
     if (request.kind === 'role') {
       const item = (data.roles || []).find((r: Row) => r.id === request.id);
       if (item) {
@@ -1460,23 +1488,23 @@ export function ModelManagement({
         return;
       }
       setRolesOpen(true);
-      rolesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      rolesRef.current?.scrollIntoView({ behavior, block: 'start' });
     } else {
-      accountsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      accountsRef.current?.scrollIntoView({ behavior, block: 'center' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request?.nonce]);
+  const changedRoles = (data.roles || []).filter((item: Row) =>
+    item.fields?.some((field: Row) => field.changed),
+  ).length;
   return (
     <>
-      {(data.configurationProblems || []).map((problem: string) => (
-        <ErrorNotice key={problem} message={problem} />
-      ))}
       <section className="card account-card" ref={accountsRef}>
         <CardHeader
-          title={t('Connexions aux comptes', 'Account connections')}
+          title={t('Comptes', 'Accounts')}
           subtitle={t(
-            'Sessions des clients officiels, conservées sur ce Mac.',
-            'Official client sessions, kept on this Mac.',
+            'Les fournisseurs à compte n’ont pas de clé : la session de ce Mac leur suffit.',
+            'Account providers need no key: the session on this Mac is enough.',
           )}
         />
         <div className="account-rows">
@@ -1527,16 +1555,29 @@ export function ModelManagement({
         onToggle={(e) => setRolesOpen(e.currentTarget.open)}
       >
         <summary>
-          {t('Tous les rôles et réglages avancés', 'All roles and advanced settings')}
+          {t('Réglage fin', 'Fine tuning')}
+          <span className="summary-hint">
+            {t(
+              ' · tous les usages, clés et URL, test des modèles',
+              ' · every role, keys and URLs, model test',
+            )}
+          </span>
+          {changedRoles > 0 && (
+            <span className="setting-mark pending">
+              {t(
+                `${changedRoles} usage${changedRoles > 1 ? 's modifiés' : ' modifié'}`,
+                `${changedRoles} role${changedRoles > 1 ? 's' : ''} changed`,
+              )}
+            </span>
+          )}
         </summary>
         <div className="section-heading">
           <div>
             <h2>{t('Un modèle pour chaque usage', 'A model for each task')}</h2>
             <p>
-              {' '}
               {t(
-                'Les rôles héritent des valeurs globales tant que vous ne les personnalisez pas.',
-                'Roles inherit global values until you customize them.',
+                'Chaque usage hérite des réglages globaux tant que vous ne le personnalisez pas. Ici se règlent aussi les clés, les URL et l’effort de raisonnement.',
+                'Each role inherits the global settings until you customize it. Keys, URLs and reasoning effort are set here too.',
               )}
             </p>
             {data.testModelsBlocked && <p className="form-hint">{data.testModelsBlocked}</p>}
@@ -1580,26 +1621,32 @@ export function ModelManagement({
         )}
         <ErrorNotice message={data.diagnosticError} />
         <div className="server-roles">
-          {(data.roles || []).map((item: Row) => (
-            <button
-              key={item.id}
-              className="card role-card"
-              disabled={busy || roleSaving}
-              onClick={() => openRole(item)}
-            >
-              <span className="role-icon">
-                <Sparkles size={21} />
-              </span>
-              <div>
-                <h3>{item.title}</h3>
-                <p>
-                  {item.effective ||
-                    t('Hérite des réglages du serveur', 'Inherits server settings')}
-                </p>
-              </div>
-              <Settings2 size={17} />
-            </button>
-          ))}
+          {(data.roles || []).map((item: Row) => {
+            const Icon = ROLE_ICONS[item.id] || Sparkles;
+            const changed = item.fields?.some((field: Row) => field.changed);
+            return (
+              <button
+                key={item.id}
+                className="card role-card"
+                data-role={item.id}
+                disabled={busy || roleSaving}
+                onClick={() => openRole(item)}
+              >
+                <span className="role-icon">
+                  <Icon size={19} />
+                </span>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.effective ||
+                      t('Hérite des réglages du serveur', 'Inherits server settings')}
+                  </p>
+                </div>
+                {changed && <span className="setting-mark pending">{t('modifié', 'changed')}</span>}
+                <Settings2 size={17} />
+              </button>
+            );
+          })}
         </div>
         {!data.roles?.length && (
           <Empty
@@ -1612,24 +1659,6 @@ export function ModelManagement({
           />
         )}
       </details>
-      {data.hasChanges && (
-        <details className="card advanced-details">
-          <summary>{t('Détail des modifications préparées', 'Prepared changes in detail')}</summary>
-          <pre className="json-view">
-            {(data.diff || [])
-              .map(
-                (line: Row) =>
-                  `${line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '− ' : '  '}${line.text || line.line || ''}`,
-              )
-              .join('\n')}
-          </pre>
-        </details>
-      )}
-      {data.warnings?.map((warning: string) => (
-        <div className="notice" key={warning}>
-          {warning}
-        </div>
-      ))}
       {role && (
         <Modal
           title={role.id === 'decision' ? t('Modèle de décision', 'Decision model') : role.title}
@@ -1673,7 +1702,7 @@ export function ModelManagement({
                             : field.name.startsWith(`HINDSIGHT_API_${decisionTab.toUpperCase()}_`),
                       );
                 const essential = (field: Row) =>
-                  /_(PROVIDER|MODEL|REASONING_EFFORT|PRUNE|DEDUP)$|_USE_DECISION_MODEL$/.test(
+                  /_(PROVIDER|MODEL|REASONING_EFFORT|PRUNE|DEDUP|QUERY_ANALYZER)$|_USE_DECISION_MODEL$/.test(
                     field.name,
                   );
                 const groups = [
@@ -1780,6 +1809,25 @@ export function ModelManagement({
                                   <option value={field.value}>{field.value}</option>
                                 )}
                               </select>
+                            ) : fixedChoices(field) ? (
+                              <select
+                                aria-label={field.label}
+                                value={fields[field.name] ?? field.value ?? ''}
+                                onChange={(e) =>
+                                  setFields((old) => ({ ...old, [field.name]: e.target.value }))
+                                }
+                              >
+                                <option value="">{t('Défaut du serveur', 'Server default')}</option>
+                                {fixedChoices(field)!.map((option) => (
+                                  <option key={option.id} value={option.id}>
+                                    {option.title}
+                                  </option>
+                                ))}
+                                {field.value &&
+                                  !fixedChoices(field)!.some((o) => o.id === field.value) && (
+                                    <option value={field.value}>{field.value}</option>
+                                  )}
+                              </select>
                             ) : /MODEL$/.test(field.name) ? (
                               choiceWithOther(
                                 field,
@@ -1854,6 +1902,9 @@ export function ModelManagement({
                   });
               })()}
             </fieldset>
+            {accountSwitchNote(role, fields, data) && (
+              <p className="form-hint">{accountSwitchNote(role, fields, data)}</p>
+            )}
             <ErrorNotice message={roleError || (roleStale && !roleSaving ? staleMessage : '')} />
             <div className="modal-actions">
               <Button type="button" disabled={roleSaving} onClick={() => setRole(null)}>

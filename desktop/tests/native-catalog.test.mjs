@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setLanguage } from '../src/i18n-core.ts';
-import { nativeCatalogText, nativeRoleEffective } from '../src/native-catalog.ts';
+import { nativeCatalogText, nativeEngineText, nativeRoleEffective } from '../src/native-catalog.ts';
 import { localizeNativeSnapshot } from '../src/native-messages.ts';
 
 test('le catalogue serveur traduit tous ses libellés français fixes', () => {
@@ -152,4 +152,65 @@ test('les résumés spécialisés ne reprennent pas le modèle inactif du premie
     role.effective = 'local · selected-local';
     assert.equal(nativeRoleEffective(role, [role]), role.effective);
   }
+});
+
+test('les moteurs de ce Mac se lisent en anglais, noms de modèles intacts', () => {
+  setLanguage('en');
+  const swift = readFileSync(
+    new URL('../../Sources/HindsightCore/Service/ModelManagerScripts.swift', import.meta.url),
+    'utf8',
+  );
+  const catalog = swift.slice(swift.indexOf('CATALOG: Dict'), swift.indexOf('DEFAULTS = {'));
+  const texts = [...catalog.matchAll(/"(label|latency|memory|note)": "((?:\\.|[^"\\])*)"/g)];
+  assert.ok(texts.length > 40, 'catalogue des moteurs introuvable');
+  for (const [, key, text] of texts) {
+    const english = nativeEngineText(text);
+    assert.doesNotMatch(
+      english,
+      /[àâçéèêëîïôùûüœ]|jetons|requête|\bdans\b|\bGo\b|\d,\d(?!\d{2})/i,
+      `${key} encore en français : ${text} → ${english}`,
+    );
+  }
+  assert.equal(nativeEngineText('6,9 s / 5 500 jetons'), '6.9 s / 5,500 tokens');
+  assert.equal(nativeEngineText('~1,2 Go'), '~1.2 GB');
+  assert.equal(nativeEngineText('1,8-2,4 s'), '1.8-2.4 s');
+  assert.equal(
+    nativeEngineText('requête 0,14 s · 64 passages 14,5 s'),
+    'query 0.14 s · 64 passages 14.5 s',
+  );
+  assert.equal(
+    nativeEngineText('hs-rerank-1 · CPU dans Hindsight'),
+    'hs-rerank-1 · CPU in Hindsight',
+  );
+  assert.equal(
+    nativeEngineText('hs-decide-1-flash · MLX (fp16)'),
+    'hs-decide-1-flash · MLX (fp16)',
+  );
+  const option = {
+    id: 'hs-decide-1-flash/mlx',
+    label: 'hs-decide-1-flash · MLX (fp16)',
+    model: 'hindsight-ai/hs-decide-1-flash',
+    latency: '4,4 s / 5 500 jetons',
+    memory: '~2 Go',
+    note: "Le moteur d'origine du serveur de décision.",
+  };
+  const raw = {
+    app: { connected: true, serverURL: 'http://127.0.0.1:8888', banks: [], bank: 'mémoire' },
+    section: 'model-settings',
+    data: { hindsightModels: { localModels: { status: { catalog: { decision: [option] } } } } },
+    confirmations: [],
+    messages: [],
+  };
+  const [shown] =
+    localizeNativeSnapshot(raw).data.hindsightModels.localModels.status.catalog.decision;
+  assert.deepEqual(shown, {
+    ...option,
+    latency: '4.4 s / 5,500 tokens',
+    memory: '~2 GB',
+    note: 'The decision server’s original engine.',
+  });
+  assert.equal(raw.data.hindsightModels.localModels.status.catalog.decision[0], option);
+  setLanguage('fr');
+  assert.equal(nativeEngineText('6,9 s / 5 500 jetons'), '6,9 s / 5 500 jetons');
+  assert.strictEqual(localizeNativeSnapshot(raw), raw);
 });
