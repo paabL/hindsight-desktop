@@ -361,7 +361,7 @@ export default function App() {
   const notify = useCallback((message: string) => setToast(message), []);
   const closeToast = useCallback(() => setToast(null), []);
   const busy = busyCount > 0;
-  // La spirale de la marque tourne pendant une action, et finit son tour même si l'action est brève.
+  // Le tourbillon de la marque s'anime pendant une action, et finit son tour même si l'action est brève.
   const [spinning, setSpinning] = useState(false);
   useEffect(() => {
     if (busy) {

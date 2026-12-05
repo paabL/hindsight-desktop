@@ -5,8 +5,8 @@ Tauri. The former SwiftUI targets and stub-based UI checks have been removed.
 
 ## Visual design
 
-The interface uses a calm lagoon palette, teal to blue, the cool side of the Iris
-spiral of the app icon. Everything else stays quiet so the content leads.
+The interface uses a calm lagoon palette, teal to blue, the colors of the Iris
+swirl of the app icon. Everything else stays quiet so the content leads.
 
 - Neutral, slightly blue surfaces, hairline borders and a 14 px card radius. Cards
   are separated by space, not by decoration.
@@ -44,7 +44,7 @@ own to decorate. Durations stay between 120 and 500 ms.
   progress and chart bars grow from their baseline.
 - **Controls**: buttons press in, switches and checkboxes animate, row arrows nudge
   on hover, cards that lead somewhere lift and a soft light follows the pointer.
-- **Activity**: the Iris spiral in the sidebar lights up dot by dot while an action
+- **Activity**: the Iris swirl in the sidebar lights up dot by dot while an action
   runs, and serves as the loading indicator; the connection dot pulses while
   connected; the refresh icon turns once per click.
 - **Messages**: a toast springs in, shows the time it has left, waits while the

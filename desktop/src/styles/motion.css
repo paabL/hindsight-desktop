@@ -98,7 +98,8 @@
     box-shadow: 0 0 0 6px transparent;
   }
 }
-/* La spirale Iris : chaque point s'allume à son tour, comme un regard qui fait le tour de la mémoire. */
+/* Le tourbillon Iris : sur chaque bras, les points s'allument l'un après l'autre jusqu'à l'iris, comme un
+   regard qui rassemble la mémoire. */
 @keyframes iris-chase {
   0%,
   100% {
@@ -190,10 +191,10 @@
   transition-duration: var(--dur-1);
 }
 
-/* Marque : la spirale tourne pendant qu'une action est en cours, et sert d'indicateur de chargement. */
+/* Marque : le tourbillon s'anime pendant qu'une action est en cours, et sert d'indicateur de chargement. */
 .brandmark.is-busy circle {
   animation: iris-chase 1.5s linear infinite;
-  animation-delay: calc(var(--i) * 0.09s - 1.5s);
+  animation-delay: calc(var(--i) * 0.18s - 1.5s);
 }
 .brandmark.is-busy path {
   transform-box: fill-box;
