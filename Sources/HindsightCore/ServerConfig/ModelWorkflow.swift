@@ -83,7 +83,7 @@ extension ServerSettingsViewModel {
             }
             let model = setting("MODEL")
             let url = setting("BASE_URL")
-            let source = provider == "hindsight" ? (url == LocalDecisionModel.baseURL ? "local" : url.isEmpty || url == HindsightInference.url ? "cloud" : "other") : "other"
+            let source = provider == "hindsight" ? (url == LocalDecisionModel.baseURL ? "local" : HindsightInference.isCloud(url) ? "cloud" : "other") : "other"
             let supported = op == "reflect" ? ["hindsight", "typesafe"].contains(provider) : ["hindsight", "typesafe", "cloudflare", "openai"].contains(provider)
             let configured = supported && !(op == "recall" && provider == "hindsight" && own.isEmpty)
             let flagNames = operation == "pages" ? ["HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL"]

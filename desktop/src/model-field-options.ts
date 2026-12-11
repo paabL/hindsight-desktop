@@ -3,12 +3,18 @@ import { translate as t } from './i18n-core.ts';
 
 export type ModelOption = { id: string; title: string };
 export const localDecisionURL = 'http://127.0.0.1:8766';
+/** API d'inférence de Hindsight Cloud : l'adresse Hindsight AI (serveur 1.3.1 et suivants) et celle de Vectorize
+ *  (jusqu'à la 1.3.0), comme `HindsightInference.isCloud` côté Swift. */
+export const cloudInferenceURLs = [
+  'https://inference.hindsight.ai',
+  'https://inference.hindsight.vectorize.io',
+];
 export function decisionProviderValue(role: Row, draft: Row): string {
   const provider = fieldValue(role, 'HINDSIGHT_API_DECISION_MODEL_PROVIDER', draft);
   if (provider !== 'hindsight') return provider;
   const url = fieldValue(role, 'HINDSIGHT_API_DECISION_MODEL_BASE_URL', draft);
   if (url === localDecisionURL) return '__hindsight_local__';
-  return url && url !== 'https://inference.hindsight.vectorize.io'
+  return url && !cloudInferenceURLs.includes(url.replace(/\/$/, ''))
     ? '__hindsight_custom__'
     : provider;
 }

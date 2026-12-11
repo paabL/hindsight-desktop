@@ -106,8 +106,8 @@ const catalog: Record<string, string> = {
     'Empty = 0.2: after the reranker, a recent fact gains up to α/2 and an old one loses as much; 0 = ignore the date. Server 1.3.0',
   'true / false (défaut) ; une requête de plus par recherche. Serveur 1.2.0':
     'true / false (default); one additional request per search. Server 1.2.0',
-  'Ignoré par un serveur 1.0.0. Le fournisseur hindsight et les options prune/dedup demandent un serveur 1.2.0 ; sans URL locale, il envoie le contenu des faits à Hindsight Inference (Vectorize).':
-    'Ignored by server 1.0.0. The hindsight provider and prune/dedup options require server 1.2.0; without a local URL, fact content is sent to Hindsight Inference (Vectorize).',
+  'Ignoré par un serveur 1.0.0. Le fournisseur hindsight et les options prune/dedup demandent un serveur 1.2.0 ; sans URL locale, il envoie le contenu des faits à Hindsight Inference, le cloud de Hindsight AI.':
+    "Ignored by server 1.0.0. The hindsight provider and prune/dedup options require server 1.2.0; without a local URL, fact content is sent to Hindsight Inference, Hindsight AI's cloud.",
   'Vectorisation des faits.': 'Fact vectorization.',
   'Modèle Gemini': 'Gemini model',
   'Clé Gemini': 'Gemini key',

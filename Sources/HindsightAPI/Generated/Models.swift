@@ -1,4 +1,4 @@
-// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.3.1).
+// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.3.2).
 // NE PAS ÉDITER À LA MAIN : relancer le script.
 import Foundation
 
@@ -2665,6 +2665,38 @@ public struct FileRetainResponse: Codable, Sendable, Hashable {
     }
 }
 
+/// Request body for fetching several memory units by ID.
+public struct GetMemoryUnitsRequest: Codable, Sendable, Hashable {
+    /// Memory unit IDs to fetch, at most 100. Duplicates are fetched once.
+    public var ids: [String]
+
+    public init(ids: [String]) {
+        self.ids = ids
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ids
+    }
+}
+
+/// Memory units fetched by ID, keyed by ID, plus the IDs that were not returned.
+public struct GetMemoryUnitsResponse: Codable, Sendable, Hashable {
+    /// Each found memory unit keyed by its ID, with the same fields GET /memories/{memory_id} returns.
+    public var items: [String: MemoryUnitResponse]
+    /// IDs not returned: they do not exist in this bank or are outside the caller's access, the cases where GET /memories/{memory_id} answers 404.
+    public var missing: [String]
+
+    public init(items: [String: MemoryUnitResponse], missing: [String]) {
+        self.items = items
+        self.missing = missing
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case missing
+    }
+}
+
 /// Response model for graph data endpoint.
 public struct GraphDataResponse: Codable, Sendable, Hashable {
     public var nodes: [MemoryGraphNode]
@@ -3943,13 +3975,16 @@ public struct ListDocumentsResponse: Codable, Sendable, Hashable {
     public var offset: Int
     /// True when a `q` search stopped at its match cap, so `total` is a lower bound rather than an exact count. Always false without `q`.
     public var totalIsEstimate: Bool
+    /// Pass as `cursor` to get the next page; absent on the last page. On pages fetched with a cursor, `total` is the count from the first page.
+    public var nextCursor: String?
 
-    public init(items: [DocumentListItem], total: Int, limit: Int, offset: Int, totalIsEstimate: Bool = false) {
+    public init(items: [DocumentListItem], total: Int, limit: Int, offset: Int, totalIsEstimate: Bool = false, nextCursor: String? = nil) {
         self.items = items
         self.total = total
         self.limit = limit
         self.offset = offset
         self.totalIsEstimate = totalIsEstimate
+        self.nextCursor = nextCursor
     }
 
     enum CodingKeys: String, CodingKey {
@@ -3958,6 +3993,7 @@ public struct ListDocumentsResponse: Codable, Sendable, Hashable {
         case limit
         case offset
         case totalIsEstimate = "total_is_estimate"
+        case nextCursor = "next_cursor"
     }
 
     public init(from decoder: Decoder) throws {
@@ -3967,6 +4003,7 @@ public struct ListDocumentsResponse: Codable, Sendable, Hashable {
         self.limit = try c.decode(Int.self, forKey: .limit)
         self.offset = try c.decode(Int.self, forKey: .offset)
         self.totalIsEstimate = try c.decodeIfPresent(Bool.self, forKey: .totalIsEstimate) ?? false
+        self.nextCursor = try c.decodeIfPresent(String.self, forKey: .nextCursor)
     }
 }
 
@@ -5195,6 +5232,53 @@ public struct MentalModelRetraction: Codable, Sendable, Hashable {
         case factTexts = "fact_texts"
         case applied
         case deferredReason = "deferred_reason"
+    }
+}
+
+/// Ranked mental model search results (BM25 + vector, RRF-fused).
+public struct MentalModelSearchResponse: Codable, Sendable, Hashable {
+    public var results: [MentalModelSearchResult]
+    public var total: Int
+
+    public init(results: [MentalModelSearchResult], total: Int) {
+        self.results = results
+        self.total = total
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case results
+        case total
+    }
+}
+
+/// One hybrid-search hit: a mental model and its fused relevance score.
+public struct MentalModelSearchResult: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    /// The question the mental model answers.
+    public var sourceQuery: String?
+    /// The mental model's opening text. One whose body is still empty says so in words — 'No content yet.' — rather than coming back blank.
+    public var snippet: String
+    /// Rank-fusion score in 0..1, where 1.0 means every search arm placed this mental model first. It reflects where it ranked for this query, not
+    public var score: Double
+    public var updatedAt: String?
+
+    public init(id: String, name: String, sourceQuery: String? = nil, snippet: String, score: Double, updatedAt: String? = nil) {
+        self.id = id
+        self.name = name
+        self.sourceQuery = sourceQuery
+        self.snippet = snippet
+        self.score = score
+        self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case sourceQuery = "source_query"
+        case snippet
+        case score
+        case updatedAt = "updated_at"
     }
 }
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// Réglages serveur connus (variables d'environnement `HINDSIGHT_API_*`), regroupés par rôle.
 ///
-/// Source : `hindsight-api-slim/hindsight_api/config.py` du dépôt vectorize-io/hindsight (tag v1.3.1,
+/// Source : `hindsight-api-slim/hindsight_api/config.py` du dépôt hindsightai/hindsight (tag v1.3.2,
 /// décembre 2026). Les noms peuvent différer selon la version installée : toute variable présente dans le
 /// script est de toute façon affichée et éditable, même absente de ce catalogue.
 public enum ServerSettingsCatalog {
@@ -150,7 +150,7 @@ public enum ServerSettingsCatalog {
                 Field(name: "HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL", label: "Pages de connaissance : décision pendant la régénération", help: "true (défaut) / false ; parcours de repli"),
                 Field(name: "HINDSIGHT_API_MENTAL_MODEL_DELTA_USE_DECISION_MODEL", label: "Pages de connaissance : filtrage des nouveaux faits", help: "true (défaut) / false ; régénération incrémentale"),
             ], fallback: nil,
-            caution: "Ignoré par un serveur 1.0.0. Le fournisseur hindsight et les options prune/dedup demandent un serveur 1.2.0 ; sans URL locale, il envoie le contenu des faits à Hindsight Inference (Vectorize)."),
+            caution: "Ignoré par un serveur 1.0.0. Le fournisseur hindsight et les options prune/dedup demandent un serveur 1.2.0 ; sans URL locale, il envoie le contenu des faits à Hindsight Inference, le cloud de Hindsight AI."),
         Role(id: "embeddings", title: "Embeddings", help: "Vectorisation des faits.",
             fields: [
                 Field(
@@ -229,14 +229,20 @@ public enum ServerSettingsCatalog {
 
     public static var knownNames: Set<String> { Set(roles.flatMap { $0.fields.map(\.name) }) }
 
-    /// Fournisseurs LLM connus (clés de PROVIDER_DEFAULT_MODELS côté serveur) avec leur modèle par défaut.
+    /// Fournisseurs LLM connus avec leur modèle par défaut : copie de PROVIDER_DEFAULT_MODELS (config.py, 1.3.2),
+    /// dans le même ordre. Le serveur prend ce modèle quand un rôle nomme un fournisseur sans modèle.
     public static let providerDefaultModels: [(provider: String, model: String)] = [
-        ("claude-code", "claude-sonnet-4-5-20250929"), ("anthropic", "claude-haiku-4-5"), ("gemini", "gemini-3.5-flash"),
-        ("openai", "gpt-4o-mini"), ("openai-responses", "gpt-5.6"), ("openai-codex", "gpt-5.4-mini"), ("chatgpt", "gpt-6-luna"),
-        ("vertexai", "google/gemini-3.1-flash-lite"), ("ollama", "gemma3:12b"), ("ollama-cloud", "gemma3:12b"),
-        ("lmstudio", "local-model"), ("llamacpp", "gemma-4-e2b-it"), ("litellm", "gpt-4o-mini"), ("openrouter", "qwen/qwen3.5-9b"),
-        ("groq", "openai/gpt-oss-120b"), ("deepseek", "deepseek-v4-flash"), ("bedrock", "us.amazon.nova-2-lite-v1:0"),
-        ("github-copilot", "gpt-5.6-terra"), ("cursor", "auto"), ("none", "none"),
+        ("openai", "gpt-6-luna"), ("openai-responses", "gpt-5.6"), ("anthropic", "claude-haiku-5-5"),
+        ("gemini", "gemini-3.8-flash"), ("groq", "openai/gpt-oss-120b"), ("minimax", "MiniMax-M3"),
+        ("deepseek", "deepseek-v4-flash"), ("zai", "glm-5.3-flash"), ("opencode-go", "deepseek-v4-flash"),
+        ("atlas", "deepseek-ai/deepseek-v4-pro"), ("meta", "muse-spark-1.3"), ("ollama", "gemma3:12b"),
+        ("ollama-cloud", "gemma3:12b"), ("llamacpp", "gemma-4-e2b-it"), ("lmstudio", "local-model"),
+        ("vertexai", "google/gemini-3.1-flash-lite"), ("openai-codex", "gpt-5.6-luna"), ("chatgpt", "gpt-6-luna"),
+        ("claude-code", "claude-sonnet-5-5"), ("cursor", "auto"), ("antigravity", "gemini-3.8-flash-low"),
+        ("github-copilot", "gpt-5.6-terra"), ("mock", "mock-model"), ("none", "none"), ("litellm", "gpt-6-luna"),
+        ("bedrock", "us.amazon.nova-2-lite-v1:0"), ("volcano", "doubao-pro-32k"), ("openrouter", "qwen/qwen3.5-9b"),
+        ("requesty", "openai/gpt-6-luna"), ("fireworks", "accounts/fireworks/models/deepseek-v4-flash"),
+        ("nous", "deepseek/deepseek-v4-flash"), ("xai-oauth", "grok-4.5"),
     ]
 
     public static func defaultModel(for provider: String) -> String? {

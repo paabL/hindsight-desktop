@@ -140,10 +140,26 @@ final class LLMConnectionsTests: XCTestCase {
         XCTAssertNil(LLMConnections.authorizationURL(in: "https://auth.openai.com/token?secret=value", account: .chatGPT))
         XCTAssertNil(LLMConnections.authorizationURL(in: "https://claude.ai/oauth/authorize", account: .chatGPT))
         XCTAssertEqual(LLMConnections.authorizationURL(in: "https://claude.ai/oauth/authorize?state=abc", account: .claude)?.host, "claude.ai")
-        let cloud = "Browser didn't open? Use this link:\n\n  https://ui.hindsight.vectorize.io/connect/desktop?port=5123&state=abc&source=hindsight_cli&host=mac\n"
-        XCTAssertEqual(LLMConnections.authorizationURL(in: cloud, account: .hindsightCloud)?.path, "/connect/desktop")
-        XCTAssertNil(LLMConnections.authorizationURL(in: "Revoke it any time at https://ui.hindsight.vectorize.io/api-keys", account: .hindsightCloud))
-        XCTAssertNil(LLMConnections.authorizationURL(in: "https://ui.hindsight.vectorize.io.evil.test/connect/desktop", account: .hindsightCloud))
+        // Serveur 1.3.1 et suivants : ui.hindsight.ai ; jusqu'à la 1.3.0 : ui.hindsight.vectorize.io.
+        for host in ["ui.hindsight.ai", "ui.hindsight.vectorize.io"] {
+            let cloud = "Browser didn't open? Use this link:\n\n  https://\(host)/connect/desktop?port=5123&state=abc&source=hindsight_cli&host=mac\n"
+            XCTAssertEqual(LLMConnections.authorizationURL(in: cloud, account: .hindsightCloud)?.host, host)
+            XCTAssertEqual(LLMConnections.authorizationURL(in: cloud, account: .hindsightCloud)?.path, "/connect/desktop")
+            XCTAssertNil(LLMConnections.authorizationURL(in: "Revoke it any time at https://\(host)/api-keys", account: .hindsightCloud))
+            XCTAssertNil(LLMConnections.authorizationURL(in: "https://\(host).evil.test/connect/desktop", account: .hindsightCloud))
+            XCTAssertNil(LLMConnections.authorizationURL(in: "https://user@\(host)/connect/desktop", account: .hindsightCloud))
+        }
+        XCTAssertNil(LLMConnections.authorizationURL(in: "https://evil.test/connect/desktop?next=ui.hindsight.ai", account: .hindsightCloud))
+    }
+
+    func testCloudInferenceAddressesOfOldAndNewServersCountAsCloud() {
+        XCTAssertEqual(HindsightInference.url, "https://inference.hindsight.ai")
+        for address in ["", "https://inference.hindsight.ai", "https://inference.hindsight.ai/", "https://inference.hindsight.vectorize.io"] {
+            XCTAssertTrue(HindsightInference.isCloud(address), address)
+        }
+        for address in ["http://127.0.0.1:8766", "https://inference.hindsight.ai.evil.test", "http://inference.hindsight.ai", "/"] {
+            XCTAssertFalse(HindsightInference.isCloud(address), address)
+        }
     }
 
     func testHindsightCloudStatusIsReadFromTheCLIWithoutTheKey() {

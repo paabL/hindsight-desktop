@@ -1609,8 +1609,8 @@ function Settings({
       </p>
       <p className="page-footnote">
         {t(
-          'Client communautaire indépendant, sans affiliation à Vectorize.',
-          'Independent community client, not affiliated with Vectorize.',
+          'Client communautaire indépendant, sans affiliation à Hindsight AI (Vectorize AI, Inc.).',
+          'Independent community client, not affiliated with Hindsight AI (Vectorize AI, Inc.).',
         )}{' '}
         {[
           ['LICENSE', t('Licence', 'License')],

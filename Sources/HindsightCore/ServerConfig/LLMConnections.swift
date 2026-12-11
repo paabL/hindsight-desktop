@@ -29,7 +29,7 @@ public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude: return URL(string: "https://code.claude.com/docs/en/setup")!
         case .chatGPT: return URL(string: "https://developers.openai.com/codex/cli")!
-        case .hindsightCloud: return URL(string: "https://docs.hindsight.vectorize.io")!
+        case .hindsightCloud: return URL(string: "https://docs.hindsight.ai")!
         }
     }
     /// Se déconnecter efface la clé enregistrée sur ce Mac ; elle reste valide jusqu'à sa révocation dans le cloud.
@@ -37,11 +37,24 @@ public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Hindsight Cloud et son API d'inférence (modèles hs-decide-1-flash, hs-rerank-1, hs-embed-1).
+/// Adresses Hindsight AI à partir du serveur 1.3.1 ; jusqu'à la 1.3.0, le serveur emploie celles de Vectorize,
+/// qui redirigent vers les nouvelles depuis le renommage du 1er décembre 2026.
 public enum HindsightInference {
-    public static let url = "https://inference.hindsight.vectorize.io"
-    public static let cloudHost = "ui.hindsight.vectorize.io"
+    public static let url = "https://inference.hindsight.ai"
+    public static let legacyURL = "https://inference.hindsight.vectorize.io"
+    /// Hôte du lien de connexion que `hindsight-admin cloud login` affiche (`CLOUD_URL`, cloud_auth.py).
+    public static let cloudHost = "ui.hindsight.ai"
+    public static let legacyCloudHost = "ui.hindsight.vectorize.io"
     /// Où révoquer une clé : se déconnecter sur ce Mac ne l'invalide pas.
     public static let apiKeysPage = "https://\(cloudHost)/api-keys"
+
+    /// Vrai pour l'API d'inférence du cloud : adresse vide (le serveur prend alors la sienne) ou l'une des
+    /// deux adresses officielles, avec ou sans « / » final.
+    public static func isCloud(_ address: String) -> Bool {
+        if address.isEmpty { return true }
+        let trimmed = address.hasSuffix("/") ? String(address.dropLast()) : address
+        return trimmed == url || trimmed == legacyURL
+    }
 }
 
 public struct LLMConnectionContext: Sendable, Equatable {
@@ -388,7 +401,8 @@ public final class LLMConnections {
                 let host = account == .claude ? "claude.ai" : "auth.openai.com"
                 if url.host == host, ["/oauth/authorize", "/authorize"].contains(url.path) { return url }
             case .hindsightCloud:
-                if url.host == HindsightInference.cloudHost, url.path == "/connect/desktop" { return url }
+                let hosts = [HindsightInference.cloudHost, HindsightInference.legacyCloudHost]
+                if let host = url.host, hosts.contains(host), url.path == "/connect/desktop" { return url }
             }
         }
         return nil

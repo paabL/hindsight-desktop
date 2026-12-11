@@ -453,11 +453,9 @@ public final class ServerSettingsViewModel {
         let provider = draft?.value(Decision.provider)?.lowercased() ?? ""
         if provider.isEmpty || provider == "none" { return .off }
         guard provider == "hindsight" else { return .other }
-        switch draft?.value(Decision.baseURL) ?? "" {
-        case "", HindsightInference.url: return .cloud
-        case LocalDecisionModel.baseURL: return .local
-        default: return .other
-        }
+        let address = draft?.value(Decision.baseURL) ?? ""
+        if address == LocalDecisionModel.baseURL { return .local }
+        return HindsightInference.isCloud(address) ? .cloud : .other
     }
 
     /// Hindsight Inference : la clé vient de `hindsight-admin cloud login`. Une clé hsk_ ou une référence à
@@ -538,7 +536,7 @@ public final class ServerSettingsViewModel {
             let keyName = "HINDSIGHT_API_" + key
             let urlName = "HINDSIGHT_API_" + url
             guard draft.value(provider) == "hindsight", (draft.value(keyName) ?? "").isEmpty else { return nil }
-            if role == "DECISION_MODEL", let address = draft.value(urlName), !address.isEmpty, address != HindsightInference.url { return nil }
+            if role == "DECISION_MODEL", let address = draft.value(urlName), !HindsightInference.isCloud(address) { return nil }
             // Existing external credential arrangements are left alone; validate an actual change.
             guard [provider, keyName, urlName].contains(where: { draft.value($0) != original.value($0) }) else { return nil }
             guard !connected else { return nil }
@@ -558,7 +556,7 @@ public final class ServerSettingsViewModel {
                 return local.isEmpty && inherits ? draft.value(global + suffix) ?? "" : local
             }
             let address = setting("BASE_URL")
-            guard address.isEmpty || address == HindsightInference.url else { continue }
+            guard HindsightInference.isCloud(address) else { continue }
             let relevant = [own, global].flatMap { prefix in ["PROVIDER", "BASE_URL", "API_KEY"].map { prefix + $0 } }
             guard relevant.contains(where: { draft.value($0) != original.value($0) }) else { continue }
             let inheritedLocalKey = inherits && (draft.value(own + "API_KEY") ?? "").isEmpty

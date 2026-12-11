@@ -202,7 +202,7 @@ final class ServerSettingsViewModelTests: XCTestCase {
         let roles = Dictionary(uniqueKeysWithValues: vm.roles.map { ($0.role.id, $0) })
         XCTAssertEqual(roles["default"]?.effective, "claude-code · claude-sonnet-4-5-20250929")
         XCTAssertEqual(roles["retain"]?.effective, "claude-code · claude-sonnet-4-5-20250929 — hérité du LLM par défaut")
-        XCTAssertEqual(roles["vlm"]?.effective, "gemini · gemini-3.5-flash (défaut)")
+        XCTAssertEqual(roles["vlm"]?.effective, "gemini · gemini-3.8-flash (défaut)", "modèle par défaut du serveur 1.3.2")
         XCTAssertEqual(roles["default"]?.fields.first { $0.name == "HINDSIGHT_API_LLM_MODEL" }?.occurrences, 2)
         XCTAssertEqual(vm.otherVariables.map(\.name), ["HINDSIGHT_API_WORKER_MAX_SLOTS"])
         XCTAssertFalse(vm.hasChanges)
@@ -270,6 +270,14 @@ final class ServerSettingsViewModelTests: XCTestCase {
             XCTAssertNil(vm.draft?.value("HINDSIGHT_API_DECISION_MODEL_" + name), "\(name) : la clé locale n'irait pas au cloud")
         }
         XCTAssertTrue(vm.cloudModelsUseAccountKey, "sans clé dans le script, le serveur prend celle du compte")
+        // Adresse écrite à la main : celle de Hindsight AI (1.3.1 et suivants) comme celle de Vectorize restent le cloud.
+        for address in [HindsightInference.url, HindsightInference.legacyURL] {
+            vm.setValue("HINDSIGHT_API_DECISION_MODEL_BASE_URL", address)
+            XCTAssertEqual(vm.decisionModelSource, .cloud, address)
+        }
+        vm.setValue("HINDSIGHT_API_DECISION_MODEL_BASE_URL", "https://decision.fixture.invalid")
+        XCTAssertEqual(vm.decisionModelSource, .other)
+        vm.setValue("HINDSIGHT_API_DECISION_MODEL_BASE_URL", nil)
         vm.setValue("HINDSIGHT_API_DECISION_MODEL_API_KEY", "hsk_0123456789abcdefghij")
         vm.useCloudDecisionModel()
         XCTAssertEqual(vm.draft?.value("HINDSIGHT_API_DECISION_MODEL_API_KEY"), "hsk_0123456789abcdefghij", "clé du compte gardée")

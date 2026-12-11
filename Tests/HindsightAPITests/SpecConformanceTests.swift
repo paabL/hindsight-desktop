@@ -165,6 +165,10 @@ final class SpecConformanceTests: XCTestCase {
         "create_page_folder": "hors périmètre (doublon 1.3 de create_knowledge_folder)",
         "export_pages": "hors périmètre (doublon 1.3 de export_knowledge_base)",
         "get_observation_tree": "arbre des observations (1.3), hors périmètre",
+        // 1.3.2 : pas encore employées. Les faits sources d'une observation se lisent un par un (GET …/memories/{id}),
+        // ce que tout serveur sait faire ; la recherche des connaissances porte sur les pages (knowledge-base/search).
+        "get_memories": "lecture groupée de faits (1.3.2), pas encore employée",
+        "search_mental_models": "recherche dans tous les modèles mentaux (1.3.2) ; l'app cherche dans les pages",
         // 1.3 : banques de connaissance, un produit à part : des documents dont on cherche les passages par le sens.
         "list_knowledge_banks": "banques de connaissance, hors périmètre",
         "create_knowledge_bank": "banques de connaissance, hors périmètre",

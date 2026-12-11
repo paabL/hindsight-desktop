@@ -49,15 +49,27 @@ test('decision menus distinguish local, Cloud and custom endpoints using the sta
     decisionProviderValue(decision, { HINDSIGHT_API_DECISION_MODEL_BASE_URL: '' }),
     'hindsight',
   );
-  assert.equal(
-    decisionProviderValue(decision, {
-      HINDSIGHT_API_DECISION_MODEL_BASE_URL: 'https://inference.hindsight.vectorize.io',
-    }),
-    'hindsight',
-  );
+  // Hindsight AI address (server 1.3.1+), the Vectorize one kept by older scripts, and a trailing slash.
+  for (const url of [
+    'https://inference.hindsight.ai',
+    'https://inference.hindsight.vectorize.io',
+    'https://inference.hindsight.ai/',
+  ]) {
+    assert.equal(
+      decisionProviderValue(decision, { HINDSIGHT_API_DECISION_MODEL_BASE_URL: url }),
+      'hindsight',
+      url,
+    );
+  }
   assert.equal(
     decisionProviderValue(decision, {
       HINDSIGHT_API_DECISION_MODEL_BASE_URL: 'https://decision.fixture.invalid',
+    }),
+    '__hindsight_custom__',
+  );
+  assert.equal(
+    decisionProviderValue(decision, {
+      HINDSIGHT_API_DECISION_MODEL_BASE_URL: 'https://inference.hindsight.ai.evil.test',
     }),
     '__hindsight_custom__',
   );
