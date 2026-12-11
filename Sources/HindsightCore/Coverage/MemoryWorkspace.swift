@@ -428,28 +428,34 @@ public final class MemoryWorkspace {
                 let recovered = try await recoverTracking(bank, refreshToken: token)
                 guard isCurrent() else { return }
                 let hadTracking = !operations.isEmpty
-                var checkedQueue = false
-                var retainWork: Bool?
+                var retainQueueIdle: Bool?
                 for id in Set(operations.values) {
                     let op: OperationStatusResponse?
                     if let cached = recovered[id] { op = cached } else { op = try? await currentClient.operation(bank, id: id) }
                     guard isCurrent() else { return }
-                    guard let op, ["failed", "cancelled", "completed"].contains(op.status) else { continue }
+                    guard let op, op.operationId.caseInsensitiveCompare(id) == .orderedSame else { continue }
+                    // An explicit not_found is distinct from a failed status lookup. A rejected
+                    // request can leave a local receipt even though the server never queued it.
+                    let missing = op.status == "not_found"
+                    guard missing || ["failed", "cancelled", "completed"].contains(op.status) else { continue }
+                    if missing && (actionInProgress || op.childOperations?.isEmpty == false) { continue }
                     let childFailed = op.childOperations?.contains { ["failed", "cancelled"].contains($0.status) } == true
                     let childActive = op.childOperations?.contains { ["pending", "processing"].contains($0.status) } == true
                     let parent = op.operationType == "batch_retain" || op.resultMetadata?["is_parent"] == .bool(true)
+                    let failed = op.status == "failed" || op.status == "cancelled" || childFailed
+                    if !failed && childActive { continue }
                     for target in operations.keys.filter({ operations[$0] == id }) {
                         let matches = pending[target] != nil && fresh[target]?.contentHash == pending[target]
-                        let failed = op.status != "completed" || childFailed
-                        if !failed && childActive { continue }
-                        if !failed && parent && !matches {
-                            if !checkedQueue { retainWork = try? await hasActiveWork(bank, client: currentClient, retainOnly: true); checkedQueue = true }
-                            guard isCurrent() else { return }
-                            // A completed batch dispatcher is not a completed extraction. If the
-                            // server cannot expose child status, wait until its retain queue drains.
-                            if retainWork != false { continue }
+                        // A dispatcher can finish before its children. Release missing receipts
+                        // only after a complete check, then let the inventory determine the state.
+                        if missing || (!failed && parent && !matches) {
+                            if retainQueueIdle == nil {
+                                retainQueueIdle = (try? await hasActiveWork(bank, client: currentClient, retainOnly: true)) == false
+                                guard isCurrent() else { return }
+                            }
+                            guard retainQueueIdle == true, operations[target] == id else { continue }
                         }
-                        if failed || !matches { failures[target] = "Le traitement précédent a échoué ou n’a pas enregistré cette version. Une nouvelle validation est nécessaire pour réessayer." }
+                        if failed || (!missing && !matches) { failures[target] = "Le traitement précédent a échoué ou n’a pas enregistré cette version. Une nouvelle validation est nécessaire pour réessayer." }
                         else { failures[target] = nil }
                         pending[target] = nil; operations[target] = nil
                     }
@@ -642,7 +648,7 @@ public final class MemoryWorkspace {
             let s = row["memory"] as? [String: Any] ?? [:]
             return s["enabled"] as? Bool == true && ["new", "modified", "failed"].contains(s["state"] as? String ?? "")
         }
-        guard !records.contains(where: { ($0["memory"] as? [String: Any])?["state"] as? String == "queued" }) else { error = "Un envoi est encore en cours. Actualisez après son traitement."; return }
+        guard !records.contains(where: { ($0["memory"] as? [String: Any])?["state"] as? String == "queued" }) else { error = "Impossible de vérifier un envoi précédent. Actualisez l’état dans Hindsight ou ouvrez une source « En file » pour vérifier le lot."; return }
         guard !selected.isEmpty else { message = "Toutes les sources activées sont à jour."; return }
         let texts: [String: String]
         do { texts = try readTexts(selected) } catch { self.error = error.localizedDescription; return }
@@ -724,7 +730,7 @@ public final class MemoryWorkspace {
                     try JSONEncoder().encode(request).write(to: packet, options: .atomic)
                     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: packet.path)
                     try self.persist()
-                    guard try await currentClient.retain(bank, request).success else { throw self.failure("Le serveur n’a pas accepté l’envoi. Vérifiez son état avant toute reprise.") }
+                    try await self.submitNewBatch(request, to: bank, client: currentClient, expected: expected)
                     try self.requireContext(expected)
                 }
                 self.message = "\(Format.count(items.count, "source envoyée", "sources envoyées")) ; traitement à suivre dans cette liste."
@@ -735,6 +741,28 @@ public final class MemoryWorkspace {
             self.buildRows()
         }
     }
+    /// A validation refusal cannot start work. On timeouts and ambiguous errors, keep
+    /// the original operation ID and exact packet for the existing explicit retry flow.
+    private func submitNewBatch(_ request: RetainRequest, to bank: String, client: HindsightClient, expected: Context) async throws {
+        let reason = "Le serveur a refusé ce lot. Préparez un nouvel aperçu avant de réessayer."
+        do {
+            guard try await client.retain(bank, request).success else { throw HindsightError.refused(reason) }
+        } catch let error as HindsightError {
+            switch error {
+            case .refused: break
+            case .http(let status, _, _) where [400, 413, 422].contains(status): break
+            default: throw error
+            }
+            try requireContext(expected)
+            for item in request.items {
+                guard let id = item.documentId, operations[id] == request.operationId else { continue }
+                pending[id] = nil; operations[id] = nil; failures[id] = reason
+            }
+            try persist()
+            throw error
+        }
+    }
+
     /// Le premier envoi rattache le dossier à sa banque, dans la politique que lisent tous les outils.
     private func bindFolder(to bank: String) throws {
         guard let url = policyURL else { throw failure("Choisissez une banque et ouvrez un catalogue.") }
@@ -759,6 +787,7 @@ public final class MemoryWorkspace {
             let path = root.appendingPathComponent("collection/.memory-operations/" + operation + ".json")
             let data = try Data(contentsOf: path)
             let request = try JSONDecoder().decode(RetainRequest.self, from: data)
+            guard Set(request.items.map(\.strategy)).count == 1 else { throw failure("Ce lot mélange des dialogues et des documents. Actualisez l’état dans Hindsight puis préparez un nouvel envoi.") }
             guard request.operationId == operation, request.items.allSatisfy({ item in
                 guard let id = item.documentId, case .text(let text) = item.content else { return false }
                 return operations[id] == operation && pending[id] == SHA256.hex(Data(text.utf8))

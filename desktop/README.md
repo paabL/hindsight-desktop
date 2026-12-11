@@ -189,9 +189,11 @@ tools can be linked explicitly to a catalog source.
 
 Selection and tracking state are stored per bank in
 `collection/.memory-workspace.json`; resumable batches are kept in
-`collection/.memory-operations/`. Interrupted uploads require an explicit resume
-using the original batch identifier. This workflow does not start consolidation
-or summary refreshes; automatic server processing follows the bank's settings.
+`collection/.memory-operations/`. Each upload identifier covers one extraction
+strategy. A transport failure preserves the original batch for explicit resume.
+If the server explicitly reports `not_found` and its extraction queue is idle,
+the catalog compares versions again without resubmitting any text. Server-side
+processing follows the bank's settings.
 
 **Up to date** compares the document identifier and full-text fingerprint, not
 collection timestamps. Matching sources are skipped in later previews. A batch

@@ -113,6 +113,13 @@ the enabled conversations matching the active filters. The reader shows the
 dialogue with its questions and responses. **Open archive** opens the original
 export. Previously uploaded archives stay current until their source changes.
 Structured dialogues use the bank's `conversation` extraction strategy.
+One confirmation covers the whole preview. The app sends dialogues and other
+documents in separate batches and tracks each batch independently.
+
+If a previous batch is missing on the server, **Refresh Hindsight status**
+checks the queue and compares the stored versions again. Nothing is resent.
+Review any remaining changes before choosing **Send**. If the status cannot
+be verified, open a queued source to check or resume the original batch.
 
 **Separate archives** keeps duplicate conversations, internal reviews and empty exports accessible.
 Documents already in the bank can be linked to a matching local source.

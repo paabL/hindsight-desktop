@@ -458,8 +458,12 @@ const exact: Record<string, string> = {
   'Recherche des régénérations en double…': 'Looking for duplicate regenerations…',
   'Choisissez une banque et ouvrez un catalogue.': 'Choose a memory bank and open a catalog.',
   'Choisissez un catalogue existant.': 'Choose an existing catalog.',
-  'Un envoi est encore en cours. Actualisez après son traitement.':
-    'An upload is still in progress. Refresh after it has been processed.',
+  'Impossible de vérifier un envoi précédent. Actualisez l’état dans Hindsight ou ouvrez une source « En file » pour vérifier le lot.':
+    'Could not verify a previous upload. Refresh Hindsight status or open a queued source to check its batch.',
+  'Le serveur a refusé ce lot. Préparez un nouvel aperçu avant de réessayer.':
+    'The server rejected this batch. Prepare a new preview before retrying.',
+  'Ce lot mélange des dialogues et des documents. Actualisez l’état dans Hindsight puis préparez un nouvel envoi.':
+    'This batch mixes dialogues and documents. Refresh Hindsight status, then prepare a new upload.',
   'Toutes les sources activées sont à jour.': 'All enabled sources are up to date.',
   'Le contexte a changé ; préparez un nouvel aperçu.':
     'The context changed. Prepare a new preview.',

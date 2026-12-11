@@ -1,22 +1,20 @@
 import HindsightAPI
 
-/// Lots de rétention indépendants de la source des documents.
+/// Hindsight accepts only one extraction strategy per client-supplied operation ID.
 public enum RetainBatching {
-    /// Respecte les limites d'items et d'octets estimés ; un item trop gros part seul.
+    /// Keep one open batch per strategy, in order of first appearance. An oversized item travels alone.
     public static func batches(_ items: [(item: MemoryItem, bytes: Int)], byteLimit: Int, itemLimit: Int) -> [[MemoryItem]] {
         var result: [[MemoryItem]] = []
-        var current: [MemoryItem] = []
-        var size = 0
+        var open: [String?: (index: Int, bytes: Int)] = [:]
         for (item, bytes) in items {
-            if !current.isEmpty, current.count >= itemLimit || size + bytes > byteLimit {
-                result.append(current)
-                current = []
-                size = 0
+            if let batch = open[item.strategy], result[batch.index].count < itemLimit, batch.bytes + bytes <= byteLimit {
+                result[batch.index].append(item)
+                open[item.strategy] = (batch.index, batch.bytes + bytes)
+            } else {
+                open[item.strategy] = (result.count, bytes)
+                result.append([item])
             }
-            current.append(item)
-            size += bytes
         }
-        if !current.isEmpty { result.append(current) }
         return result
     }
 }

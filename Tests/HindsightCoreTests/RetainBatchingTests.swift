@@ -36,4 +36,12 @@ final class RetainBatchingTests: XCTestCase {
         XCTAssertEqual(ids(batches), [["doc-0"], ["doc-1"], ["doc-2", "doc-3"]])
         XCTAssertEqual(batches.flatMap { $0 }, input.map(\.item))
     }
+
+    func testStrategiesHaveSeparateItemAndByteBudgetsIncludingDefaultStrategy() {
+        var input = items([60, 70, 40, 31, 20, 30])
+        for i in [0, 2, 4] { input[i].item.strategy = "conversation" }
+        let batches = RetainBatching.batches(input, byteLimit: 100, itemLimit: 2)
+        XCTAssertEqual(ids(batches), [["doc-0", "doc-2"], ["doc-1"], ["doc-3", "doc-5"], ["doc-4"]])
+        XCTAssertTrue(batches.allSatisfy { Set($0.map(\.strategy)).count == 1 })
+    }
 }
