@@ -48,6 +48,21 @@ Only the selected provider's applicable advanced fields are shown. **Other model
 opens an explicit custom-name field when a configured identifier is not in the
 catalog. This is separate from choosing an existing model in the quick view.
 
+### Codex speed
+
+In **Models → Fine tuning**, open a role using **ChatGPT / Codex** and choose
+**Speed → Fast** or **Standard**. Choose **Prepare these changes**, review
+the changes, save and restart the server. Fast can use more of your Codex
+allowance. Availability depends on the model and account. Reasoning effort
+is independent of speed.
+
+With Hindsight 1.3.2, Fast sends `service_tier: "priority"` through the role's
+`EXTRA_BODY`. The server inherits the first nonempty set of request options.
+Vision can inherit from extraction, and knowledge pages can inherit from
+answers. Choose Standard on a child role to override inherited Fast. The editor
+preserves other request options and leaves dynamic or unrecognized settings
+under script control.
+
 ## Account providers and API keys
 
 The server resolves each LLM role's provider and key from the role's own value,

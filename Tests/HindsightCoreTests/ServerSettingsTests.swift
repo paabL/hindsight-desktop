@@ -209,6 +209,59 @@ final class ServerSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(vm.warnings.count, 2)
     }
 
+    func testCodexSpeedPreservesCustomOptionsAndIndependentEffort() async throws {
+        let (vm, url, _) = make()
+        let script = """
+        export HINDSIGHT_API_LLM_PROVIDER=openai-codex
+        export HINDSIGHT_API_LLM_MODEL=gpt-6-luna
+        export HINDSIGHT_API_RETAIN_LLM_REASONING_EFFORT=low
+        export HINDSIGHT_API_RETAIN_LLM_EXTRA_BODY='{"text": {"verbosity":"low"},"metadata":{"note":"private-fixture"}}'
+        exec hindsight-api
+        """
+        try Data(script.utf8).write(to: url)
+        await vm.load()
+        let revision = try XCTUnwrap(vm.modelWorkflow?.revision)
+        try vm.prepareCodexSpeed(roleID: "retain", selection: "Fast", revision: revision)
+        let name = "HINDSIGHT_API_RETAIN_LLM_EXTRA_BODY"
+        let body = try XCTUnwrap(CodexSpeed.options(vm.draft?.assignment(name)))
+        XCTAssertEqual(body["service_tier"] as? String, "priority")
+        XCTAssertEqual(body["text"] as? [String: String], ["verbosity": "low"])
+        XCTAssertEqual(body["metadata"] as? [String: String], ["note": "private-fixture"])
+        XCTAssertEqual(vm.draft?.value("HINDSIGHT_API_RETAIN_LLM_REASONING_EFFORT"), "low")
+        XCTAssertEqual(vm.changeSummary, ["Extraction des faits › Vitesse : « Standard » → « Fast »"])
+        XCTAssertFalse(vm.compactDiff.contains { $0.text.contains("private-fixture") })
+        XCTAssertThrowsError(try vm.prepareCodexSpeed(roleID: "retain", selection: "Standard", revision: revision))
+        try vm.prepareCodexSpeed(roleID: "retain", selection: "Standard", revision: XCTUnwrap(vm.modelWorkflow?.revision))
+        XCTAssertEqual(vm.draft?.text, script)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), script)
+    }
+
+    func testCodexSpeedInheritanceAndProviderSwitches() async throws {
+        let (vm, url, _) = make()
+        try Data("""
+        export HINDSIGHT_API_LLM_PROVIDER=openai-codex
+        export HINDSIGHT_API_LLM_MODEL=gpt-6-luna
+        export HINDSIGHT_API_REFLECT_LLM_EXTRA_BODY='{"service_tier":"priority"}'
+        export HINDSIGHT_API_RETAIN_LLM_EXTRA_BODY="$CUSTOM_BODY"
+        export HINDSIGHT_API_CONSOLIDATION_LLM_EXTRA_BODY='{"service_tier":"flex"}'
+        exec hindsight-api
+        """.utf8).write(to: url)
+        await vm.load()
+        let revision = try XCTUnwrap(vm.modelWorkflow?.revision)
+        for role in ["retain", "consolidation", "decision"] {
+            XCTAssertThrowsError(try vm.prepareCodexSpeed(roleID: role, selection: "Fast", revision: revision))
+        }
+        XCTAssertFalse(vm.hasChanges)
+        let name = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_EXTRA_BODY"
+        try vm.prepareCodexSpeed(roleID: "mental_model", selection: "Standard", revision: revision)
+        XCTAssertEqual(vm.draft?.value(name), #"{"service_tier":"default"}"#)
+        try vm.prepareCodexSpeed(roleID: "mental_model", selection: "Fast", revision: XCTUnwrap(vm.modelWorkflow?.revision))
+        XCTAssertFalse(vm.hasChanges)
+        try vm.prepareModelWorkflow(["HINDSIGHT_API_REFLECT_LLM_PROVIDER": "claude-code"], revision: revision)
+        XCTAssertNil(vm.draft?.value("HINDSIGHT_API_REFLECT_LLM_EXTRA_BODY"))
+        XCTAssertThrowsError(try vm.prepareCodexSpeed(roleID: "reflect", selection: "Fast", revision: XCTUnwrap(vm.modelWorkflow?.revision)))
+    }
+
     func testLocalHindsightRerankerIsPreparedInTheDraftOnly() async throws {
         let (vm, u, _) = make()
         await vm.load()

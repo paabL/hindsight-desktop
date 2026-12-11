@@ -6,10 +6,12 @@ public enum LLMModelCatalog {
     public struct Choice: Identifiable, Sendable, Hashable {
         public let id: String
         public let title: String
+        public let supportsFast: Bool?
 
-        public init(_ id: String, _ title: String? = nil) {
+        public init(_ id: String, _ title: String? = nil, supportsFast: Bool? = nil) {
             self.id = id
             self.title = title ?? id
+            self.supportsFast = supportsFast
         }
     }
 
@@ -35,9 +37,9 @@ public enum LLMModelCatalog {
 
     public static func choices(for provider: String, configured: [String], codexModels: [Choice] = []) -> [Choice] {
         let suggestions = ["openai-codex", "chatgpt"].contains(provider) && !codexModels.isEmpty ? codexModels : suggestions(for: provider)
-        let titles = Dictionary(suggestions.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let known = Dictionary(suggestions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen: Set<String> = []
-        return (configured.map { Choice($0, titles[$0] ?? readableTitle($0)) } + suggestions).filter {
+        return (configured.map { known[$0] ?? Choice($0, readableTitle($0)) } + suggestions).filter {
             validID($0.id) && seen.insert($0.id).inserted
         }
     }
@@ -73,6 +75,7 @@ public enum LLMModelCatalog {
             let display_name: String?
             let visibility: String?
             let priority: Int?
+            let additional_speed_tiers: [String]?
         }
         guard data.count <= 2_000_000, let cache = try? JSONDecoder().decode(Cache.self, from: data) else { return [] }
         let models = cache.models.filter { $0.visibility == "list" && validID($0.slug) }.sorted {
@@ -81,7 +84,8 @@ public enum LLMModelCatalog {
         }
         var seen: Set<String> = []
         return Array(models.filter { seen.insert($0.slug).inserted }.prefix(8)).map {
-            Choice($0.slug, $0.display_name.flatMap { $0.isEmpty ? nil : $0 })
+            Choice($0.slug, $0.display_name.flatMap { $0.isEmpty ? nil : $0 },
+                   supportsFast: $0.additional_speed_tiers?.contains("fast"))
         }
     }
 

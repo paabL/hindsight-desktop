@@ -62,6 +62,7 @@ import {
   fixedChoices,
   modelOptions,
   effortOptions,
+  supportsFast,
   providerOptions,
   visibleRoleFields,
   isBooleanField,
@@ -1388,6 +1389,7 @@ export function ModelManagement({
       return;
     }
     savingRole.current = true;
+    let revision = roleRevision;
     setRoleSaving(true);
     setRoleError('');
     async function apply(command: string, args: Row) {
@@ -1395,7 +1397,10 @@ export function ModelManagement({
       const result = await run(command, args);
       if (result?.error) throw new Error(String(result.error));
       if (latestData.current.scriptPath !== roleScriptPath) throw new Error(staleMessage);
-      if (result?.data) setRoleRevision(result.data.modelWorkflow?.revision);
+      if (result?.data) {
+        revision = result.data.modelWorkflow?.revision;
+        setRoleRevision(revision);
+      }
     }
     try {
       if (role.id === 'decision' && decisionLocation)
@@ -1406,6 +1411,7 @@ export function ModelManagement({
       if (role.isModelRole && Object.hasOwn(fields, provider))
         await apply('server.provider', { role: role.id, provider: fields[provider] });
       for (const [name, value] of Object.entries(fields)) {
+        if (name.endsWith('_EXTRA_BODY')) continue;
         if (name === provider && (role.isModelRole || (role.id === 'decision' && decisionLocation)))
           continue;
         if (!(
@@ -1413,6 +1419,9 @@ export function ModelManagement({
         ))
           await apply('server.field', { name, value });
       }
+      const speed = role.fields.find((field: Row) => field.name.endsWith('_EXTRA_BODY'));
+      if (speed && Object.hasOwn(fields, speed.name) && fields[speed.name] !== speed.value)
+        await apply('server.speed', { role: role.id, value: fields[speed.name], revision });
       setRole(null);
     } catch (error) {
       setRoleError(error instanceof Error ? error.message : String(error));
@@ -1576,8 +1585,8 @@ export function ModelManagement({
             <h2>{t('Un modèle pour chaque usage', 'A model for each task')}</h2>
             <p>
               {t(
-                'Chaque usage hérite des réglages globaux tant que vous ne le personnalisez pas. Ici se règlent aussi les clés, les URL et l’effort de raisonnement.',
-                'Each role inherits the global settings until you customize it. Keys, URLs and reasoning effort are set here too.',
+                'Chaque usage hérite des réglages globaux tant que vous ne le personnalisez pas. Réglez ici la vitesse de Codex, l’effort de raisonnement, les clés et les URL.',
+                'Each role inherits global settings until you customize it. Set Codex speed, reasoning effort, keys and URLs here.',
               )}
             </p>
             {data.testModelsBlocked && <p className="form-hint">{data.testModelsBlocked}</p>}
@@ -1640,6 +1649,12 @@ export function ModelManagement({
                   <p>
                     {item.effective ||
                       t('Hérite des réglages du serveur', 'Inherits server settings')}
+                    {data.modelWorkflow?.identities?.[item.id]?.provider === 'openai-codex' &&
+                      item.fields?.some(
+                        (field: Row) =>
+                          field.name.endsWith('_EXTRA_BODY') && field.value === 'Fast',
+                      ) &&
+                      ' · Fast'}
                   </p>
                 </div>
                 {changed && <span className="setting-mark pending">{t('modifié', 'changed')}</span>}
@@ -1702,7 +1717,7 @@ export function ModelManagement({
                             : field.name.startsWith(`HINDSIGHT_API_${decisionTab.toUpperCase()}_`),
                       );
                 const essential = (field: Row) =>
-                  /_(PROVIDER|MODEL|REASONING_EFFORT|PRUNE|DEDUP|QUERY_ANALYZER)$|_USE_DECISION_MODEL$/.test(
+                  /_(PROVIDER|MODEL|REASONING_EFFORT|EXTRA_BODY|PRUNE|DEDUP|QUERY_ANALYZER)$|_USE_DECISION_MODEL$/.test(
                     field.name,
                   );
                 const groups = [
@@ -1794,6 +1809,70 @@ export function ModelManagement({
                                   </option>
                                 ))}
                               </select>
+                            ) : field.name.endsWith('_EXTRA_BODY') ? (
+                              <>
+                                <select
+                                  aria-label={field.label}
+                                  disabled={field.dynamic}
+                                  value={fields[field.name] ?? field.value}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    setFields((old) => ({ ...old, [field.name]: value }));
+                                  }}
+                                >
+                                  {field.dynamic && (
+                                    <option value="custom">
+                                      {t('Définie dans le script', 'Set in the script')}
+                                    </option>
+                                  )}
+                                  {['Standard', 'Fast'].map((speed) => (
+                                    <option
+                                      key={speed}
+                                      value={speed}
+                                      disabled={
+                                        speed === 'Fast' && !supportsFast(role, fields, data)
+                                      }
+                                    >
+                                      {speed}
+                                      {field.configured === false &&
+                                        role.id !== 'default' &&
+                                        field.value === speed &&
+                                        t(' · héritée', ' · inherited')}
+                                    </option>
+                                  ))}
+                                </select>
+                                <small className="form-hint">
+                                  {field.dynamic
+                                    ? t(
+                                        'Les options personnalisées du script sont protégées.',
+                                        'Custom script options are protected.',
+                                      )
+                                    : !supportsFast(role, fields, data)
+                                      ? t(
+                                          'Fast indisponible pour ce modèle.',
+                                          'Fast is unavailable for this model.',
+                                        )
+                                      : t(
+                                          'Fast peut consommer davantage de quota Codex.',
+                                          'Fast may use more of your Codex allowance.',
+                                        )}
+                                  {role.id === 'default' &&
+                                    t(
+                                      ' Ce choix s’applique aux usages qui en héritent.',
+                                      ' This applies to roles that inherit the default.',
+                                    )}
+                                  {role.id === 'retain' &&
+                                    t(
+                                      ' Vision peut hériter de cette vitesse.',
+                                      ' Vision may inherit this speed.',
+                                    )}
+                                  {role.id === 'reflect' &&
+                                    t(
+                                      ' Connaissances peut hériter de cette vitesse.',
+                                      ' Knowledge may inherit this speed.',
+                                    )}
+                                </small>
+                              </>
                             ) : isBooleanField(field) ? (
                               <select
                                 aria-label={field.label}

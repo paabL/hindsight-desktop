@@ -3,6 +3,13 @@ import XCTest
 @testable import HindsightCore
 
 final class LLMModelCatalogTests: XCTestCase {
+    func testCodexFastAvailabilitySurvivesConfiguredModelOrdering() {
+        let data = Data(#"{"models":[{"slug":"luna","visibility":"list","additional_speed_tiers":["fast"]},{"slug":"other","visibility":"list","additional_speed_tiers":[]}]}"#.utf8)
+        let choices = LLMModelCatalog.choices(for: "openai-codex", configured: ["luna", "other"],
+            codexModels: LLMModelCatalog.codexModels(from: data))
+        XCTAssertEqual(choices.map(\.supportsFast), [true, false])
+    }
+
     func testConfiguredModelsRemainSelectableWithoutDuplicatingSuggestions() {
         let choices = LLMModelCatalog.choices(for: "claude-code", configured: ["my-deployment", "sonnet", "my-deployment"])
         XCTAssertEqual(choices.map(\.id), ["my-deployment", "sonnet", "opus", "haiku"])

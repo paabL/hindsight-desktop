@@ -173,7 +173,11 @@ public struct LaunchScript: Sendable, Equatable {
     /// La ligne, avec la valeur masquée si la variable est un secret (pour l'affichage et le diff).
     public static func masked(_ line: String) -> String {
         if line.hasPrefix("# ") { return "# " + masked(String(line.dropFirst(2))) }
-        guard let p = parse(line), isSecret(p.name) else { return line }
+        guard let p = parse(line) else { return line }
+        if p.name.hasSuffix("_EXTRA_BODY") {
+            return p.indent + (p.exported ? "export " : "") + p.name + "=••••" + p.trailing
+        }
+        guard isSecret(p.name) else { return line }
         let shown = p.value.isEmpty ? "" : "••••" + (p.value.count > 8 ? String(p.value.suffix(2)) : "")
         return p.indent + (p.exported ? "export " : "") + p.name + "=" + shown + p.trailing
     }

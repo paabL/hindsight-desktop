@@ -77,6 +77,7 @@ public enum ServerSettingsCatalog {
             Field(
                 name: "HINDSIGHT_API_\(prefix)REASONING_EFFORT", label: "Effort de raisonnement",
                 help: "Niveaux du fournisseur choisi (low, medium, high…) ; vide = réglage hérité ou défaut du fournisseur. Hindsight 1.2 sans modification l'ignore pour claude-code, anthropic, gemini et cursor : un avertissement le signale dans le journal du serveur au démarrage."),
+            Field(name: "HINDSIGHT_API_\(prefix)EXTRA_BODY", label: "Vitesse", help: ""),
         ]
     }
 
@@ -108,7 +109,9 @@ public enum ServerSettingsCatalog {
         Role(id: "mental_model", title: "Connaissances", help: "LLM qui régénère les connaissances (pages de connaissance et modèles mentaux).",
             fields: llmFields("MENTAL_MODEL_REFRESH_LLM_"), fallback: "reflect", caution: nil),
         Role(id: "vlm", title: "Vision (VLM)", help: "Modèle qui décrit les images des documents.",
-            fields: Array(llmFields("VLM_").prefix(4)), fallback: nil, caution: nil),
+            fields: llmFields("VLM_").filter { field in
+                ["_PROVIDER", "_MODEL", "_BASE_URL", "_API_KEY", "_EXTRA_BODY"].contains { field.name.hasSuffix($0) }
+            }, fallback: nil, caution: nil),
         Role(
             id: "decision", title: "Modèle de décision",
             help: "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense. Serveur 1.1.0 et suivants ; fournisseur hindsight à partir de la 1.2.0.",

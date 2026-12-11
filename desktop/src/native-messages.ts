@@ -37,6 +37,13 @@ const exact: Record<string, string> = {
   'Fournisseur de décision inconnu.': 'Unknown decision provider.',
   'Fournisseur de modèle inconnu.': 'Unknown model provider.',
   'Nom de modèle invalide.': 'Invalid model name.',
+  'Impossible de modifier la vitesse dans ce script.': 'Cannot change speed in this script.',
+  'La vitesse nécessite le fournisseur ChatGPT / Codex.':
+    'Speed requires the ChatGPT / Codex provider.',
+  'Un autre fournisseur hériterait de Fast. Remettez la vitesse héritée sur Standard et activez Fast par usage Codex.':
+    'Another provider would inherit Fast. Set the inherited speed to Standard and enable Fast for individual Codex roles.',
+  'Fast indisponible pour ce modèle. Choisissez Standard ou changez de modèle.':
+    'Fast is unavailable for this model. Choose Standard or change models.',
   "L'adresse du serveur enregistrée a été refusée. Vérifiez son adresse dans les réglages ; le serveur local est utilisé en attendant.":
     'The saved server address was rejected. Check it in Settings; the local server is used in the meantime.',
   Créer: 'Create',

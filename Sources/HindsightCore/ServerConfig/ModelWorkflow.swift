@@ -139,6 +139,7 @@ extension ServerSettingsViewModel {
             && role.fields.contains(where: { $0.name.hasSuffix("_PROVIDER") && changes[$0.name] != nil }) {
             Self.dropAccountCredentials(ofRole: role.id, in: &next)
         }
+        if let draft { clearDepartingCodexSpeeds(from: draft, in: &next) }
         restoreDraft(next)
     }
 

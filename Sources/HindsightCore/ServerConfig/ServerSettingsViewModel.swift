@@ -262,6 +262,12 @@ public final class ServerSettingsViewModel {
         return ServerSettingsCatalog.roles.map { role in
             let fields = role.fields.map { f -> FieldState in
                 let a = draft.assignment(f.name)
+                if f.name.hasSuffix("_EXTRA_BODY"), let speed = CodexSpeed(role: role, script: draft) {
+                    return FieldState(
+                        name: f.name, label: f.label, help: f.help, isSecret: false,
+                        value: speed.effective, original: CodexSpeed(role: role, script: original)?.effective,
+                        occurrences: draft.occurrences(f.name), isDynamic: speed.effective == "custom")
+                }
                 return FieldState(
                     name: f.name, label: f.label, help: f.help, isSecret: f.isSecret, value: a?.value,
                     original: original.value(f.name), occurrences: draft.occurrences(f.name), isDynamic: a?.isDynamic ?? false)
@@ -348,6 +354,13 @@ public final class ServerSettingsViewModel {
             let a = original.value(n), b = draft.value(n)
             guard a != b else { return nil }
             let place = ServerSettingsCatalog.place(forVariable: n)
+            if n.hasSuffix("_EXTRA_BODY"),
+               let role = ServerSettingsCatalog.roles.first(where: { $0.fields.contains { $0.name == n } }) {
+                let change = DraftChange(name: n, role: place?.role, label: place?.label ?? n,
+                    before: CodexSpeed(role: role, script: original)?.effective,
+                    after: CodexSpeed(role: role, script: draft)?.effective)
+                return (place?.rank ?? Int.max, change)
+            }
             let change = DraftChange(
                 name: n, role: place?.role, label: place?.label ?? n,
                 before: a.map { LaunchScript.maskValue(n, $0) }, after: b.map { LaunchScript.maskValue(n, $0) })
@@ -397,13 +410,14 @@ public final class ServerSettingsViewModel {
 
     public func useInheritedSettings(forRole id: String) {
         guard let role = ServerSettingsCatalog.roles.first(where: { $0.id == id }), role.fallback != nil else { return }
-        for field in role.fields { setValue(field.name, nil) }
+        for field in role.fields where !field.name.hasSuffix("_EXTRA_BODY") { setValue(field.name, nil) }
     }
 
     public func selectProvider(_ provider: String, forRole id: String) {
         guard let role = ServerSettingsCatalog.roles.first(where: { $0.id == id }),
               let field = role.fields.first(where: { $0.name.hasSuffix("PROVIDER") }),
               provider != draft?.value(field.name) else { return }
+        let previous = draft
         setValue(field.name, provider)
         if let modelField = role.fields.first(where: { $0.name.hasSuffix("_MODEL") }) {
             let suggestions = ["openai-codex", "chatgpt"].contains(provider) && !codexModelChoices.isEmpty
@@ -412,6 +426,7 @@ public final class ServerSettingsViewModel {
         }
         if var next = draft {
             Self.dropAccountCredentials(ofRole: id, in: &next)
+            if let previous { clearDepartingCodexSpeeds(from: previous, in: &next) }
             if next != draft { draft = next }
         }
     }
@@ -531,6 +546,7 @@ public final class ServerSettingsViewModel {
             ("DECISION_MODEL", "DECISION_MODEL_API_KEY", "DECISION_MODEL_BASE_URL"),
         ]
         var problems = credentialProblems(for: draft, replacing: original)
+        problems += speedProblems(for: draft, replacing: original)
         problems += targets.compactMap { role, key, url -> String? in
             let provider = "HINDSIGHT_API_" + role + "_PROVIDER"
             let keyName = "HINDSIGHT_API_" + key

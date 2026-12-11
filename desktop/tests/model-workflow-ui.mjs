@@ -114,6 +114,8 @@ try {
   await expect(model).toHaveValue('claude-haiku-5-5');
   // L’effort de raisonnement se choisit dans un menu, avec les niveaux du fournisseur du rôle.
   const effort = editor.getByRole('combobox', { name: 'Effort de raisonnement', exact: true });
+  const speed = editor.getByRole('combobox', { name: 'Vitesse', exact: true });
+  await expect(speed).toHaveCount(0);
   await expect(effort).toHaveValue('');
   await expect(effort.locator('option')).toHaveText([
     'Hérité / défaut du fournisseur',
@@ -126,6 +128,8 @@ try {
   ]);
   await effort.selectOption('xhigh');
   await provider.selectOption('openai-codex');
+  await expect(speed).toHaveValue('Standard');
+  await speed.selectOption('Fast');
   await expect(model).toHaveValue('gpt-6-luna');
   await expect(model.locator('option[value="claude-haiku-5-5"]')).toHaveCount(0);
   await expect(effort).toHaveValue('xhigh');
@@ -141,6 +145,7 @@ try {
   await model.selectOption('my-custom-model');
   await expect(model).toHaveValue('my-custom-model');
   await provider.selectOption('claude-code');
+  await expect(speed).toHaveCount(0);
   await expect(model.locator('option[value="my-custom-model"]')).toHaveCount(0);
   await expect(model).toHaveValue('claude-sonnet-5-5');
   await editor.screenshot({
@@ -162,6 +167,18 @@ try {
     .filter({ has: page.getByRole('heading', { name: 'Consolidation', exact: true }) })
     .click();
   await expect(effort).toHaveValue('low');
+  await expect(speed).toHaveValue('Standard');
+  await speed.selectOption('Fast');
+  await expect(effort).toHaveValue('low');
+  await editor.getByRole('button', { name: 'Préparer ces changements' }).click();
+  const consolidationCard = page.locator('.role-card[data-role="consolidation"]');
+  await expect(consolidationCard).toContainText('Fast');
+  await consolidationCard.click();
+  await expect(speed).toHaveValue('Fast');
+  await speed.selectOption('Standard');
+  await editor.getByRole('button', { name: 'Préparer ces changements' }).click();
+  await expect(consolidationCard).not.toContainText('Fast');
+  await consolidationCard.click();
   await effort.selectOption('__custom_model__');
   const customEffort = editor.getByRole('textbox', {
     name: 'Effort de raisonnement · Valeur personnalisée',

@@ -139,6 +139,37 @@ test('model diagram edits persist only after confirmation, without changing embe
     assert.equal(result.data.modelWorkflow.identities.reflect.provider, 'openai-codex');
     assert.equal(result.data.modelWorkflow.identities.reflect.model, codexModel);
     assert.equal(await readFile(file, 'utf8'), saved, 'Menu preparation does not save the script');
+    const speed = (snapshot) =>
+      snapshot.data.roles
+        .find((role) => role.id === 'reflect')
+        .fields.find((field) => field.name === 'HINDSIGHT_API_REFLECT_LLM_EXTRA_BODY');
+    assert.equal(speed(result).value, 'Standard');
+    result = await bridge.request('server.speed', {
+      role: 'reflect',
+      value: 'Fast',
+      revision: result.data.modelWorkflow.revision,
+    });
+    assert.equal(speed(result).value, 'Fast');
+    assert.equal(await readFile(file, 'utf8'), saved);
+    result = await bridge.request('server.save');
+    result = await bridge.request('confirm', { id: result.confirmations[0].id, typed: '' });
+    assert.equal(speed(result).value, 'Fast');
+    assert.match(
+      await readFile(file, 'utf8'),
+      /REFLECT_LLM_EXTRA_BODY='\{"service_tier":"priority"\}'/,
+    );
+    result = await bridge.request('server.speed', {
+      role: 'reflect',
+      value: 'Standard',
+      revision: result.data.modelWorkflow.revision,
+    });
+    assert.equal(speed(result).value, 'Standard');
+    result = await bridge.request('server.save');
+    await bridge.request('confirm', { id: result.confirmations[0].id, typed: '' });
+    assert.doesNotMatch(
+      await readFile(file, 'utf8'),
+      /^export HINDSIGHT_API_REFLECT_LLM_EXTRA_BODY=/m,
+    );
     await bridge.request('server.revert');
     version = '1.1.0';
     await bridge.request('server.url', { url });

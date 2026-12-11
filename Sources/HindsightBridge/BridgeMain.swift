@@ -459,6 +459,8 @@ final class DesktopBridge {
         case "server.variable":
             guard app.serverSettings.addVariable(str("name"), str("value")) else { throw BridgeFailure("Nom de variable invalide.") }
         case "server.provider": app.serverSettings.selectProvider(str("provider"), forRole: str("role"))
+        case "server.speed":
+            try app.serverSettings.prepareCodexSpeed(roleID: str("role"), selection: str("value"), revision: str("revision"))
         case "server.models.prepare":
             guard let changes = p["changes"] as? [String: String] else { throw BridgeFailure("Réglages des modèles invalides.") }
             let settings = app.serverSettings!
@@ -1087,7 +1089,7 @@ final class DesktopBridge {
         let settings = app.serverSettings!, service = app.service!
         func fields(_ values: [ServerSettingsViewModel.FieldState]) -> [[String: Any]] {
             values.map { ["name": $0.name, "label": $0.label, "help": $0.help, "secret": $0.isSecret,
-                          "value": wire($0.isSecret ? nil : $0.value), "configured": $0.value != nil, "changed": $0.isChanged, "dynamic": $0.isDynamic] }
+                          "value": wire($0.isSecret ? nil : $0.value), "configured": $0.occurrences > 0, "changed": $0.isChanged, "dynamic": $0.isDynamic] }
         }
         return ["scriptPath": settings.scriptPath, "hasChanges": settings.hasChanges, "needsRestart": settings.needsRestart,
                 "modelWorkflow": wire(settings.modelWorkflow),

@@ -90,6 +90,7 @@ export function modelWorkflowDemo() {
                 value: id === 'consolidation' ? 'low' : '',
               },
             ]),
+        { name: P + prefix + 'EXTRA_BODY', label: 'Vitesse', value: 'Standard' },
       ],
       models: modelsByProvider[provider],
     };
@@ -349,6 +350,7 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
       'server.decision',
       'server.reranker',
       'server.field',
+      'server.speed',
       'server.revert',
       'server.save',
       'confirm',
@@ -387,6 +389,11 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
     if (args.revision !== w.revision) throw new Error('Brouillon de démonstration périmé.');
     for (const [name, value] of Object.entries(args.changes))
       setVariable(server, name, value as string);
+  } else if (command === 'server.speed') {
+    if (args.revision !== w.revision) throw new Error('Brouillon de démonstration périmé.');
+    const role = server.roles.find((item: Row) => item.id === args.role);
+    const field = role.fields.find((item: Row) => item.name.endsWith('_EXTRA_BODY'));
+    setVariable(server, field.name, args.value);
   } else if (command === 'server.field') {
     setVariable(server, args.name, args.value);
   } else if (command === 'server.decision') {

@@ -61,6 +61,7 @@ export function visibleRoleFields(role: Row, draft: Row, data: Row = {}): Row[] 
   if (!['reranker', 'embeddings'].includes(role.id)) {
     const provider = resolvedProvider(role, primaryProvider(role) || '', draft, data);
     return role.fields.filter((field: Row) => {
+      if (field.name.endsWith('_EXTRA_BODY')) return provider === 'openai-codex';
       if (field.name === 'HINDSIGHT_API_LLM_CODEX_HOME') return provider === 'openai-codex';
       if (field.name === 'HINDSIGHT_API_LLM_CHATGPT_HOME') return provider === 'chatgpt';
       return true;
@@ -131,6 +132,17 @@ export function modelOptions(role: Row, field: Row, draft: Row, data: Row): Mode
 }
 export function isEffortField(field: Row): boolean {
   return /_REASONING_EFFORT$/.test(field.name);
+}
+export function supportsFast(role: Row, draft: Row, data: Row): boolean {
+  const model = role.fields.find((field: Row) => field.name.endsWith('_MODEL'));
+  const id =
+    (model && fieldValue(role, model.name, draft)) ||
+    data.modelWorkflow?.identities?.[role.fallback]?.model ||
+    data.modelWorkflow?.identities?.[role.id]?.model;
+  return (
+    data.modelsByProvider?.['openai-codex']?.find((item: Row) => item.id === id)?.supportsFast !==
+    false
+  );
 }
 /**
  * Niveaux d’effort de raisonnement de chaque fournisseur : drapeau `--effort` du CLI Claude Code,
@@ -221,6 +233,7 @@ export function accountSwitchNote(role: Row, draft: Row, data: Row): string {
 }
 export function chooseProvider(role: Row, field: Row, value: string, draft: Row, data: Row): Row {
   const next: Row = { ...draft, [field.name]: value };
+  delete next[field.name.replace(/PROVIDER$/, 'EXTRA_BODY')];
   const model = role.fields.find((f: Row) => f.name === field.name.replace(/PROVIDER$/, 'MODEL'));
   if (model) {
     delete next[model.name];
