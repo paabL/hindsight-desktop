@@ -107,8 +107,20 @@ in Hindsight; **Current source** returns to the local file. Changing inclusion
 keeps the reader open. Excluding a source prevents future uploads but keeps its
 stored copy; **Remove from memory** is a separate, confirmed action.
 
-**Separate archives** keeps internal reviews and empty exports accessible.
+When a collector provides structured dialogues, choose **Conversations** to
+collect only local chats. **Review these conversations** limits the preview to
+the enabled conversations matching the active filters. The reader shows the
+dialogue with its questions and responses. **Open archive** opens the original
+export. Previously uploaded archives stay current until their source changes.
+Structured dialogues use the bank's `conversation` extraction strategy.
+
+**Separate archives** keeps duplicate conversations, internal reviews and empty exports accessible.
 Documents already in the bank can be linked to a matching local source.
+
+For a local bank with correction receipts in its catalog, expand **Agent corrections**
+to see the previous and current text. **Show evidence** reveals the cited passage.
+**Undo correction** asks for confirmation and checks the current fact before restoring it.
+Newer edits are preserved. A manual knowledge page still needs a separate refresh.
 
 The separate native conversation importer has been retired. Previously stored
 conversations remain readable in the generic catalog and document views.

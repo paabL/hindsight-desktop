@@ -6,6 +6,7 @@ import HindsightAPI
 public final class MemoryWorkspace {
     public var confirmation: ConfirmationRequest?
     public private(set) var records: [[String: Any]] = []
+    public private(set) var corrections: [[String: Any]] = []
     public private(set) var error: String?
     public private(set) var message: String?
     private let folder: MemoryFolderViewModel
@@ -82,6 +83,7 @@ public final class MemoryWorkspace {
     }
 
     public func invalidate() {
+        corrections = []
         refreshID = UUID(); preparationID = UUID(); revision = UUID()
         previousRevision = nil; changedRecords = []
         documents = [:]; records = []; readable = []; targets = [:]
@@ -308,7 +310,8 @@ public final class MemoryWorkspace {
     }
     private func sourceURL(_ record: [String: Any], root: URL?) throws -> URL {
         guard let root, let files = record["files"] as? [String: String] else { throw failure("Source locale indisponible.") }
-        let chosen = files["document.md"] ?? files.keys.sorted().first(where: { ["md", "tex", "txt", "markdown"].contains(($0 as NSString).pathExtension.lowercased()) }).flatMap { files[$0] }
+        let dialogue = record["kind"] as? String == "conversations" ? files["dialogue.jsonl"] : nil
+        let chosen = dialogue ?? files["document.md"] ?? files.keys.sorted().first(where: { ["md", "tex", "txt", "markdown"].contains(($0 as NSString).pathExtension.lowercased()) }).flatMap { files[$0] }
         guard let relative = chosen else {
             throw NSError(domain: "MemoryWorkspace", code: Self.unsupportedFormatCode, userInfo: [NSLocalizedDescriptionKey: "Une source TeX ou Markdown est requise pour ce document."])
         }
@@ -461,6 +464,7 @@ public final class MemoryWorkspace {
         buildRows()
     }
     private func buildRows() {
+        corrections = localCorrections()
         let oldRevision = revision
         let previous = Dictionary(records.compactMap { row in (row["id"] as? String).map { ($0, row) } }, uniquingKeysWith: { _, last in last })
         records = []; readable = []; targets = [:]
@@ -514,12 +518,22 @@ public final class MemoryWorkspace {
             }
             let commit = context["commit"] as? String ?? ""
             let gitHeld = record["kind"] as? String == "github" && !commit.isEmpty && (archivedGit[repo]?.contains(where: { $0 == "*" || commit.hasPrefix($0) }) ?? false)
-            let hold = policyAliases.compactMap { policyReason(id: $0, repo: repo, path: path, original: original) }.first ?? (gitHeld ? "Commit déjà classé hors mémoire" : nil)
+            let dialogue = record["kind"] as? String == "conversations" && (record["files"] as? [String: String])?["dialogue.jsonl"] != nil
+            let copy = dialogue && record["duplicate_of"] is String
+            let incomplete = dialogue && (context["parse_errors"] as? Int ?? 0) > 0
+            let hold = policyAliases.compactMap { policyReason(id: $0, repo: repo, path: path, original: original) }.first
+                ?? (gitHeld ? "Commit déjà classé hors mémoire" : nil)
+                ?? (copy ? "Dialogue identique déjà présent dans le catalogue." : nil)
+                ?? (incomplete ? "Réponse illisible dans le dialogue. Vérifiez l’archive." : nil)
             let aside = ["internal_review", "empty_export"].contains(context["conversation_kind"] as? String ?? "")
+                || (dialogue && context["has_user_text"] as? Bool == false)
             let ownExclusion = policyIndex.isWorkspaceExclusion(target)
             let enabled = hold == nil && digest != nil && (preferences[id] ?? !aside)
             let hash = digest?.hash
             var state = !enabled ? "excluded" : documents[target] == nil ? "new" : documents[target]?.contentHash == hash ? "current" : "modified"
+            // A change of representation alone must never trigger a paid re-import of an unchanged archive.
+            if dialogue, state == "modified", let old = context["archive_sha256"] as? String,
+               documents[target]?.contentHash == old { state = "current" }
             if enabled && failures[target] != nil { state = "failed" }
             if enabled && !comparisonAvailable { state = "unknown" }
             if preferences[id] != false && readError != nil && hold == nil && !aside { state = unsupported ? "unsupported" : "error" }
@@ -593,9 +607,9 @@ public final class MemoryWorkspace {
         if try await hasActiveWork(bank, client: currentClient) { throw failure("Des opérations sont encore en cours. Consultez « Activité › Traitements » puis actualisez.") }
     }
     /// Refreshes only the local archive. It does not require or contact Hindsight.
-    public func refreshSources() async {
+    public func refreshSources(conversationsOnly: Bool = false) async {
         confirmation = nil; message = nil; error = nil
-        await folder.collectSources()
+        await folder.collectSources(conversationsOnly: conversationsOnly)
         if loadedBank != bank() || loadedRoot != folder.repository?.path || loadedServer != client().baseURL {
             documents = [:]; comparisonAvailable = false
         }
@@ -607,7 +621,7 @@ public final class MemoryWorkspace {
     }
 
     /// Prepares the existing catalogue; collecting and sending are independent actions.
-    public func prepareSend() async {
+    public func prepareSend(only ids: Set<String>? = nil) async {
         let preparation = UUID(); preparationID = preparation
         confirmation = nil; message = nil
         guard let bank = bank(), let root = folder.repository else { error = "Choisissez une banque et ouvrez un catalogue."; return }
@@ -624,6 +638,7 @@ public final class MemoryWorkspace {
         }
         guard preparationID == preparation, context == expected, !Task.isCancelled else { return }
         let selected = records.filter { row in
+            if let ids, !ids.contains(row["id"] as? String ?? "") { return false }
             let s = row["memory"] as? [String: Any] ?? [:]
             return s["enabled"] as? Bool == true && ["new", "modified", "failed"].contains(s["state"] as? String ?? "")
         }
@@ -641,14 +656,36 @@ public final class MemoryWorkspace {
         let baseline = documents.mapValues(\.contentHash)
         let items: [MemoryItem] = selected.compactMap { row in
             guard let id = row["id"] as? String, let text = texts[id], let target = targets[id] else { return nil }
-            return MemoryItem(content: .text(text), timestamp: .string(row["source_updated_at"] as? String ?? ISO8601DateFormatter().string(from: Date())), context: "Source complète : " + (row["title"] as? String ?? id) + "; type : " + (row["kind"] as? String ?? "") + "; " + ((row["context"] as? [String: Any])?["claims"] as? String ?? "Contenu source, avec ses dates et limites ; les hypothèses ne sont pas des résultats validés."),
-                              metadata: ["source_record_id": id, "repo": row["repository"] as? String ?? "", "project": row["project"] as? String ?? "", "kind": row["kind"] as? String ?? ""], documentId: target,
-                              tags: ["source:catalog", "project:" + (row["project"] as? String ?? ""), "repo:" + (row["repository"] as? String ?? "")], observationScopes: .string("shared"), strategy: "doc")
+            let kind = row["kind"] as? String ?? "", repo = row["repository"] as? String ?? "", project = row["project"] as? String ?? ""
+            let context = row["context"] as? [String: Any] ?? [:]
+            let dialogue = kind == "conversations" && (row["files"] as? [String: String])?["dialogue.jsonl"] != nil
+            var metadata = ["source_record_id": id, "repo": repo, "project": project, "kind": kind]
+            var tags = ["source:catalog", "project:" + project, "repo:" + repo]
+            let description: String
+            if dialogue {
+                let ref = row["source_id"] as? String ?? id
+                metadata["session"] = ref
+                tags.append("source:conversation")
+                if let provider = context["provider"] as? String {
+                    metadata["provider"] = provider
+                    tags.append("harness:" + provider)
+                }
+                description = "REF-ID: \(ref)\nDialogue. Les options proposées restent ouvertes jusqu’à une réponse explicite. Une demande d’explication ne valide aucun choix. Une proposition ou un message relayé ne prouve ni décision ni résultat."
+            } else {
+                description = "Source complète : " + (row["title"] as? String ?? id) + "; type : " + kind + "; " + (context["claims"] as? String ?? "Contenu source, avec ses dates et limites ; les hypothèses ne sont pas des résultats validés.")
+            }
+            return MemoryItem(content: .text(text), timestamp: .string(row["source_updated_at"] as? String ?? ISO8601DateFormatter().string(from: Date())),
+                              context: description, metadata: metadata, documentId: target,
+                              tags: tags, observationScopes: .string("shared"), strategy: dialogue ? "conversation" : "doc")
         }
         let chars = selected.reduce(0) { $0 + (texts[$1["id"] as? String ?? ""]?.count ?? 0) }
         let binds = boundBank == nil
         var consumed = false
-        confirmation = ConfirmationRequest(title: "Envoyer les sources à Hindsight ?", message: "\(Format.count(items.count, "source complète", "sources complètes")) vers « \(bank) », environ \(Format.number(chars / 4)) jetons de texte avant extraction.\n\n" + selected.map { "• " + ($0["title"] as? String ?? "") + " — " + (targets[$0["id"] as? String ?? ""] ?? "") }.joined(separator: "\n") + "\n\nLes sources modifiées remplacent leur version mémorisée. Aucune suppression d’autres documents. La consolidation dépend des réglages de la banque." + (binds ? "\n\nCe dossier sera rattaché à « \(bank) » : ses sources ne pourront pas être envoyées à une autre banque." : ""), confirmTitle: "Envoyer") { [weak self] in
+        let lines = zip(selected, items).map { row, item in
+            let label = item.strategy == "conversation" ? "Dialogue · " : ""
+            return "• " + label + (row["title"] as? String ?? "") + " — " + (item.documentId ?? "")
+        }
+        confirmation = ConfirmationRequest(title: "Envoyer les sources à Hindsight ?", message: "\(Format.count(items.count, "source", "sources")) vers « \(bank) », environ \(Format.number(chars / 4)) jetons de texte avant extraction.\n\n" + lines.joined(separator: "\n") + "\n\nLes sources modifiées remplacent leur version mémorisée. Aucune suppression d’autres documents. La consolidation dépend des réglages de la banque." + (binds ? "\n\nCe dossier sera rattaché à « \(bank) » : ses sources ne pourront pas être envoyées à une autre banque." : ""), confirmTitle: "Envoyer") { [weak self] in
             guard let self else { return }
             guard !consumed else { return }; consumed = true
             guard self.context == expected else { self.error = "Le contexte a changé ; préparez un nouvel aperçu."; return }
@@ -803,6 +840,88 @@ public final class MemoryWorkspace {
                 let detail = error.localizedDescription; await self.refresh()
                 if self.context == expected { self.error = detail }
             }
+        }
+    }
+
+    // Optional receipts from local agents. Reading them never queries the server.
+    private var correctionFolder: URL? {
+        let server = client().baseURL
+        guard boundBank != nil, boundBank == bank(), let root = folder.collection?.resolvingSymlinksInPath(),
+              server.scheme == "http", ["localhost", "127.0.0.1"].contains(server.host ?? ""),
+              server.path.isEmpty || server.path == "/", server.port != nil else { return nil }
+        let dir = root.appendingPathComponent(".corrections", isDirectory: true)
+        return dir.resolvingSymlinksInPath().path == dir.path ? dir : nil
+    }
+
+    private func localCorrections() -> [[String: Any]] {
+        guard let dir = correctionFolder, let port = client().baseURL.port,
+              let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return [] }
+        return files.compactMap { url -> [String: Any]? in
+            guard url.pathExtension == "json", url.resolvingSymlinksInPath().path == dir.appendingPathComponent(url.lastPathComponent).path,
+                  let row = try? decode(url), let id = row["id"] as? String, UUID(uuidString: id) != nil,
+                  url.lastPathComponent == id + ".json", row["bank"] as? String == bank(),
+                  row["server"] as? String == "http://127.0.0.1:\(port)",
+                  UUID(uuidString: row["memory_id"] as? String ?? "") != nil else { return nil }
+            return row
+        }.sorted { ($0["created_at"] as? String ?? "") > ($1["created_at"] as? String ?? "") }
+    }
+
+    public func requestUndoCorrection(_ id: String) {
+        confirmation = nil; error = nil; message = nil
+        let expected = context
+        guard let bank = bank(), let dir = correctionFolder,
+              let event = corrections.first(where: { $0["id"] as? String == id }), event["status"] as? String == "applied",
+              let factID = event["memory_id"] as? String, let before = event["before"] as? [String: Any],
+              let original = before["text"] as? String, before["state"] as? String == "valid",
+              let after = event["after"] as? [String: Any], let text = after["text"] as? String,
+              let state = after["state"] as? String, ["valid", "invalidated"].contains(state) else { return }
+        let server = client()
+        let restore = state == "invalidated"
+        let patch = restore ? UpdateMemoryRequest(state: "valid") : UpdateMemoryRequest(text: original)
+        let changed = "Le fait ou sa correction a changé. Actualisez avant de réessayer."
+        confirmation = ConfirmationRequest(title: "Annuler cette correction ?", message: original,
+                                           confirmTitle: "Rétablir", severity: .normal) { [weak self] in
+            guard let self, !self.actionInProgress, self.context == expected else { return }
+            if let reason = self.pauseGate?(bank) { self.error = reason; return }
+            self.actionInProgress = true
+            defer { self.actionInProgress = false }
+            do {
+                let lock = try FileHandle(forWritingTo: dir.appendingPathComponent(".lock"))
+                defer { try? lock.close() }
+                guard flock(lock.fileDescriptor, LOCK_EX | LOCK_NB) == 0,
+                      let current = self.localCorrections().first(where: { $0["id"] as? String == id }),
+                      NSDictionary(dictionary: current).isEqual(to: event) else { throw self.failure(changed) }
+                let config = try await server.bankConfig(bank)
+                guard config.bankId == bank, config.config["enable_auto_consolidation"] == .bool(false) else {
+                    throw self.failure("Vérifiez la consolidation automatique avant de rétablir ce fait.")
+                }
+                let fact = try await server.memory(bank, id: factID)
+                try self.requireContext(expected)
+                guard fact.id == factID, fact.documentID == event["document_id"] as? String,
+                      fact.state == state, fact.text == text,
+                      fact.raw["edited_at"]?.stringValue == after["edited_at"] as? String,
+                      fact.raw["invalidated_at"]?.stringValue == after["invalidated_at"] as? String,
+                      fact.raw["invalidation_reason"]?.stringValue == after["invalidation_reason"] as? String else {
+                    throw self.failure(changed)
+                }
+                if let reason = self.pauseGate?(bank) { throw self.failure(reason) }
+                let url = dir.appendingPathComponent(id + ".json")
+                var receipt = event
+                receipt["status"] = "undoing"; receipt["undone_by"] = "desktop"
+                receipt["undone_at"] = ISO8601DateFormatter().string(from: Date())
+                try self.write(receipt, to: url)
+                _ = try await server.updateMemory(bank, id: factID, patch)
+                let restored = try await server.memory(bank, id: factID)
+                guard restored.id == factID, restored.state == "valid", restored.text == original else {
+                    throw self.failure(changed)
+                }
+                receipt["status"] = "undone"
+                try self.write(receipt, to: url)
+                if self.context == expected { self.message = "Correction annulée." }
+            } catch {
+                if self.context == expected { self.error = error.localizedDescription }
+            }
+            self.corrections = self.localCorrections()
         }
     }
 }

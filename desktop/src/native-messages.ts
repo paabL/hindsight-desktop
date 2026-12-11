@@ -6,6 +6,16 @@ import type { Confirmation, Row, Snapshot } from './types';
 // Seuls les champs système du pont sont localisés. Le contenu des documents, les noms,
 // les requêtes, les identifiants et le texte à retaper restent intacts.
 const exact: Record<string, string> = {
+  'Annuler cette correction ?': 'Undo this correction?',
+  'Correction annulée.': 'Correction undone.',
+  'Le fait ou sa correction a changé. Actualisez avant de réessayer.':
+    'The fact or its correction has changed. Refresh before trying again.',
+  'Vérifiez la consolidation automatique avant de rétablir ce fait.':
+    'Check automatic consolidation before restoring this fact.',
+  'Dialogue identique déjà présent dans le catalogue.':
+    'Identical conversation already in the catalog.',
+  'Réponse illisible dans le dialogue. Vérifiez l’archive.':
+    'Unreadable response in this dialogue. Check the archive.',
   "Le moteur Hindsight s'est interrompu. Vérifiez « Activité › Traitements » avant de réessayer, puis reconnectez le serveur.":
     'The Hindsight engine stopped. Check Activity › Processing before trying again, then reconnect the server.',
   'Actualisez la liste des sources.': 'Refresh the source list.',
@@ -1728,9 +1738,9 @@ const messageRules: Array<[RegExp, Rule]> = [
   [
     /^Envoyer les sources à Hindsight \?$/,
     [
-      /^([\d\s,.]+) sources? complètes? vers « (.*) », environ ([\d\s,.]+) jetons de texte avant extraction\.\n\n([\s\S]*)\n\nLes sources modifiées remplacent leur version mémorisée\. Aucune suppression d’autres documents\. La consolidation dépend des réglages de la banque\.(\n\nCe dossier sera rattaché à « .* » : ses sources ne pourront pas être envoyées à une autre banque\.)?$/,
+      /^([\d\s,.]+) sources?(?: complètes?)? vers « (.*) », environ ([\d\s,.]+) jetons de texte avant extraction\.\n\n([\s\S]*)\n\nLes sources modifiées remplacent leur version mémorisée\. Aucune suppression d’autres documents\. La consolidation dépend des réglages de la banque\.(\n\nCe dossier sera rattaché à « .* » : ses sources ne pourront pas être envoyées à une autre banque\.)?$/,
       (n, bank, tokens, items, binds) =>
-        `${count(n, 'complete source')} to “${bank}”, approximately ${tokens.trim()} text tokens before extraction.\n\n${items}\n\nChanged sources replace their stored version. Other documents are kept. Consolidation follows the memory bank settings.${binds ? `\n\nThis folder will be linked to “${bank}”: its sources cannot be uploaded to another memory bank.` : ''}`,
+        `${count(n, 'source')} to “${bank}”, approximately ${tokens.trim()} text tokens before extraction.\n\n${items}\n\nChanged sources replace their stored version. Other documents are kept. Consolidation follows the memory bank settings.${binds ? `\n\nThis folder will be linked to “${bank}”: its sources cannot be uploaded to another memory bank.` : ''}`,
     ],
   ],
   [

@@ -241,23 +241,25 @@ final class DesktopBridge {
             }
         case "folder.close": closeFolder()
         case "folder.refresh":
+            let conversationsOnly = p["conversationsOnly"] as? Bool == true
             if p["background"] as? Bool == true {
                 guard collectionTask == nil else { break }
                 cancelSourcesRefresh(invalidate: false)
                 collectionTask = Task { @MainActor in
-                    await self.workspace.refreshSources()
+                    await self.workspace.refreshSources(conversationsOnly: conversationsOnly)
                     self.collectionTask = nil
                     self.releaseClosedCatalog()
                 }
-            } else { await workspace.refreshSources() }
+            } else { await workspace.refreshSources(conversationsOnly: conversationsOnly) }
         case "folder.prepare":
             guard collectionTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
             cancelSourcesRefresh(invalidate: false)
-            await workspace.prepareSend()
+            await workspace.prepareSend(only: p["ids"] == nil ? nil : Set(strings("ids")))
         case "folder.enabled":
             if let ids = p["ids"] as? [String] { try workspace.setEnabled(ids, enabled: p["enabled"] as? Bool ?? false) }
             else { try workspace.setEnabled(str("id"), enabled: p["enabled"] as? Bool ?? false) }
         case "folder.retry": workspace.requestRetry(str("id"))
+        case "folder.undoCorrection": workspace.requestUndoCorrection(str("id"))
         case "folder.remove": workspace.requestRemove(str("id"))
         case "folder.link": try workspace.link(str("id"), document: str("document"))
         case "folder.stored": return ["text": try await workspace.storedText(str("id"))]
@@ -872,7 +874,7 @@ final class DesktopBridge {
                 "canCollect": folder.canCollect, "collecting": folder.collecting || collectionTask != nil, "importing": folder.importing,
                 "refreshing": sourcesTask != nil, "catalogRevision": revision, "output": folder.output,
                 "boundBank": wire(workspace.boundBank), "bankMismatch": workspace.bankMismatch,
-                "catalogMissing": workspace.catalog == nil]) { $1 }
+                "catalogMissing": workspace.catalog == nil, "corrections": workspace.corrections]) { $1 }
             if sourceRevision == revision { data["catalogUnchanged"] = true; return data }
             if let sourceRevision, sourceRevision == workspace.previousRevision?.uuidString,
                workspace.changedRecords.count < max(1, workspace.records.count / 2), var header = workspace.catalog {

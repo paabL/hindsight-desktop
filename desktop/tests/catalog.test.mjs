@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sourceKind,
+  dialogueTurns,
   sourceTextPath,
   filterRecords,
   catalogRecords,
@@ -10,6 +11,26 @@ import {
   isAsideRecord,
   sourceReaderKey,
 } from '../src/catalog.ts';
+
+test('le lecteur affiche le dialogue proposé et garde les copies à part', () => {
+  const row = {
+    kind: 'conversations',
+    files: { 'dialogue.jsonl': 'a/dialogue.jsonl', 'document.md': 'a/document.md' },
+  };
+  assert.equal(sourceTextPath(row), 'a/dialogue.jsonl');
+  assert.equal(sourceTextPath({ ...row, kind: 'documents' }), 'a/document.md');
+  assert.equal(isAsideRecord({ ...row, duplicate_of: 'original' }), true);
+  assert.equal(isAsideRecord(row), false);
+  const source = '{"role":"user","content":"Oui"}\n{"role":"assistant","content":"Merci"}\n';
+  assert.deepEqual(
+    dialogueTurns(source).map((t) => [t.user, t.content]),
+    [
+      [true, 'Oui'],
+      [false, 'Merci'],
+    ],
+  );
+  assert.equal(dialogueTurns('# Original'), null);
+});
 
 test('le catalogue réel classe ses quatre familles de collecteurs', () => {
   assert.equal(sourceKind('conversations'), 'conversation');

@@ -33,13 +33,38 @@ export function catalogRecords(catalog: Row | null): Row[] {
 
 // The collector classifies normalized exports. A title is never enough to hide a source.
 export function isAsideRecord(record: Row): boolean {
-  return ['internal_review', 'empty_export'].includes(record.context?.conversation_kind);
+  return (
+    Boolean(record.duplicate_of) ||
+    ['internal_review', 'empty_export'].includes(record.context?.conversation_kind)
+  );
 }
 
 export function asideLabel(record: Row): string {
+  if (record.duplicate_of) return t('Copie du même dialogue', 'Duplicate dialogue');
   return record.context?.conversation_kind === 'empty_export'
     ? t('Export vide ou interrompu', 'Empty or interrupted export')
     : t('Validation interne de Codex', 'Internal Codex review');
+}
+
+export function dialogueTurns(text: string) {
+  try {
+    return text
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const { role, content } = JSON.parse(line);
+        if (typeof content !== 'string') throw new Error();
+        const speaker =
+          role === 'user'
+            ? t('Utilisateur', 'User')
+            : role === 'assistant'
+              ? 'Assistant'
+              : t('Relais', 'Relay');
+        return { speaker, user: role === 'user', content: content as string };
+      });
+  } catch {
+    return null;
+  }
 }
 
 export function sourceTextPath(record: Row): string | null {
@@ -47,6 +72,8 @@ export function sourceTextPath(record: Row): string | null {
   if (!files) return null;
   // Match the core's upload source even when original/raw files precede it in the manifest.
   if (!Array.isArray(files) && typeof files === 'object') {
+    if (record.kind === 'conversations' && typeof files['dialogue.jsonl'] === 'string')
+      return files['dialogue.jsonl'];
     const document = files['document.md'];
     if (typeof document === 'string') return document;
     if (document && typeof document.path === 'string') return document.path;

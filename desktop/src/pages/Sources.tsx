@@ -27,6 +27,7 @@ import {
 import type { PageProps, Row } from '../types';
 import {
   catalogRecords,
+  dialogueTurns,
   catalogProjects,
   sourceOriginalPath,
   filterRecords,
@@ -144,6 +145,21 @@ const memoryLabels: Record<string, string> = {
 function projectLabel(record: Row): string {
   if (String(record.id).startsWith('bank:')) return t('En mémoire', 'In memory');
   return String(record.project_name || record.project || '');
+}
+
+function Dialogue({ text }: { text: string }) {
+  const turns = useMemo(() => dialogueTurns(text), [text]);
+  if (!turns) return <pre className="source-code">{text}</pre>;
+  return (
+    <div className="source-dialogue">
+      {turns.map((turn, i) => (
+        <div className={turn.user ? 'user-turn' : ''} key={i}>
+          <strong>{turn.speaker}</strong>
+          <p>{turn.content}</p>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function collectorStatus(status: unknown): string {
@@ -283,6 +299,18 @@ function CatalogFolder({
     return byState;
   }, [allRecords]);
   const enabledCount = useMemo(() => filtered.filter((r) => r.memory?.enabled).length, [filtered]);
+  const conversations = useMemo(() => {
+    if (kind !== 'conversation') return null;
+    const stored = filtered.filter((r) => r.memory?.stored).length;
+    const proposed = filtered.filter(
+      (r) => r.memory?.enabled && ['new', 'modified', 'failed'].includes(r.memory.state),
+    ).length;
+    const queued = filtered.filter((r) => r.memory?.state === 'queued').length;
+    return t(
+      `${number(filtered.length)} conversations · ${number(stored)} en mémoire · ${number(proposed)} à envoyer · ${number(queued)} en attente`,
+      `${number(filtered.length)} conversations · ${number(stored)} stored · ${number(proposed)} to send · ${number(queued)} queued`,
+    );
+  }, [kind, filtered]);
   const toggleable = useMemo(
     () => filtered.filter((r) => !String(r.id).startsWith('bank:') && !r.memory?.locked),
     [filtered],
@@ -293,6 +321,7 @@ function CatalogFolder({
   const activeSources = sources.filter((s) => !/disabled/.test(String(s.status || '')));
   // Sans catalogue lisible, le pont ne renvoie que les documents de la banque : rien à préparer.
   const hasCatalog = Boolean(data.catalog) && !data.catalogMissing;
+  const conversationsOnly = kind === 'conversation' && data.catalog?.conversation_filter === true;
   // Catalogue disparu depuis l'ouverture (fichier supprimé ou déplacé) : rien à collecter ni à préparer.
   const noCatalog = !demo && Boolean(data.folder) && Boolean(data.catalogMissing) && !data.error;
   // Le dossier appartient à la banque déclarée dans sa politique ; une autre banque ne fait que le consulter.
@@ -430,15 +459,24 @@ function CatalogFolder({
                 <Button
                   icon={FolderSync}
                   disabled={busy || data.collecting || !data.canCollect || demo}
-                  title={t(
-                    'Lance le collecteur du dossier : met à jour le catalogue de ce Mac, sans rien envoyer à Hindsight.',
-                    'Runs the folder’s collector: updates this Mac’s catalog without uploading anything to Hindsight.',
-                  )}
-                  onClick={() => void run('folder.refresh')}
+                  title={
+                    conversationsOnly
+                      ? t(
+                          'Relit uniquement les conversations locales.',
+                          'Checks local conversations only.',
+                        )
+                      : t(
+                          'Lance le collecteur du dossier : met à jour le catalogue de ce Mac, sans rien envoyer à Hindsight.',
+                          'Runs the folder’s collector: updates this Mac’s catalog without uploading anything to Hindsight.',
+                        )
+                  }
+                  onClick={() => void run('folder.refresh', { conversationsOnly })}
                 >
                   {data.collecting && !data.importing
                     ? t('Collecte en cours…', 'Collecting…')
-                    : t('Collecter les sources', 'Collect sources')}
+                    : conversationsOnly
+                      ? t('Collecter les conversations', 'Collect conversations')
+                      : t('Collecter les sources', 'Collect sources')}
                 </Button>
                 <Button
                   icon={ArrowDownToLine}
@@ -454,9 +492,16 @@ function CatalogFolder({
                         )
                       : undefined
                   }
-                  onClick={() => void run('folder.prepare')}
+                  onClick={() =>
+                    void run(
+                      'folder.prepare',
+                      conversationsOnly ? { ids: filtered.map((r) => r.id) } : {},
+                    )
+                  }
                 >
-                  {t('Préparer l’envoi à Hindsight', 'Prepare upload to Hindsight')}
+                  {conversationsOnly
+                    ? t('Préparer ces conversations', 'Review these conversations')
+                    : t('Préparer l’envoi à Hindsight', 'Prepare upload to Hindsight')}
                 </Button>
               </>
             )}
@@ -625,6 +670,51 @@ function CatalogFolder({
         )}
       </section>
 
+      {!!data.corrections?.length && !mismatch && (
+        <details className="archive-panel source-corrections">
+          <summary>
+            {t('Corrections des agents', 'Agent corrections')} · {number(data.corrections.length)}
+          </summary>
+          {data.corrections.map((entry: Row) => (
+            <article key={entry.id}>
+              <div>
+                <small>
+                  {entry.agent} · {date(entry.created_at, true)}
+                </small>
+                <p>{entry.reason}</p>
+                <p>
+                  <del>{entry.before?.text}</del>
+                </p>
+                <p>
+                  {entry.action === 'invalider'
+                    ? t('Fait écarté', 'Fact retired')
+                    : entry.after?.text}
+                </p>
+                <details>
+                  <summary>{t('Voir la preuve', 'Show evidence')}</summary>
+                  <p>{entry.quote}</p>
+                  <small>{entry.source}</small>
+                </details>
+              </div>
+              {entry.status === 'applied' ? (
+                <Button
+                  disabled={busy || demo || data.collecting}
+                  onClick={() => void run('folder.undoCorrection', { id: entry.id })}
+                >
+                  {t('Annuler la correction', 'Undo correction')}
+                </Button>
+              ) : (
+                <Badge>
+                  {entry.status === 'undone'
+                    ? t('Annulée', 'Undone')
+                    : t('À vérifier', 'Check status')}
+                </Badge>
+              )}
+            </article>
+          ))}
+        </details>
+      )}
+
       {!noCatalog && (
         <div className="source-layout">
           <section className="card source-list">
@@ -719,12 +809,11 @@ function CatalogFolder({
             </div>
             <div className="workspace-bulk">
               <span>
-                {number(enabledCount)}
-                {t(' activées sur ', ' enabled of ')}
-                {number(filtered.length)}
-                {t(' dans ce filtre · ', ' in this filter · ')}
-                {number(toggleable.length)}
-                {t(' modifiables', ' editable')}
+                {conversations ??
+                  t(
+                    `${number(enabledCount)} activées sur ${number(filtered.length)} dans ce filtre · ${number(toggleable.length)} modifiables`,
+                    `${number(enabledCount)} enabled of ${number(filtered.length)} in this filter · ${number(toggleable.length)} editable`,
+                  )}
               </span>
               <Button
                 disabled={busy || data.collecting || demo || !toInclude.length}
@@ -761,7 +850,11 @@ function CatalogFolder({
                   className={kind === k.id ? 'active' : ''}
                 >
                   {k.title}
-                  {k.id === 'all' && <span>{number(records.length)}</span>}
+                  {(k.id === 'all' || k.id === 'conversation') && (
+                    <span>
+                      {number(k.id === 'all' ? records.length : counts.conversation || 0)}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -1115,7 +1208,9 @@ function CatalogFolder({
               <Badge>
                 {memoryLabels[selected.memory.state] || t('État non vérifié', 'Unchecked status')}
               </Badge>
-              <p className="form-hint">{nativeSourceReason(selected.memory.reason)}</p>
+              {selected.memory.reason && (
+                <p className="form-hint">{nativeSourceReason(selected.memory.reason)}</p>
+              )}
               {!String(selected.id).startsWith('bank:') && (
                 <label>
                   <input
@@ -1145,27 +1240,42 @@ function CatalogFolder({
                   {t('Version mémorisée', 'Stored version')}
                 </Button>
               )}
-              {sourceTextPath(selected) && (
-                <Button disabled={busy} onClick={() => void open(selected)}>
-                  {t('Source actuelle', 'Current source')}
+              {sourceTextPath(selected) &&
+                (!selected.files?.['dialogue.jsonl'] || selected.memory.stored) && (
+                  <Button disabled={busy} onClick={() => void open(selected)}>
+                    {selected.files?.['dialogue.jsonl']
+                      ? t('Dialogue actuel', 'Current dialogue')
+                      : t('Source actuelle', 'Current source')}
+                  </Button>
+                )}
+              {selected.files?.['dialogue.jsonl'] && selected.files?.['document.md'] && (
+                <Button
+                  disabled={busy || demo}
+                  onClick={() => void run('folder.open', { path: selected.files['document.md'] })}
+                >
+                  {t('Ouvrir l’archive', 'Open archive')}
                 </Button>
               )}
-              <Button
-                disabled={busy || !selected.memory.can_remove || demo}
-                onClick={async () => {
-                  await run('folder.remove', { id: selected.id });
-                  setSelected(null);
-                }}
-              >
-                {t('Retirer de la mémoire', 'Remove from memory')}
-              </Button>
+              {selected.memory.stored && (
+                <Button
+                  disabled={busy || !selected.memory.can_remove || demo}
+                  onClick={async () => {
+                    await run('folder.remove', { id: selected.id });
+                    setSelected(null);
+                  }}
+                >
+                  {t('Retirer de la mémoire', 'Remove from memory')}
+                </Button>
+              )}
             </section>
           )}
           <ErrorNotice message={readError} />
           {reading ? (
             <div className="loading-state">{t('Lecture de la source…', 'Loading source…')}</div>
           ) : text ? (
-            /\.tex$/i.test(sourceTextPath(selected) || '') ? (
+            selected.files?.['dialogue.jsonl'] ? (
+              <Dialogue text={text} />
+            ) : /\.tex$/i.test(sourceTextPath(selected) || '') ? (
               <pre className="source-code">{text}</pre>
             ) : (
               <Markdown text={text} />
@@ -1259,6 +1369,15 @@ function SourceRows({
                   : record.kind === 'documents' && record.context?.format
                     ? `Document ${String(record.context.format).toUpperCase()}`
                     : kindLabels[type]}
+                {type === 'conversation' && record.context?.provider && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {{ claudecode: 'Claude', 'antigravity-cli': 'Antigravity', codex: 'Codex' }[
+                      String(record.context.provider)
+                    ] || record.context.provider}
+                  </>
+                )}
                 {record.repository && (
                   <>
                     <span className="middot">·</span>
