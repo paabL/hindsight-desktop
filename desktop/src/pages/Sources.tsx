@@ -285,7 +285,7 @@ function CatalogFolder({
   const counts = useMemo(
     () =>
       records.reduce<Record<string, number>>((acc, r) => {
-        const k = sourceKind(r.kind);
+        const k = r.files?.journal_entry ? 'journal' : sourceKind(r.kind);
         acc[k] = (acc[k] || 0) + 1;
         return acc;
       }, {}),
@@ -299,16 +299,24 @@ function CatalogFolder({
     return byState;
   }, [allRecords]);
   const enabledCount = useMemo(() => filtered.filter((r) => r.memory?.enabled).length, [filtered]);
-  const conversations = useMemo(() => {
-    if (kind !== 'conversation') return null;
-    const stored = filtered.filter((r) => r.memory?.stored).length;
+  const scopedCounts = useMemo(() => {
+    const noun =
+      kind === 'journal'
+        ? t('entrées', 'entries')
+        : kind === 'report'
+          ? t('rapports', 'reports')
+          : kind === 'conversation'
+            ? 'conversations'
+            : null;
+    if (!noun) return null;
+    const stored = filtered.filter((r) => r.memory?.stored || r.memory?.state === 'current').length;
     const proposed = filtered.filter(
       (r) => r.memory?.enabled && ['new', 'modified', 'failed'].includes(r.memory.state),
     ).length;
     const queued = filtered.filter((r) => r.memory?.state === 'queued').length;
     return t(
-      `${number(filtered.length)} conversations · ${number(stored)} en mémoire · ${number(proposed)} à envoyer · ${number(queued)} en attente`,
-      `${number(filtered.length)} conversations · ${number(stored)} stored · ${number(proposed)} to send · ${number(queued)} queued`,
+      `${number(filtered.length)} ${noun} · ${number(stored)} en mémoire · ${number(proposed)} à envoyer · ${number(queued)} en attente`,
+      `${number(filtered.length)} ${noun} · ${number(stored)} stored · ${number(proposed)} to send · ${number(queued)} queued`,
     );
   }, [kind, filtered]);
   const toggleable = useMemo(
@@ -321,7 +329,32 @@ function CatalogFolder({
   const activeSources = sources.filter((s) => !/disabled/.test(String(s.status || '')));
   // Sans catalogue lisible, le pont ne renvoie que les documents de la banque : rien à préparer.
   const hasCatalog = Boolean(data.catalog) && !data.catalogMissing;
-  const conversationsOnly = kind === 'conversation' && data.catalog?.conversation_filter === true;
+  const scope =
+    kind === 'conversation' && data.catalog?.conversation_filter
+      ? {
+          source: 'conversations',
+          collect: t('Collecter les conversations', 'Collect conversations'),
+          review: t('Préparer ces conversations', 'Review these conversations'),
+        }
+      : kind === 'journal' && data.catalog?.journal_filter
+        ? {
+            source: 'journals',
+            collect: t('Collecter les journaux', 'Collect journals'),
+            review: t('Préparer ces entrées', 'Review these entries'),
+          }
+        : kind === 'report' && data.catalog?.benchmark_filter
+          ? {
+              source: 'benchmarks',
+              collect: t('Collecter les rapports', 'Collect reports'),
+              review: t('Préparer ces rapports', 'Review these reports'),
+            }
+          : null;
+  const filteredPreview =
+    kind !== 'all' ||
+    memoryFilter !== 'all' ||
+    project !== 'all' ||
+    repository !== 'all' ||
+    !!searchQuery.trim();
   // Catalogue disparu depuis l'ouverture (fichier supprimé ou déplacé) : rien à collecter ni à préparer.
   const noCatalog = !demo && Boolean(data.folder) && Boolean(data.catalogMissing) && !data.error;
   // Le dossier appartient à la banque déclarée dans sa politique ; une autre banque ne fait que le consulter.
@@ -334,7 +367,11 @@ function CatalogFolder({
     [records],
   );
   const storedCount = useMemo(
-    () => records.filter((r) => !String(r.id).startsWith('bank:') && r.memory?.stored).length,
+    () =>
+      records.filter(
+        (r) =>
+          !String(r.id).startsWith('bank:') && (r.memory?.stored || r.memory?.state === 'current'),
+      ).length,
     [records],
   );
   const problems = sources.filter((s) => /error|fail|partial/.test(s.status));
@@ -460,29 +497,33 @@ function CatalogFolder({
                   icon={FolderSync}
                   disabled={busy || data.collecting || !data.canCollect || demo}
                   title={
-                    conversationsOnly
+                    scope
                       ? t(
-                          'Relit uniquement les conversations locales.',
-                          'Checks local conversations only.',
+                          'Actualise cette famille de sources sur ce Mac sans rien envoyer.',
+                          'Refreshes this source type on this Mac without uploading anything.',
                         )
                       : t(
                           'Lance le collecteur du dossier : met à jour le catalogue de ce Mac, sans rien envoyer à Hindsight.',
                           'Runs the folder’s collector: updates this Mac’s catalog without uploading anything to Hindsight.',
                         )
                   }
-                  onClick={() => void run('folder.refresh', { conversationsOnly })}
+                  onClick={() => void run('folder.refresh', scope ? { source: scope.source } : {})}
                 >
                   {data.collecting && !data.importing
                     ? t('Collecte en cours…', 'Collecting…')
-                    : conversationsOnly
-                      ? t('Collecter les conversations', 'Collect conversations')
-                      : t('Collecter les sources', 'Collect sources')}
+                    : (scope?.collect ?? t('Collecter les sources', 'Collect sources'))}
                 </Button>
                 <Button
                   icon={ArrowDownToLine}
                   kind="primary"
                   disabled={
-                    busy || data.collecting || !hasCatalog || !serverConnected || demo || mismatch
+                    busy ||
+                    data.collecting ||
+                    query !== searchQuery ||
+                    !hasCatalog ||
+                    !serverConnected ||
+                    demo ||
+                    mismatch
                   }
                   title={
                     mismatch
@@ -495,13 +536,14 @@ function CatalogFolder({
                   onClick={() =>
                     void run(
                       'folder.prepare',
-                      conversationsOnly ? { ids: filtered.map((r) => r.id) } : {},
+                      filteredPreview ? { ids: filtered.map((r) => r.id) } : {},
                     )
                   }
                 >
-                  {conversationsOnly
-                    ? t('Préparer ces conversations', 'Review these conversations')
-                    : t('Préparer l’envoi à Hindsight', 'Prepare upload to Hindsight')}
+                  {scope?.review ??
+                    (filteredPreview
+                      ? t('Préparer ces sources', 'Review these sources')
+                      : t('Préparer l’envoi à Hindsight', 'Prepare upload to Hindsight'))}
                 </Button>
               </>
             )}
@@ -809,7 +851,7 @@ function CatalogFolder({
             </div>
             <div className="workspace-bulk">
               <span>
-                {conversations ??
+                {scopedCounts ??
                   t(
                     `${number(enabledCount)} activées sur ${number(filtered.length)} dans ce filtre · ${number(toggleable.length)} modifiables`,
                     `${number(enabledCount)} enabled of ${number(filtered.length)} in this filter · ${number(toggleable.length)} editable`,
@@ -836,6 +878,9 @@ function CatalogFolder({
               {[
                 { id: 'all', title: t('Toutes', 'All') },
                 { id: 'conversation', title: t('Conversations', 'Conversations') },
+                ...(data.catalog?.journal_filter
+                  ? [{ id: 'journal', title: t('Journaux', 'Journals') }]
+                  : []),
                 { id: 'git', title: t('Commits', 'Commits') },
                 { id: 'note', title: t('Notes', 'Notes') },
                 { id: 'report', title: t('Rapports', 'Reports') },
@@ -1155,6 +1200,17 @@ function CatalogFolder({
               {t('Collecté le ', 'Collected on ')}
               {date(selected.collected_at, true)}
             </span>
+            {selected.files?.benchmark_summary && selected.files?.['report.html'] && (
+              <Button
+                icon={FolderOpen}
+                disabled={busy || demo}
+                onClick={() =>
+                  void run('folder.revealReport', { path: selected.files['report.html'] })
+                }
+              >
+                {t('Voir le rapport dans le Finder', 'Show report in Finder')}
+              </Button>
+            )}
             {sourceOriginalPath(selected) && (
               <Button
                 icon={FolderOpen}
@@ -1180,6 +1236,7 @@ function CatalogFolder({
                         .filter(
                           (r) =>
                             !String(r.id).startsWith('bank:') &&
+                            !r.files?.journal_entry &&
                             !r.memory?.stored &&
                             !r.memory?.locked,
                         )
@@ -1243,9 +1300,11 @@ function CatalogFolder({
               {sourceTextPath(selected) &&
                 (!selected.files?.['dialogue.jsonl'] || selected.memory.stored) && (
                   <Button disabled={busy} onClick={() => void open(selected)}>
-                    {selected.files?.['dialogue.jsonl']
-                      ? t('Dialogue actuel', 'Current dialogue')
-                      : t('Source actuelle', 'Current source')}
+                    {selected.files?.benchmark_summary
+                      ? t('Synthèse actuelle', 'Current summary')
+                      : selected.files?.['dialogue.jsonl']
+                        ? t('Dialogue actuel', 'Current dialogue')
+                        : t('Source actuelle', 'Current source')}
                   </Button>
                 )}
               {selected.files?.['dialogue.jsonl'] && selected.files?.['document.md'] && (
@@ -1315,7 +1374,11 @@ function CatalogFolder({
               <dt>{t('Dépôt', 'Repository')}</dt>
               <dd>{selected.repository || '—'}</dd>
               <dt>{t('Fichier', 'File')}</dt>
-              <dd>{sourceOriginalPath(selected) || sourceTextPath(selected) || '—'}</dd>
+              <dd>
+                {selected.files?.journal_entry
+                  ? selected.context?.managed_path
+                  : sourceOriginalPath(selected) || sourceTextPath(selected) || '—'}
+              </dd>
               {selected.context?.original_path && (
                 <>
                   <dt>{t('Emplacement d’origine', 'Original location')}</dt>
@@ -1366,9 +1429,13 @@ function SourceRows({
                 <span className="middot">·</span>
                 {archived
                   ? asideLabel(record)
-                  : record.kind === 'documents' && record.context?.format
-                    ? `Document ${String(record.context.format).toUpperCase()}`
-                    : kindLabels[type]}
+                  : record.files?.journal_entry
+                    ? t('Entrée de journal', 'Journal entry')
+                    : record.files?.benchmark_summary
+                      ? t('Synthèse de benchmark', 'Benchmark summary')
+                      : record.kind === 'documents' && record.context?.format
+                        ? `Document ${String(record.context.format).toUpperCase()}`
+                        : kindLabels[type]}
                 {type === 'conversation' && record.context?.provider && (
                   <>
                     {' '}

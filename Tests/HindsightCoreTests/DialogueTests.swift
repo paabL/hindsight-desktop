@@ -7,7 +7,7 @@ import HindsightTestSupport
 extension MemoryWorkspaceTests {
     func testConversationScopeDoesNotStartOtherCollectorsOrUploadUnselectedRows() async throws {
         let s = try setup()
-        await s.vm.refreshSources(conversationsOnly: true)
+        await s.vm.refreshSources(scope: .conversations)
         XCTAssertEqual(s.runner.calls.first?.arguments.suffix(2), ["--source", "conversations"])
         XCTAssertTrue(s.transport.requests.isEmpty)
         await s.vm.prepareSend(only: [])

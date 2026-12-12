@@ -182,6 +182,15 @@ uploaded until **Send** is confirmed. Full text is sent with stable identifiers;
 changed sources replace their stored versions. PDFs need a TeX or Markdown
 source for this text-upload workflow.
 
+Collectors can advertise `journal_filter` and `benchmark_filter` to enable
+`--source journals` and `--source benchmarks`. For a document with
+`files.journal_entry`, the reader opens that Markdown entry. Its source ID
+(`campaign:<repository>:<slug>`) is shared with the journal importer. A matching
+entry hash and stored archive hash prevent duplicate uploads without making
+the full journal a replacement target. For `benchmarks`, `files.benchmark_summary`
+points to a Markdown summary. The raw data and HTML stay local. The bank must
+provide the extraction strategies `campaign` and `report` respectively.
+
 **Remove from memory** requires confirmation, backs up the document, removes
 it from Hindsight and excludes future uploads while keeping the local file.
 Disabling a source alone keeps its stored version. Documents added by other

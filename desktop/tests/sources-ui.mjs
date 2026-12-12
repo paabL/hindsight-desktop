@@ -44,6 +44,9 @@ try {
         document_id: String(i),
       },
     }));
+    rows[2].files = { journal_entry: 'entry.md' };
+    rows[3].kind = 'benchmarks';
+    rows[3].files = { benchmark_summary: 'summary.md', 'report.html': 'report.html' };
     const app = {
       connected: true,
       bank: 'fixture',
@@ -70,6 +73,8 @@ try {
         if (args.sourceRevision === revision) data.catalogUnchanged = true;
         else
           data.catalog = {
+            journal_filter: true,
+            benchmark_filter: true,
             records: rows,
             projects: [{ id: 'fixture', name: 'Fixture' }],
             sources: [],
@@ -82,6 +87,8 @@ try {
         if (cmd !== 'bridge') throw new Error('Unexpected native call');
         const { command, args = {} } = payload.request;
         testState.requests.push(command);
+        if (command === 'folder.prepare') testState.preview = args.ids;
+        if (command === 'folder.refresh') testState.source = args.source;
         if (command === 'section') {
           section = args.section;
           if (section === 'sources' && testState.slow)
@@ -126,6 +133,22 @@ try {
   });
   await page.goto('http://127.0.0.1:16429/#sources');
   await expect(page.locator('.source-row')).toHaveCount(30);
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  await click('Journals');
+  await expect(page.locator('.source-row')).toHaveCount(1);
+  await click('Review these entries');
+  await expect.poll(() => page.evaluate(() => window.__sourceTest.preview)).toEqual(['2']);
+  await click('Collect journals');
+  await expect.poll(() => page.evaluate(() => window.__sourceTest.source)).toBe('journals');
+  await expect(page.getByRole('button', { name: 'Collect journals', exact: true })).toBeEnabled();
+  await click('Reports');
+  await expect(page.locator('.source-row')).toHaveCount(1);
+  await click('Review these reports');
+  await expect.poll(() => page.evaluate(() => window.__sourceTest.preview)).toEqual(['3']);
+  await page.locator('.source-row').click();
+  await expect(page.getByRole('button', { name: 'Show report in Finder' })).toBeVisible();
+  await click('Close');
+  await page.locator('.filter-chips button').first().click();
   const filter = page.getByRole('textbox', { name: 'Filter sources' });
   const start = Date.now();
   await filter.fill('Source 11999');

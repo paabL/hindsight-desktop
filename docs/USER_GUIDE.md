@@ -110,6 +110,19 @@ in Hindsight; **Current source** returns to the local file. Changing inclusion
 keeps the reader open. Excluding a source prevents future uploads but keeps its
 stored copy; **Remove from memory** is a separate, confirmed action.
 
+A preview respects the active type, project, repository, search and status filters.
+It includes all matching eligible sources, even those beyond the first screen.
+
+With a compatible collector, **Journals** shows each dated entry separately.
+**Collect journals** reads the journals locally. **Review these entries** previews
+changes before sending them. An unchanged entry already covered by a stored
+journal stays current. A new entry gets its own ID and leaves the original intact.
+
+In **Reports**, compatible benchmark sources open on a summary of the published
+results, coverage and limitations. **Show report in Finder** locates the full local
+report. The upload includes the summary only. A previously uploaded full report
+stays current while its source remains unchanged.
+
 When a collector provides structured dialogues, choose **Conversations** to
 collect only local chats. **Review these conversations** limits the preview to
 the enabled conversations matching the active filters. The reader shows the

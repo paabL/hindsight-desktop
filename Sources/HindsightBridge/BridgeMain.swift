@@ -241,16 +241,20 @@ final class DesktopBridge {
             }
         case "folder.close": closeFolder()
         case "folder.refresh":
-            let conversationsOnly = p["conversationsOnly"] as? Bool == true
+            let scope: MemoryFolderViewModel.CollectionScope?
+            if let name = p["source"] as? String {
+                guard let selected = MemoryFolderViewModel.CollectionScope(rawValue: name) else { throw BridgeFailure("Action inconnue.") }
+                scope = selected
+            } else { scope = p["conversationsOnly"] as? Bool == true ? .conversations : nil }
             if p["background"] as? Bool == true {
                 guard collectionTask == nil else { break }
                 cancelSourcesRefresh(invalidate: false)
                 collectionTask = Task { @MainActor in
-                    await self.workspace.refreshSources(conversationsOnly: conversationsOnly)
+                    await self.workspace.refreshSources(scope: scope)
                     self.collectionTask = nil
                     self.releaseClosedCatalog()
                 }
-            } else { await workspace.refreshSources(conversationsOnly: conversationsOnly) }
+            } else { await workspace.refreshSources(scope: scope) }
         case "folder.prepare":
             guard collectionTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
             cancelSourcesRefresh(invalidate: false)
@@ -269,6 +273,10 @@ final class DesktopBridge {
             let url = try sourceURL(str("path"))
             guard ["pdf", "tex", "md"].contains(url.pathExtension.lowercased()) else { throw BridgeFailure("Format de document non autorisé.") }
             if !testing { NSWorkspace.shared.open(url) }
+        case "folder.revealReport":
+            let url = try sourceURL(str("path"))
+            guard url.lastPathComponent == "report.html" else { throw BridgeFailure("Format de document non autorisé.") }
+            if !testing { NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) }
         case "folder.reveal":
             // Un dossier de la banque ou le dossier ouvert ; sans chemin, le catalogue ouvert.
             let requested = str("path")

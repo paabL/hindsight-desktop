@@ -308,10 +308,24 @@ public final class MemoryWorkspace {
         if policyIndex.excluded.matches(repo: repo, path: path, original: original) { return contained }
         return nil
     }
+    // Only dated journal records can share a document ID with the external journal importer.
+    private func campaignID(_ row: [String: Any]) -> String? {
+        guard row["kind"] as? String == "documents", (row["files"] as? [String: String])?["journal_entry"] != nil,
+              let repo = row["repository"] as? String, !repo.isEmpty, !repo.contains(":"), !repo.contains("/"),
+              let ctx = row["context"] as? [String: Any], ctx["managed_path"] as? String == "journal/\(repo).md",
+              let source = row["source_id"] as? String, source.hasPrefix("campaign:\(repo):"),
+              let parent = ctx["archive_record_id"] as? String, row["id"] as? String == parent + ":" + source else { return nil }
+        return source
+    }
     private func sourceURL(_ record: [String: Any], root: URL?) throws -> URL {
         guard let root, let files = record["files"] as? [String: String] else { throw failure("Source locale indisponible.") }
         let dialogue = record["kind"] as? String == "conversations" ? files["dialogue.jsonl"] : nil
-        let chosen = dialogue ?? files["document.md"] ?? files.keys.sorted().first(where: { ["md", "tex", "txt", "markdown"].contains(($0 as NSString).pathExtension.lowercased()) }).flatMap { files[$0] }
+        let structured: String?
+        if let entry = files["journal_entry"] {
+            guard campaignID(record) != nil else { throw failure("Entrée de journal invalide.") }
+            structured = entry
+        } else { structured = record["kind"] as? String == "benchmarks" ? files["benchmark_summary"] : nil }
+        let chosen = structured ?? dialogue ?? files["document.md"] ?? files.keys.sorted().first(where: { ["md", "tex", "txt", "markdown"].contains(($0 as NSString).pathExtension.lowercased()) }).flatMap { files[$0] }
         guard let relative = chosen else {
             throw NSError(domain: "MemoryWorkspace", code: Self.unsupportedFormatCode, userInfo: [NSLocalizedDescriptionKey: "Une source TeX ou Markdown est requise pour ce document."])
         }
@@ -505,19 +519,25 @@ public final class MemoryWorkspace {
                 digest = nil; readError = error.localizedDescription
                 unsupported = (error as NSError).code == Self.unsupportedFormatCode
             }
-            let canonical = "source:" + id
-            let aliases = [bindings[id], canonical, id, originalKey(record, boardID: digest?.boardID)].compactMap { $0 }
+            let campaign = campaignID(record)
+            let archive = campaign == nil ? nil : context["archive_record_id"] as? String
+            let canonical = campaign ?? ("source:" + id)
+            let aliases = campaign != nil ? [canonical] : [bindings[id], canonical, id, originalKey(record, boardID: digest?.boardID)].compactMap { $0 }
             let original = (context["original_path"] as? String)?.precomposedStringWithCanonicalMapping
-            let byAlias = aliases.first(where: { documents[$0] != nil }) ?? bySourceRecord[id]
+            let byAlias = aliases.first(where: { documents[$0] != nil }) ?? (campaign == nil ? bySourceRecord[id] : nil)
             var byPath: [String] = []
-            if byAlias == nil, let original {
+            if campaign == nil, byAlias == nil, let original {
                 for index in original.indices where original[index] == "/" {
                     byPath.append(contentsOf: pathSuffixes[String(original[index...])] ?? [])
                 }
             }
             let matched = byAlias ?? (byPath.count == 1 ? byPath.first : nil)
-            let target = matched ?? bindings[id] ?? canonical
+            let target = campaign ?? matched ?? bindings[id] ?? canonical
             var policyAliases = aliases + [target]
+            if let archive {
+                policyAliases += [archive, "source:" + archive, "doc:" + repo + ":" + path]
+                if let folderName = folder.repository?.lastPathComponent { policyAliases.append("doc:" + folderName + ":" + path) }
+            }
             if record["kind"] as? String == "conversations", let source = record["source_id"] as? String,
                let range = source.range(of: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", options: .regularExpression) {
                 policyAliases.append("conversation:" + source[range].lowercased())
@@ -527,19 +547,30 @@ public final class MemoryWorkspace {
             let dialogue = record["kind"] as? String == "conversations" && (record["files"] as? [String: String])?["dialogue.jsonl"] != nil
             let copy = dialogue && record["duplicate_of"] is String
             let incomplete = dialogue && (context["parse_errors"] as? Int ?? 0) > 0
-            let hold = policyAliases.compactMap { policyReason(id: $0, repo: repo, path: path, original: original) }.first
+            // A policy for one section must not hide every other section of the same journal.
+            let hold = policyAliases.compactMap { policyReason(id: $0, repo: repo, path: campaign == nil ? path : "", original: original) }.first
                 ?? (gitHeld ? "Commit déjà classé hors mémoire" : nil)
                 ?? (copy ? "Dialogue identique déjà présent dans le catalogue." : nil)
                 ?? (incomplete ? "Réponse illisible dans le dialogue. Vérifiez l’archive." : nil)
             let aside = ["internal_review", "empty_export"].contains(context["conversation_kind"] as? String ?? "")
                 || (dialogue && context["has_user_text"] as? Bool == false)
             let ownExclusion = policyIndex.isWorkspaceExclusion(target)
-            let enabled = hold == nil && digest != nil && (preferences[id] ?? !aside)
+            let enabled = hold == nil && digest != nil && (preferences[id] ?? archive.flatMap { preferences[$0] } ?? !aside)
             let hash = digest?.hash
             var state = !enabled ? "excluded" : documents[target] == nil ? "new" : documents[target]?.contentHash == hash ? "current" : "modified"
             // A change of representation alone must never trigger a paid re-import of an unchanged archive.
             if dialogue, state == "modified", let old = context["archive_sha256"] as? String,
                documents[target]?.contentHash == old { state = "current" }
+            var coverage: String?
+            if enabled, let old = context["archive_sha256"] as? String, !old.isEmpty, let hash {
+                if let archive, context["entry_sha256"] as? String == hash, documents["source:" + archive]?.contentHash == old {
+                    claimed.insert("source:" + archive)
+                    if matched == nil { state = "current"; coverage = "Cette entrée figure déjà dans le journal en mémoire." }
+                } else if record["kind"] as? String == "benchmarks", context["summary_sha256"] as? String == hash,
+                          documents[target]?.contentHash == old {
+                    state = "current"; coverage = "Le rapport complet est déjà en mémoire."
+                }
+            }
             if enabled && failures[target] != nil { state = "failed" }
             if enabled && !comparisonAvailable { state = "unknown" }
             if preferences[id] != false && readError != nil && hold == nil && !aside { state = unsupported ? "unsupported" : "error" }
@@ -549,7 +580,7 @@ public final class MemoryWorkspace {
             }
             if let matched { claimed.insert(matched) }
             record["memory"] = ["state": state, "enabled": enabled, "document_id": target, "stored": matched != nil,
-                                "can_remove": matched != nil && (hold == nil || ownExclusion), "locked": (hold != nil && !ownExclusion) || digest == nil, "reason": hold ?? readError ?? failures[target] ?? "", "hash": hash ?? "", "stored_hash": documents[target]?.contentHash ?? ""]
+                                "can_remove": matched != nil && (hold == nil || ownExclusion), "locked": (hold != nil && !ownExclusion) || digest == nil, "reason": hold ?? readError ?? failures[target] ?? coverage ?? "", "hash": hash ?? "", "stored_hash": documents[target]?.contentHash ?? ""]
             if foreign {
                 // Catalogue d'une autre banque : consultable, jamais envoyé ni retiré depuis celle-ci.
                 record["memory"] = ["state": "other_bank", "enabled": false, "document_id": target, "stored": matched != nil,
@@ -593,7 +624,7 @@ public final class MemoryWorkspace {
     }
     public func link(_ id: String, document: String) throws {
         try requireLoadedContext()
-        guard readable.contains(id), let row = records.first(where: { $0["id"] as? String == id }),
+        guard readable.contains(id), let row = records.first(where: { $0["id"] as? String == id }), campaignID(row) == nil,
               let state = row["memory"] as? [String: Any], state["locked"] as? Bool != true,
               state["stored"] as? Bool != true, documents[document] != nil,
               records.contains(where: { $0["id"] as? String == "bank:" + document && ($0["memory"] as? [String: Any])?["locked"] as? Bool != true })
@@ -613,9 +644,9 @@ public final class MemoryWorkspace {
         if try await hasActiveWork(bank, client: currentClient) { throw failure("Des opérations sont encore en cours. Consultez « Activité › Traitements » puis actualisez.") }
     }
     /// Refreshes only the local archive. It does not require or contact Hindsight.
-    public func refreshSources(conversationsOnly: Bool = false) async {
+    public func refreshSources(scope: MemoryFolderViewModel.CollectionScope? = nil) async {
         confirmation = nil; message = nil; error = nil
-        await folder.collectSources(conversationsOnly: conversationsOnly)
+        await folder.collectSources(scope: scope)
         if loadedBank != bank() || loadedRoot != folder.repository?.path || loadedServer != client().baseURL {
             documents = [:]; comparisonAvailable = false
         }
@@ -666,9 +697,22 @@ public final class MemoryWorkspace {
             let context = row["context"] as? [String: Any] ?? [:]
             let dialogue = kind == "conversations" && (row["files"] as? [String: String])?["dialogue.jsonl"] != nil
             var metadata = ["source_record_id": id, "repo": repo, "project": project, "kind": kind]
-            var tags = ["source:catalog", "project:" + project, "repo:" + repo]
+            var tags = ["source:catalog", "project:" + project]
+            if !repo.isEmpty { tags.append("repo:" + repo) }
             let description: String
-            if dialogue {
+            var strategy = "doc"
+            if campaignID(row) != nil {
+                strategy = "campaign"
+                tags.append("source:campaign")
+                metadata["path"] = context["managed_path"] as? String
+                description = context["claims"] as? String ?? "Journal · " + repo
+            } else if kind == "benchmarks", (row["files"] as? [String: String])?["benchmark_summary"] != nil {
+                strategy = "report"
+                tags.append("source:report")
+                metadata["path"] = row["source_id"] as? String
+                description = "Synthèse de benchmark · " + (row["title"] as? String ?? id) + ". Conserver la couverture, les unités et les limites."
+            } else if dialogue {
+                strategy = "conversation"
                 let ref = row["source_id"] as? String ?? id
                 metadata["session"] = ref
                 tags.append("source:conversation")
@@ -682,13 +726,17 @@ public final class MemoryWorkspace {
             }
             return MemoryItem(content: .text(text), timestamp: .string(row["source_updated_at"] as? String ?? ISO8601DateFormatter().string(from: Date())),
                               context: description, metadata: metadata, documentId: target,
-                              tags: tags, observationScopes: .string("shared"), strategy: dialogue ? "conversation" : "doc")
+                              tags: tags, observationScopes: .string("shared"), strategy: strategy)
+        }
+        guard items.count == selected.count, Set(items.compactMap(\.documentId)).count == items.count else {
+            error = "Identifiants du catalogue invalides ou dupliqués ; envoi suspendu."; return
         }
         let chars = selected.reduce(0) { $0 + (texts[$1["id"] as? String ?? ""]?.count ?? 0) }
         let binds = boundBank == nil
         var consumed = false
+        let labels = ["conversation": "Dialogue · ", "campaign": "Journal · ", "report": "Benchmark · "]
         let lines = zip(selected, items).map { row, item in
-            let label = item.strategy == "conversation" ? "Dialogue · " : ""
+            let label = labels[item.strategy ?? ""] ?? ""
             return "• " + label + (row["title"] as? String ?? "") + " — " + (item.documentId ?? "")
         }
         confirmation = ConfirmationRequest(title: "Envoyer les sources à Hindsight ?", message: "\(Format.count(items.count, "source", "sources")) vers « \(bank) », environ \(Format.number(chars / 4)) jetons de texte avant extraction.\n\n" + lines.joined(separator: "\n") + "\n\nLes sources modifiées remplacent leur version mémorisée. Aucune suppression d’autres documents. La consolidation dépend des réglages de la banque." + (binds ? "\n\nCe dossier sera rattaché à « \(bank) » : ses sources ne pourront pas être envoyées à une autre banque." : ""), confirmTitle: "Envoyer") { [weak self] in

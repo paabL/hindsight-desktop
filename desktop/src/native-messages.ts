@@ -6,6 +6,10 @@ import type { Confirmation, Row, Snapshot } from './types';
 // Seuls les champs système du pont sont localisés. Le contenu des documents, les noms,
 // les requêtes, les identifiants et le texte à retaper restent intacts.
 const exact: Record<string, string> = {
+  'Entrée de journal invalide.': 'Invalid journal entry.',
+  'Cette entrée figure déjà dans le journal en mémoire.':
+    'This entry is already in the stored journal.',
+  'Le rapport complet est déjà en mémoire.': 'The full report is already stored.',
   'Annuler cette correction ?': 'Undo this correction?',
   'Correction annulée.': 'Correction undone.',
   'Le fait ou sa correction a changé. Actualisez avant de réessayer.':

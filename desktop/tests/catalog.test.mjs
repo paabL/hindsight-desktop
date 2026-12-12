@@ -185,3 +185,22 @@ test('les documents manuels conservent leur format et ne sont pas des archives t
   assert.equal(isAsideRecord(tex), false);
   assert.equal(filterRecords([tex, pdf], '', 'document', 'nomad').length, 2);
 });
+
+test('journal entries are filterable and benchmarks open on the summary', () => {
+  const entry = {
+    kind: 'documents',
+    id: 'day',
+    files: { journal_entry: 'entry.md' },
+  };
+  const report = {
+    kind: 'benchmarks',
+    id: 'report',
+    files: { 'report.json': 'raw.json', 'document.md': 'raw.md', benchmark_summary: 'summary.md' },
+  };
+  const doc = { kind: 'documents', id: 'doc', files: { 'document.md': 'other.md' } };
+  assert.deepEqual(filterRecords([entry, report, doc], '', 'journal', 'all'), [entry]);
+  assert.deepEqual(filterRecords([entry, report, doc], '', 'document', 'all'), [doc]);
+  assert.equal(sourceTextPath(entry), 'entry.md');
+  assert.equal(sourceOriginalPath(entry), null);
+  assert.equal(sourceTextPath(report), 'summary.md');
+});

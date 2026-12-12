@@ -74,6 +74,10 @@ export function sourceTextPath(record: Row): string | null {
   if (!Array.isArray(files) && typeof files === 'object') {
     if (record.kind === 'conversations' && typeof files['dialogue.jsonl'] === 'string')
       return files['dialogue.jsonl'];
+    if (record.kind === 'documents' && typeof files.journal_entry === 'string')
+      return files.journal_entry;
+    if (record.kind === 'benchmarks' && typeof files.benchmark_summary === 'string')
+      return files.benchmark_summary;
     const document = files['document.md'];
     if (typeof document === 'string') return document;
     if (document && typeof document.path === 'string') return document.path;
@@ -158,7 +162,7 @@ export function filterRecords(
     (r) =>
       (kind === 'all' ||
         (kind === 'research' && ['note', 'report', 'document'].includes(sourceKind(r.kind))) ||
-        sourceKind(r.kind) === kind) &&
+        (r.files?.journal_entry ? 'journal' : sourceKind(r.kind)) === kind) &&
       (project === 'all' || r.project === project) &&
       (repository === 'all' || r.repository === repository) &&
       (!q || fieldsOf(r).some((v) => v.includes(q))),
@@ -176,7 +180,7 @@ export function catalogProjects(catalog: Row | null): [string, string][] {
 }
 
 export function sourceOriginalPath(record: Row): string | null {
-  if (record.kind !== 'documents') return null;
+  if (record.kind !== 'documents' || record.files?.journal_entry) return null;
   return (
     (Object.values(record.files || {}).find(
       (p) => typeof p === 'string' && /\.(md|tex|pdf)$/i.test(p),

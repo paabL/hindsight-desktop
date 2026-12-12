@@ -145,14 +145,16 @@ public final class MemoryFolderViewModel {
         } catch { self.error = "Fichier inaccessible : \(error.localizedDescription)" }
     }
 
-    public func collectSources(conversationsOnly: Bool = false) async {
+    public enum CollectionScope: String { case conversations, journals, benchmarks }
+
+    public func collectSources(scope: CollectionScope? = nil) async {
         guard canCollect, let root = repository else { error = "Le dossier ne peut pas être collecté."; return }
         let script = root.appendingPathComponent("collect.py")
         let issues = FileSafety.inspect(script, requireExecutable: false).filter(\.isBlocking)
         guard issues.isEmpty else { error = issues.map(\.description).joined(separator: "\n"); return }
         guard let data = try? Data(contentsOf: script) else { error = "Collecteur illisible."; return }
         await collect(root: root, expectedHash: SHA256.hex(data),
-                      arguments: conversationsOnly ? ["--source", "conversations"] : [])
+                      arguments: scope.map { ["--source", $0.rawValue] } ?? [])
     }
 
     private func collect(root: URL, expectedHash: String, arguments: [String] = [], importing isImport: Bool = false) async {
