@@ -172,6 +172,57 @@ final class OperationsViewModelTests: XCTestCase {
         XCTAssertNil(vm.activityMessage)
     }
 
+    func testClearFailedSnapshotsAllPagesAndProtectsResolvedRowsAndActiveBatches() async throws {
+        let t = MockTransport()
+        t.on("GET", "/health", json: "{}")
+        let vm = make(t)
+        vm.statusFilter = .processing
+        vm.typeFilter = "consolidation"
+        t.on("GET", "\(bankPath)/operations") { req in
+            let offset = Int(req.queryValue("offset")!)!
+            let items = (offset..<min(103, offset + 100)).map {
+                OperationResponse(id: "id-\($0)", taskType: "retain", itemsCount: 1, createdAt: "2026-12-11", status: "failed")
+            }
+            let page = OperationsListResponse(bankId: testBank, total: 103, limit: 100, offset: offset, operations: items)
+            return MockResponse(body: try! JSONEncoder().encode(page))
+        }
+        vm.pauseGate = { _ in "Paused" }
+        await vm.requestClearFailed()
+        let confirmation = try XCTUnwrap(vm.confirmation)
+        XCTAssertTrue(writes(t).isEmpty)
+        XCTAssertEqual(confirmation.severity, .destructive)
+        XCTAssertTrue(confirmation.title.contains("103") && confirmation.title.contains(testBank))
+        XCTAssertEqual(t.requests.map { $0.queryValue("offset") }, ["0", "100"])
+        XCTAssertTrue(t.requests.allSatisfy { $0.queryValue("status") == "failed" && $0.queryValue("type") == nil && $0.queryValue("exclude_parents") == "true" })
+        t.on("GET", "\(bankPath)/operations/*") { req in
+            let id = String(req.path.split(separator: "/").last!)
+            let status = ["id-0":"completed", "id-1":"processing", "id-2":"cancelled", "id-3":"pending", "parent":"processing"][id] ?? "failed"
+            let metadata = id == "id-4" ? #"{"parent_operation_id":"parent"}"# : "{}"
+            return .json(#"{"operation_id":"\#(id)","status":"\#(status)","result_metadata":\#(metadata)}"#)
+        }
+        t.on("DELETE", "\(bankPath)/operations/*/delete", json: #"{"operation_id":"id","success":true,"message":"ok"}"#)
+        t.on("DELETE", "\(bankPath)/operations/id-5/delete", json: #"{"detail":"changed"}"#, status: 409)
+        t.on("GET", "\(bankPath)/operations", json: #"{"bank_id":"b","total":0,"limit":100,"offset":0,"operations":[]}"#)
+        await confirmation.perform()
+        XCTAssertEqual(writes(t).map(\.path), (5..<103).map { "\(bankPath)/operations/id-\($0)/delete" })
+        XCTAssertTrue(writes(t).allSatisfy { $0.method == "DELETE" })
+        XCTAssertTrue(vm.actionMessage?.contains("97 échecs supprimés sur 103") == true)
+        XCTAssertEqual(vm.statusFilter, .processing)
+        XCTAssertFalse(vm.isBusy)
+    }
+
+    func testClearFailedChecksReadOnlyAgainWhenConfirmed() async throws {
+        let t = MockTransport()
+        t.installStandardRoutes()
+        let vm = make(t)
+        await vm.requestClearFailed()
+        let confirmation = try XCTUnwrap(vm.confirmation)
+        t.on("GET", "/health") { _ in MockResponse(headers: ["X-Hindsight-Mode":"consultation"]) }
+        await confirmation.perform()
+        XCTAssertTrue(vm.consultationOnly)
+        XCTAssertTrue(writes(t).isEmpty)
+    }
+
     func testIndividualRetryRefusalIsReportedAsFailure() async throws {
         let t = MockTransport()
         t.installStandardRoutes()
@@ -193,6 +244,7 @@ final class OperationsViewModelTests: XCTestCase {
         XCTAssertFalse(vm.rows.isEmpty)
         vm.requestRetry(vm.failedRows[0])
         await vm.requestRetryAllFailed()
+        await vm.requestClearFailed()
         XCTAssertNil(vm.confirmation)
         XCTAssertTrue(writes(t).isEmpty)
     }

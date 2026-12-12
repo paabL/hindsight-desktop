@@ -753,14 +753,17 @@ function factsData() {
     type: factType,
   };
 }
+const clearedHistory = new Set<string>();
 function operationsData() {
+  const visible = clearedHistory.has(selectedBank)
+    ? operations.filter((op) => op.status !== 'failed')
+    : operations;
   const matching =
     operationStatus === 'all'
-      ? operations
-      : operations.filter((operation) => operation.status === operationStatus);
+      ? visible
+      : visible.filter((operation) => operation.status === operationStatus);
   const counts: Row = {};
-  for (const operation of operations)
-    counts[operation.status] = (counts[operation.status] || 0) + 1;
+  for (const operation of visible) counts[operation.status] = (counts[operation.status] || 0) + 1;
   return {
     items: matching,
     total: matching.length,
@@ -1085,14 +1088,40 @@ export async function exampleRequest(command: string, args: Row, section: Sectio
   const snapshot = exampleSnapshot((command === 'section' ? args.section : section) as Section);
   if (command === 'model.open')
     return localizeExample({ model: models.find((m) => m.id === args.id) || models[0] });
+  if (command === 'operations.clearFailed' && operationsData().counts.failed) {
+    snapshot.confirmations = [
+      {
+        id: 'example-clear-' + selectedBank,
+        title: t(
+          'Supprimer 1 échec de « ' + selectedBank + ' » ?',
+          'Delete 1 failure from “' + selectedBank + '”?',
+        ),
+        message: t(
+          'Seule l’entrée en échec de l’exemple sera retirée. Les traitements actifs seront conservés.',
+          'Only the failed example entry will be removed. Active operations will be kept.',
+        ),
+        confirmTitle: t('Vider les échecs', 'Clear failures'),
+        destructive: true,
+      },
+    ];
+    return snapshot;
+  }
+  if (
+    command === 'confirm' &&
+    args.id === 'example-clear-' + selectedBank &&
+    section === 'operations'
+  ) {
+    clearedHistory.add(selectedBank);
+    snapshot.data = localizeExample(operationsData());
+  }
   if (command === 'model.refreshAll') {
     snapshot.confirmations = [
       {
         id: 'example-refresh-all',
         title: t('Tout régénérer dans cette banque ?', 'Regenerate all knowledge in this bank?'),
         message: t(
-          `Le modèle traiterait les ${models.length} connaissances de cette banque, y compris celles masquées par le filtre.`,
-          `The model would process all ${models.length} items in this bank, including those hidden by the filter.`,
+          `Le modèle traiterait les ${models.length} connaissances de cette banque une par une, y compris celles masquées par le filtre.`,
+          `The model would process all ${models.length} items in this bank one at a time, including those hidden by the filter.`,
         ),
         confirmTitle: t('Tout régénérer', 'Regenerate all'),
         destructive: false,

@@ -79,6 +79,7 @@ public final class BankAdminViewModel {
     public private(set) var refreshingIDs: Set<String> = []
     public private(set) var refreshSubmissionErrors: [String: String] = [:]
     private var submittingRefreshes = false
+    public internal(set) var knowledgeBatch = KnowledgeRefreshBatch()
 
     func loadRefreshing() async {
         if let active = try? await activeRefreshIDs(requireAllIDs: false) {
@@ -281,7 +282,7 @@ public final class BankAdminViewModel {
     }
 
     public func requestRefreshAllMentalModels() async {
-        guard !submittingRefreshes else { return }
+        guard !submittingRefreshes, !knowledgeBatch.isRunning else { return }
         if let reason = pauseGate?(bank) { actionMessage = reason; return }
         submittingRefreshes = true
         defer { submittingRefreshes = false }
@@ -302,42 +303,30 @@ public final class BankAdminViewModel {
             let cost = estimate?(.mentalModelRefresh(count: ids.count))
             confirmation = ConfirmationRequest(
                 title: "Tout régénérer dans « \(bank) » ?",
-                message: "Le modèle traitera \(Format.count(ids.count, "connaissance")) sur \(Format.number(models.count)), y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées."
+                message: "Le modèle traitera \(Format.count(ids.count, "connaissance")) sur \(Format.number(models.count)), y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées. L’app attendra la fin de chaque traitement avant d’envoyer le suivant. Gardez-la ouverte jusqu’à la fin du lot."
                     + (cost.map { "\n\n" + $0.summary } ?? ""),
                 confirmTitle: "Tout régénérer", severity: .normal
             ) { [weak self] in
-                await self?.submitRefreshes(ids)
+                await self?.submitRefreshes(ids, names: Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0.name) }))
             }
         } catch { actionMessage = "Échec : \(error.userMessage)" }
     }
 
-    private func submitRefreshes(_ ids: [String]) async {
-        guard !submittingRefreshes else { return }
+    private func submitRefreshes(_ ids: [String], names: [String: String]) async {
+        guard !submittingRefreshes, !knowledgeBatch.isRunning else { return }
         if let reason = pauseGate?(bank) { actionMessage = reason; return }
         submittingRefreshes = true
         defer { submittingRefreshes = false }
-        // Une régénération a pu démarrer pendant la confirmation. Seuls les éléments confirmés restent candidats.
         do {
             let active = try await activeRefreshIDs()
-            refreshingIDs.formUnion(active)
-        } catch { actionMessage = "Échec : \(error.userMessage)"; return }
-        refreshSubmissionErrors = [:]
-        var submitted = 0
-        for id in ids where !refreshingIDs.contains(id) {
-            if let reason = pauseGate?(bank) { actionMessage = reason; return }
-            if Task.isCancelled { actionMessage = "Annulé"; return }
-            do {
-                _ = try await client.refreshMentalModel(bank, id: id)
-                refreshingIDs.insert(id)
-                submitted += 1
-            } catch is CancellationError {
-                actionMessage = "Annulé"
-                return
-            } catch {
-                refreshSubmissionErrors[id] = error.userMessage
-            }
-        }
-        actionMessage = "\(Format.count(submitted, "régénération mise", "régénérations mises")) en file. Suivi dans « Activité › Traitements »."
+            try Task.checkCancellation()
+            refreshingIDs = active
+            refreshSubmissionErrors = [:]
+            knowledgeBatch.start(bank: bank, ids: ids, names: names, client: client, active: active,
+                pause: { self.pauseGate?(self.bank) },
+                readActive: { try await self.activeRefreshIDs() },
+                rejected: { id, message in self.refreshSubmissionErrors[id] = message })
+        } catch { actionMessage = "Échec : \(error.userMessage)" }
     }
 
     public func requestRefreshMentalModel(_ m: MentalModelResponse) {
@@ -345,7 +334,7 @@ public final class BankAdminViewModel {
             actionMessage = reason
             return
         }
-        guard !refreshingIDs.contains(m.id) else {
+        guard !refreshingIDs.contains(m.id), !knowledgeBatch.contains(bank: bank, id: m.id) else {
             actionMessage = "Une régénération de « \(m.name) » est déjà en cours ou en file."
             return
         }

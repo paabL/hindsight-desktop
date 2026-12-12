@@ -39,6 +39,7 @@ import { nativeSystemMessage } from '../native-messages';
 import { OBSERVATION_SCOPES, isListedScope } from '../observation-scopes';
 import { factTypeLabel, factTypePluralLabel } from '../fact-types';
 import DocumentContent from './DocumentContent';
+import KnowledgeBatch from '../components/KnowledgeBatch';
 
 /** Événements de l’historique d’un document (`kind` du serveur), avec les mots de l’app. */
 const documentEvents: Record<string, [string, string]> = {
@@ -398,7 +399,8 @@ export function Models({ data, run, busy, notify }: PageProps) {
   }, [shown, submitted]);
   // Régénération en attente ou en cours (opérations de Traitements) : l'état prime sur « À régénérer ».
   const refreshing = new Set<string>(Array.isArray(data.refreshing) ? data.refreshing : []);
-  const canRefresh = allModels?.some((item) => !refreshing.has(item.id));
+  if (data.refreshBatch?.currentID) refreshing.add(data.refreshBatch.currentID);
+  const canRefresh = !data.batchRunning && allModels?.some((item) => !refreshing.has(item.id));
   const submissionErrors = new Map(Object.entries<string>(data.refreshSubmissionErrors || {}));
   const failedSubmissions = allModels?.filter((item) => submissionErrors.has(item.id)) || [];
   const refreshFailed = (m: Row) =>
@@ -423,8 +425,8 @@ export function Models({ data, run, busy, notify }: PageProps) {
                 data.refreshBlocked
                   ? nativeSystemMessage(data.refreshBlocked)
                   : t(
-                      'Régénérer les pages et les modèles mentaux de toute la banque, même si un filtre est actif.',
-                      'Regenerate all knowledge pages and mental models in the bank, including filtered items.',
+                      'Régénérer les connaissances une par une dans toute la banque, même si un filtre est actif.',
+                      'Regenerate all items in this bank one at a time, including those hidden by the filter.',
                     )
               }
               onClick={() => void run('model.refreshAll')}
@@ -437,6 +439,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
           </>
         }
       />
+      <KnowledgeBatch data={data} run={run} busy={busy} />
       <div className="list-toolbar knowledge-toolbar">
         <div className="standalone-search input-with-icon">
           <Search size={17} />
@@ -591,7 +594,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
               <>
                 <Button
                   icon={WandSparkles}
-                  disabled={busy || refreshing.has(shown.id)}
+                  disabled={busy || data.batchRunning || refreshing.has(shown.id)}
                   title={
                     refreshing.has(shown.id)
                       ? t(

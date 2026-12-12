@@ -1247,6 +1247,30 @@
   font-size: var(--text-xs);
 }
 
+/* Séries de régénérations, dans Connaissances et Traitements */
+.knowledge-batch {
+  padding: 12px 20px 16px;
+  margin-bottom: 18px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.batch-heading,
+.batch-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.knowledge-batch .progress-track {
+  margin: 8px 0 12px;
+}
+.batch-current {
+  overflow-wrap: anywhere;
+}
+.batch-stats {
+  color: var(--secondary);
+  margin-top: 4px;
+}
 /* Activité › Traitements */
 .operations-summary {
   display: flex;
@@ -1266,6 +1290,10 @@
   align-items: center;
   gap: 8px;
   color: var(--secondary);
+}
+.operations-summary .failure-actions {
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .operations-summary strong {
   color: var(--ink);

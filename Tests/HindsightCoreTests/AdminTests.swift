@@ -148,6 +148,9 @@ final class BankAdminTests: XCTestCase {
                 return .json(#"{"operations":[\#(row)],"bank_id":"b","total":\#(ids.count),"limit":1,"offset":\#(offset)}"#)
             }
         }
+        vm.knowledgeBatch.pollInterval = .milliseconds(10)
+        t.on("GET", "/health", json: "{}")
+        t.on("GET", "\(bankPath)/operations/op-r", json: #"{"operation_id":"op-r","status":"processing"}"#)
         queue(includeLate: false)
         t.on("POST", "\(bankPath)/mental-models/*/refresh", json: #"{"operation_id":"op-r","status":"queued"}"#)
         t.on("POST", "\(bankPath)/mental-models/rejected/refresh", json: #"{"detail":"refused"}"#, status: 403)
@@ -159,11 +162,63 @@ final class BankAdminTests: XCTestCase {
         XCTAssertTrue(t.requests.allSatisfy { $0.method == "GET" })
         queue(includeLate: true)
         await confirmation.perform()
+        try await waitForBatch { vm.knowledgeBatch.progress?.skipped == 1 }
+        XCTAssertEqual(vm.knowledgeBatch.progress?.phase, "waiting")
+        XCTAssertFalse(t.requests.contains { $0.method == "POST" })
+        t.on("GET", "\(bankPath)/operations", json: #"{"operations":[],"bank_id":"b","limit":100,"offset":0,"total":0}"#)
+        try await waitForBatch { t.requests.filter { $0.path.hasSuffix("/operations/op-r") }.count >= 2 }
+        XCTAssertEqual(t.requests.filter { $0.method == "POST" }.map(\.path), ["\(bankPath)/mental-models/page/refresh"])
+        XCTAssertEqual(vm.knowledgeBatch.progress?.currentName, "page")
+        t.on("GET", "\(bankPath)/operations/op-r", json: #"{"operation_id":"op-r","status":"completed"}"#)
+        try await waitForBatch { !vm.knowledgeBatch.isRunning }
         XCTAssertEqual(t.requests.filter { $0.method == "POST" }.map(\.path),
                        ["page", "model", "rejected"].map { "\(bankPath)/mental-models/\($0)/refresh" })
-        XCTAssertTrue(vm.refreshingIDs.isSuperset(of: ["page", "model", "late"]))
+        XCTAssertEqual(vm.knowledgeBatch.progress?.completed, 2)
+        XCTAssertEqual(vm.knowledgeBatch.progress?.failed, 1)
+        XCTAssertEqual(vm.knowledgeBatch.progress?.skipped, 1)
+        XCTAssertEqual(vm.knowledgeBatch.progress?.phase, "completed")
         XCTAssertFalse(vm.refreshingIDs.contains("rejected"))
         XCTAssertTrue(vm.refreshSubmissionErrors["rejected"]?.contains("403") == true)
+    }
+
+    private func waitForBatch(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(4)
+        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(condition())
+    }
+
+    func testRefreshBatchDoesNotReplayOrContinueAnUncertainSubmission() async throws {
+        let t = MockTransport()
+        t.on("GET", "/health", json: "{}")
+        t.on("POST", "\(bankPath)/mental-models/one/refresh", json: #"{"detail":"lost connection"}"#, status: 503)
+        let batch = KnowledgeRefreshBatch()
+        batch.start(bank: testBank, ids: ["one", "two"], names: [:], client: makeClient(t), active: [],
+                    pause: { nil }, readActive: { [] }, rejected: { _, _ in })
+        try await waitForBatch { !batch.isRunning }
+        XCTAssertEqual(batch.progress?.phase, "interrupted")
+        XCTAssertTrue(batch.progress?.issue?.contains("503") == true)
+        XCTAssertEqual(t.requests.filter { $0.method != "GET" }.map(\.path), ["\(bankPath)/mental-models/one/refresh"])
+    }
+
+    func testRefreshBatchCountsTerminalFailureAndStopOnlyDropsFutureSubmissions() async throws {
+        let t = MockTransport()
+        t.on("GET", "/health", json: "{}")
+        for (id, status) in [("one", "failed"), ("two", "pending")] {
+            t.on("POST", "\(bankPath)/mental-models/\(id)/refresh", json: #"{"operation_id":"op-\#(id)","status":"pending"}"#)
+            t.on("GET", "\(bankPath)/operations/op-\(id)", json: #"{"operation_id":"op-\#(id)","status":"\#(status)"}"#)
+        }
+        let batch = KnowledgeRefreshBatch()
+        batch.start(bank: testBank, ids: ["one", "two", "three"], names: [:], client: makeClient(t), active: [],
+                    pause: { nil }, readActive: { [] }, rejected: { _, _ in })
+        try await waitForBatch { t.requests.contains { $0.path.hasSuffix("/operations/op-two") } }
+        XCTAssertEqual(batch.progress?.failed, 1)
+        XCTAssertTrue(batch.contains(bank: testBank, id: "three"))
+        XCTAssertFalse(batch.contains(bank: "other", id: "three"))
+        batch.stop()
+        XCTAssertEqual(batch.progress?.phase, "stopped")
+        XCTAssertFalse(batch.isRunning)
+        XCTAssertEqual(t.requests.filter { $0.method != "GET" }.map(\.path),
+                       ["one", "two"].map { "\(bankPath)/mental-models/\($0)/refresh" })
     }
 
     func testRefreshAllRechecksPauseAndRefusesAnUnreadableQueue() async throws {

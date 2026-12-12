@@ -345,8 +345,99 @@ public final class OperationsViewModel {
         }
     }
 
-    /// Prépare une liste figée avant toute écriture : paginer après chaque relance ferait sauter
-    /// des entrées, puisque les opérations remises en file quittent le filtre « failed ».
+    // Réunir toutes les pages avant de modifier le filtre côté serveur, sinon les décalages sautent des lignes.
+    private func failedOperationIDs() async throws -> [String] {
+        var found: [String] = []
+        var seen: Set<String> = []
+        var offset = 0
+        var target: Int?
+        repeat {
+            try Task.checkCancellation()
+            let page = try await client.listOperations(bank, status: "failed", limit: 100,
+                                                       offset: offset, excludeParents: true)
+            if target == nil { target = page.total }
+            guard page.offset == offset, !page.operations.isEmpty || offset >= (target ?? 0) else {
+                throw HindsightError.refused("La liste des échecs a changé pendant le chargement. Réessayez.")
+            }
+            for row in page.operations where row.status == "failed" && !row.id.isEmpty && seen.insert(row.id).inserted {
+                found.append(row.id)
+            }
+            offset += page.operations.count
+            activityMessage = "Recherche des échecs : \(Format.count(found.count, "trouvé"))…"
+        } while offset < (target ?? 0)
+        try Task.checkCancellation()
+        return found
+    }
+
+    public func requestClearFailed() async {
+        guard !isBusy, !consultationOnly else { return }
+        isBusy = true
+        activityMessage = "Recherche des opérations en échec…"
+        defer { isBusy = false; activityMessage = nil }
+        do {
+            let ids = try await failedOperationIDs()
+            guard !ids.isEmpty else {
+                actionMessage = "Aucune opération en échec à supprimer."
+                await reload(silently: true)
+                return
+            }
+            confirmation = ConfirmationRequest(
+                title: "Supprimer \(Format.count(ids.count, "échec")) de « \(bank) » ?",
+                message: "Les entrées en échec de cette banque seront supprimées de l’historique du serveur, même celles hors écran. Vous ne pourrez plus les relancer depuis cette liste. Les documents, les faits, les connaissances et les traitements actifs sont conservés.",
+                confirmTitle: "Vider les échecs", severity: .destructive
+            ) { [weak self] in await self?.clearFailed(ids) }
+        } catch is CancellationError {
+        } catch { actionMessage = "Échec : \(error.userMessage)" }
+    }
+
+    private func clearFailed(_ ids: [String]) async {
+        guard !isBusy, !consultationOnly else { return }
+        isBusy = true
+        defer { isBusy = false; activityMessage = nil }
+        var removed = 0
+        var problem: String?
+        do {
+            consultationOnly = try await client.isConsultationOnly()
+            guard !consultationOnly else {
+                actionMessage = "Le serveur est en mode consultation. Suppression impossible."
+                return
+            }
+            var activeParents: [String: Bool] = [:]
+            for (index, id) in ids.enumerated() {
+                try Task.checkCancellation()
+                activityMessage = "Suppression des échecs · \(Format.number(index + 1)) sur \(Format.number(ids.count))…"
+                do {
+                    // Le serveur autorise aussi la suppression des succès et des annulations.
+                    let row = try await client.operation(bank, id: id)
+                    guard row.operationId == id, row.status == "failed",
+                          row.resultMetadata?["is_parent"]?.boolValue != true else { continue }
+                    // Retirer un enfant pendant un lot actif fausserait son résultat global.
+                    if let parent = row.resultMetadata?["parent_operation_id"]?.stringValue {
+                        if activeParents[parent] == nil {
+                            let group = try await client.operation(bank, id: parent)
+                            activeParents[parent] = !["completed", "failed", "cancelled"].contains(group.status)
+                        }
+                        guard activeParents[parent] == false else { continue }
+                    }
+                    try Task.checkCancellation()
+                    let response = try await client.deleteOperation(bank, id: id)
+                    guard response.success else { throw HindsightError.refused(response.message) }
+                    if selectedID == id { choose(nil) }
+                    removed += 1
+                } catch is CancellationError { throw CancellationError() }
+                catch {
+                    if problem == nil { problem = error.userMessage }
+                    if let status = (error as? HindsightError)?.httpStatus, [401, 403, 429].contains(status) { break }
+                }
+            }
+        } catch is CancellationError {
+            problem = "Annulé"
+        } catch { problem = error.userMessage }
+        let result = "\(Format.count(removed, "échec supprimé", "échecs supprimés")) sur \(Format.number(ids.count))."
+        actionMessage = result + (problem.map { " \($0)" } ?? "")
+        await reload(silently: true)
+    }
+
     public func requestRetryAllFailed() async {
         guard !isBusy, !consultationOnly, !blockedByPause() else { return }
         isBusy = true
@@ -354,28 +445,7 @@ public final class OperationsViewModel {
         defer { isBusy = false; activityMessage = nil }
         let ids: [String]
         do {
-            var found: [String] = []
-            var seen: Set<String> = []
-            var offset = 0
-            var target: Int?
-            repeat {
-                // Les parents de lots sont des agrégateurs ; relancer leurs enfants suffit.
-                let page = try await client.listOperations(bank, status: "failed", limit: 100,
-                                                           offset: offset, excludeParents: true)
-                if target == nil { target = page.total }
-                guard !page.operations.isEmpty else {
-                    if offset < (target ?? 0) {
-                        throw HindsightError.refused("La liste des échecs a changé pendant le chargement. Réessayez.")
-                    }
-                    break
-                }
-                for row in page.operations where row.status == "failed" && seen.insert(row.id).inserted {
-                    found.append(row.id)
-                }
-                offset += page.operations.count
-                activityMessage = "Recherche des échecs : \(Format.count(found.count, "trouvé"))…"
-            } while offset < (target ?? 0)
-            ids = found
+            ids = try await failedOperationIDs()
         } catch is CancellationError {
             return
         } catch {

@@ -622,8 +622,8 @@ export default function App() {
   // Connaissances : une régénération en file ou en cours se suit jusqu'à la fin, sans recharger à la main.
   const knowledgeWork =
     route === 'models' &&
-    Array.isArray(snapshot.data?.refreshing) &&
-    snapshot.data.refreshing.length > 0;
+    (snapshot.data?.batchRunning ||
+      (Array.isArray(snapshot.data?.refreshing) && snapshot.data.refreshing.length > 0));
   useEffect(() => {
     if (
       !ready ||

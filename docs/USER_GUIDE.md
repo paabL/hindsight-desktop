@@ -26,8 +26,14 @@ If needed, create one in **Settings → Memory bank → New bank**.
 - **Knowledge** contains knowledge pages, kept up to date by the server, and
   mental models, which follow a question you ask. Each card names its kind.
   **Regenerate all** covers the entire selected bank, including items hidden
-  by the filter. Review the count and estimate before confirming. Items already
-  queued or running are skipped. Track progress in **Activity → Processing**.
+  by the filter. Review the count and estimate before confirming. The app skips
+  items already queued or running and waits for existing regenerations in that
+  bank to finish. It then submits one item at a time. Keep the app open for the
+  remaining submissions. You can switch views or banks and return to the original
+  bank to follow progress in **Knowledge** or **Activity → Processing**.
+  **Stop further submissions** leaves the current server job alone. Quitting
+  the app or changing servers stops future submissions. If the app loses track
+  of a request, check **Processing** before starting another batch.
 - **Search** offers **Find facts**, **Exact text** and **Ask memory**. The first
   two find stored information; **Ask memory** generates an answer from it.
 - **Models** holds every model setting: who does what in each memory function,
@@ -36,7 +42,11 @@ If needed, create one in **Settings → Memory bank → New bank**.
   for a short explanation. Saving and restarting remain separate actions.
 - **Activity** groups **Processing**, **Usage** and **Logs**. Check these when
   an upload is waiting or a request fails. **Processing** is where you pause or
-  resume the bank's processing; ⋯ offers the other options.
+  resume processing. **Clear failures** permanently removes the confirmed failure
+  records from this bank’s server history, across all pages. You can no longer
+  retry those entries from the list. The app checks each status again and keeps
+  active work, documents, facts and knowledge. Failures that appeared after
+  confirmation and failed children of an active batch may still be listed.
 
 Model actions can incur provider fees. Review the estimate and confirmation
 before generating or refreshing knowledge or asking for an answer.

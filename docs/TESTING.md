@@ -148,6 +148,11 @@ for browser resources:
 `operations-polling.test.mjs` checks the real native bridge against a fake 1.2 API:
 automatic refresh must retain the status filter and 200 opened operations, and
 all 225 operations remain accessible without duplicates. All requests are GET.
+`operations-retry.test.mjs` also covers clearing failure history, cancelling the
+confirmation, rejecting a replay and protecting work retried by another client.
+`knowledge-edit-ui.mjs` checks batch progress and the stop control. Swift tests
+exercise an existing queue, sequential submissions, partial failures and an
+unconfirmed server response.
 
 Release-mode native regressions include delayed/out-of-order pages, 20,000 facts
 retained across bounded concurrent timeline reads, independent source-fact

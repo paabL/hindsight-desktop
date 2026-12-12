@@ -25,13 +25,22 @@ test('la régénération groupée garde la banque, les quantités et le coût en
     confirmation({
       title: 'Tout régénérer dans « Projet Horizon » ?',
       message:
-        'Le modèle traitera 3 connaissances sur 4, y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées.\n\nEstimation : ≈ 40–160 jetons LLM',
+        'Le modèle traitera 3 connaissances sur 4, y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées. L’app attendra la fin de chaque traitement avant d’envoyer le suivant. Gardez-la ouverte jusqu’à la fin du lot.\n\nEstimation : ≈ 40–160 jetons LLM',
       confirmTitle: 'Tout régénérer',
     }),
   );
   assert.equal(result.title, 'Regenerate all knowledge in “Projet Horizon”?');
   assert.equal(result.confirmTitle, 'Regenerate all');
   assert.match(result.message, /process 3 of 4 items/);
+  assert.match(result.message, /Keep it open/);
+  assert.equal(
+    nativeSystemMessage('Supprimer 381 échecs de « Projet » ?'),
+    'Delete 381 failures from “Projet”?',
+  );
+  assert.equal(
+    nativeSystemMessage('379 échecs supprimés sur 381.'),
+    '379 of 381 failures cleared.',
+  );
   assert.match(result.message, /Estimate: ≈ 40–160 LLM tokens/);
   assert.equal(
     nativeSystemMessage('2 régénérations mises en file. Suivi dans « Activité › Traitements ».'),

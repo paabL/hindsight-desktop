@@ -15,6 +15,7 @@ import {
   date,
   number,
 } from '../ui';
+import KnowledgeBatch from '../components/KnowledgeBatch';
 import { PauseTools } from './Consumption';
 
 export default function Operations({
@@ -128,6 +129,7 @@ export default function Operations({
           )}
         </div>
       )}
+      <KnowledgeBatch data={data} run={run} busy={busy} />
       <div className="operations-summary">
         <div>
           <span className="status-dot warning" />
@@ -155,18 +157,32 @@ export default function Operations({
         )}
         <span className="spacer" />
         {count('failed') > 0 && (
-          <Button
-            kind="ghost"
-            icon={RotateCcw}
-            disabled={busy || readOnly}
-            title={t(
-              'Remet en file les opérations en échec.',
-              'Puts failed operations back in the queue.',
-            )}
-            onClick={() => void run('operations.retryFailed')}
-          >
-            {t('Relancer les échecs', 'Retry failed operations')}
-          </Button>
+          <div className="failure-actions">
+            <Button
+              kind="ghost"
+              icon={RotateCcw}
+              disabled={busy || readOnly}
+              title={t(
+                'Remet en file les opérations en échec.',
+                'Puts failed operations back in the queue.',
+              )}
+              onClick={() => void run('operations.retryFailed')}
+            >
+              {t('Relancer les échecs', 'Retry failed operations')}
+            </Button>
+            <Button
+              kind="ghost"
+              icon={Trash2}
+              disabled={busy || readOnly}
+              title={t(
+                'Supprimer l’historique des échecs de cette banque.',
+                'Delete failed operation history for this bank.',
+              )}
+              onClick={() => void run('operations.clearFailed')}
+            >
+              {t('Vider les échecs', 'Clear failures')}
+            </Button>
+          </div>
         )}
       </div>
       <Tabs

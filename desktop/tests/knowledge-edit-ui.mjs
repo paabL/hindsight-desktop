@@ -146,6 +146,41 @@ try {
       })),
     );
     await expect(regenerateAll).toBeEnabled();
+    await page.evaluate(() =>
+      window.__knowledgeFixture.setData((data) => ({
+        ...data,
+        batchRunning: true,
+        refreshBatch: {
+          id: 'demo',
+          total: 6,
+          completed: 2,
+          skipped: 1,
+          failed: 1,
+          phase: 'running',
+          currentID: 'mm-todo',
+          currentName: 'Plan de travail',
+        },
+      })),
+    );
+    const progress = page.locator('.knowledge-batch');
+    await expect(progress).toContainText('Plan de travail');
+    await expect(progress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '4');
+    await expect(regenerateAll).toBeDisabled();
+    await progress
+      .getByRole('button', { name: tr('Arrêter les prochains envois', 'Stop further submissions') })
+      .click();
+    assert.deepEqual((await requests()).at(-1), {
+      command: 'model.stopRefreshAll',
+      args: { id: 'demo' },
+    });
+    await page.evaluate(() =>
+      window.__knowledgeFixture.setData((data) => ({
+        ...data,
+        batchRunning: false,
+        refreshBatch: null,
+      })),
+    );
+    await expect(regenerateAll).toBeEnabled();
     await page.locator('.model-card').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('What is waiting for me?');

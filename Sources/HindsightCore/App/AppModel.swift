@@ -31,6 +31,8 @@ public final class AppModel {
     @ObservationIgnored private var connectionRevision = UUID()
     @ObservationIgnored private var banksRevision = UUID()
     public private(set) var session: BankSession?
+    // Le lot reste lié à son serveur et à sa banque, même si la navigation remplace la session.
+    public private(set) var knowledgeBatch = KnowledgeRefreshBatch()
     public var selectedSection: AppSection = .sources
     /// Dernière erreur à afficher dans une bannière globale.
     public var bannerError: String?
@@ -154,6 +156,8 @@ public final class AppModel {
         session?.operations.stopAutoRefresh()
         session?.documents.closeReader()
         session?.graph.stopAnimation()
+        knowledgeBatch.stop()
+        knowledgeBatch = KnowledgeRefreshBatch()
         serverURL = url
         settings.set(url.absoluteString, forKey: SettingsKey.serverURL)
         client = HindsightClient(baseURL: url, transport: transport)
@@ -200,6 +204,9 @@ public final class AppModel {
             try Task.checkCancellation()
             guard banksRevision == revision, connection == connectionRevision else { return }
             banks = list.banks
+            if let bank = knowledgeBatch.progress?.bank, !banks.contains(where: { $0.bankId == bank }) {
+                knowledgeBatch.stop()
+            }
             // Rattrape ce que la pause n'a pas pu faire serveur injoignable (couper ou rétablir la consolidation,
             // annuler les consolidations et rafraîchissements de pages arrivés entre-temps).
             // Sans actions automatiques (l'app de bureau), rien n'est écrit sans clic : le bandeau de pause
@@ -251,6 +258,7 @@ public final class AppModel {
             if self.automaticActions { Task { await self.coverage.refreshMemory() } }
         }
         s.admin.pauseGate = pause.gate
+        s.admin.knowledgeBatch = knowledgeBatch
         session = s
         coverage?.invalidateContext()
         settings.set(id, forKey: SettingsKey.lastBank)

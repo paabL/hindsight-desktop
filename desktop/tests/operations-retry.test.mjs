@@ -108,6 +108,19 @@ async function withRetryFixture(t, run) {
             : [],
       };
     } else if (
+      request.method === 'GET' &&
+      url.pathname === `${bankPath}/operations/${operationID}`
+    ) {
+      data = { operation_id: operationID, status: state.status };
+    } else if (
+      request.method === 'DELETE' &&
+      url.pathname === bankPath + '/operations/' + operationID + '/delete' &&
+      command === 'confirm' &&
+      state.status === 'failed'
+    ) {
+      state.status = 'deleted';
+      data = { operation_id: operationID, success: true, message: 'deleted' };
+    } else if (
       request.method === 'POST' &&
       url.pathname === `${bankPath}/operations/${operationID}/retry` &&
       command === 'confirm'
@@ -293,3 +306,36 @@ for (const mode of ['bulk', 'individual']) {
     },
   );
 }
+
+test('clearing failed history needs a fresh confirmation, skips retried work and never cancels it', async (t) => {
+  await withRetryFixture(t, async ({ request, state, calls }) => {
+    const writes = () => calls.filter((call) => call.method !== 'GET');
+    const prepare = async () => {
+      const { confirmations } = await request('operations.clearFailed');
+      assert.equal(confirmations.length, 1);
+      assert.equal(confirmations[0].destructive, true);
+      assert.match(confirmations[0].title, /1 échec.*fixture/);
+      return confirmations[0].id;
+    };
+    await request('section', { section: 'operations', status: 'failed' });
+    const cancelled = await prepare();
+    await request('cancel');
+    await assert.rejects(request('confirm', { id: cancelled }), /expiré/);
+    const stale = await prepare();
+    state.status = 'pending';
+    assertFailedSnapshot(await request('confirm', { id: stale }), 0, 1);
+    assert.deepEqual(writes(), []);
+    state.status = 'failed';
+    const id = await prepare();
+    assert.deepEqual(writes(), []);
+    const result = await request('confirm', { id });
+    assertFailedSnapshot(result, 0, 0);
+    assert.ok(result.messages.includes('1 échec supprimé sur 1.'));
+    await assert.rejects(request('confirm', { id }), /expiré/);
+    assert.deepEqual(
+      writes().map((c) => [c.method, c.path]),
+      [['DELETE', bankPath + '/operations/' + operationID + '/delete']],
+    );
+    assert.deepEqual((await request('operations.clearFailed')).confirmations, []);
+  });
+});

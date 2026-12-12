@@ -363,6 +363,9 @@ final class DesktopBridge {
             if admin.mentalModelDetail.value?.id != str("id") { await admin.loadMentalModel(str("id")) }
             guard let model = admin.mentalModelDetail.value, model.id == str("id") else { throw BridgeFailure("Connaissance inconnue.") }
             admin.requestUpdateMentalModel(model, name: str("name"), sourceQuery: str("query"))
+        case "model.stopRefreshAll":
+            if let current = app.knowledgeBatch.progress, current.id == str("id"),
+               current.bank == app.selectedBankID { app.knowledgeBatch.stop() }
         case "model.refreshAll": await (try session()).admin.requestRefreshAllMentalModels()
         case "model.refresh", "model.delete":
             let admin = try session().admin
@@ -382,6 +385,7 @@ final class DesktopBridge {
             case "operation.now": operations.requestRunNow(row)
             default: operations.requestDelete(row)
             }
+        case "operations.clearFailed": await (try session()).operations.requestClearFailed()
         case "operations.retryFailed": await (try session()).operations.requestRetryAllFailed()
         case "consolidation.consolidate": (try session()).consolidation.requestConsolidation()
         case "consolidation.recover": (try session()).consolidation.requestRecoverConsolidation()
@@ -874,6 +878,8 @@ final class DesktopBridge {
 
     func sectionData(sourceRevision: String? = nil) -> [String: Any] {
         let s = app.session
+        let batch = app.knowledgeBatch
+        let progress = batch.progress.flatMap { $0.bank == s?.bank ? $0 : nil }
         switch section {
         case "sources":
             var data = foldersData()
@@ -904,10 +910,13 @@ final class DesktopBridge {
         case "dashboard":
             return ["snapshot": wire(s?.dashboard.snapshot), "insights": wire(s?.dashboard.insights ?? []), "error": wire(s?.dashboard.state.errorMessage), "partialErrors": wire(s?.dashboard.partialErrors ?? [])]
         case "models", "admin":
-            return ["models": wire(s?.admin.mentalModels.value ?? []), "directives": wire(s?.admin.directives.value ?? []),
+            return ["refreshBatch": wire(progress), "batchRunning": batch.isRunning,
+                    "models": wire(s?.admin.mentalModels.value ?? []), "directives": wire(s?.admin.directives.value ?? []),
                     "refreshing": (s?.admin.refreshingIDs).map { Array($0).sorted() } ?? [],
                     "refreshSubmissionErrors": s?.admin.refreshSubmissionErrors.mapValues { SecretMasker.mask($0) } ?? [:],
-                    "refreshBlocked": wire(s.flatMap { app.pause.blockReason($0.bank) }),
+                    "refreshBlocked": wire(batch.isRunning && progress == nil
+                        ? "Une régénération groupée est en cours dans une autre banque."
+                        : s.flatMap { app.pause.blockReason($0.bank) }),
                     // Page ouverte, relue après une modification : la fenêtre affiche son nom et sa question à jour.
                     "openModel": wire(s?.admin.mentalModelDetail.value),
                     "config": wire(s?.admin.config.value), "error": wire(s?.admin.config.errorMessage),
@@ -926,7 +935,8 @@ final class DesktopBridge {
         case "documents":
             return s.map(documentsData) ?? [:]
         case "operations":
-            return ["items": wire(s?.operations.rows.map(\.raw) ?? []), "total": s?.operations.total ?? 0,
+            return ["refreshBatch": wire(progress),
+                    "items": wire(s?.operations.rows.map(\.raw) ?? []), "total": s?.operations.total ?? 0,
                     "statusFilter": s?.operations.statusFilter.rawValue ?? "all", "refreshing": s?.operations.isRefreshing ?? false,
                     "counts": wire(s?.operations.operationCounts), "loadingMore": s?.operations.isLoadingMore ?? false,
                     "canLoadMore": s?.operations.canLoadMore ?? false, "error": wire(s?.operations.state.errorMessage),

@@ -62,6 +62,13 @@ const exact: Record<string, string> = {
   'Effacer les faits': 'Clear facts',
   'Aucune observation à effacer.': 'No observations to clear.',
   'Opération annulée.': 'Operation cancelled.',
+  'Impossible de vérifier la régénération en cours.': 'Unable to verify the current regeneration.',
+  'Une régénération groupée est en cours dans une autre banque.':
+    'Another bank is already running a regeneration batch.',
+  'Vider les échecs': 'Clear failures',
+  'Le serveur est en mode consultation. Suppression impossible.':
+    'The server is read-only. Deletion is unavailable.',
+  'Aucune opération en échec à supprimer.': 'No failed operations to clear.',
   'Entrée supprimée.': 'Entry deleted.',
   'Opération relancée.': 'Operation retried.',
   "Ce serveur n'accepte pas les réglages par banque. Pour les activer, ajoutez HINDSIGHT_API_ENABLE_BANK_CONFIG_API=true au script de lancement, puis redémarrez le serveur.":
@@ -1398,6 +1405,23 @@ const rules: Rule[] = [
   [/^Passer la portée en « (.*) » \?$/, (scope) => `Change scope to “${scopeLabel(scope)}”?`],
   [/^étiquettes : (.*)$/, (sets) => `tags: ${sets}`],
   [
+    /^Supprimer ([\d\s,.]+) échecs? de « (.*) » \?$/,
+    (n, bank) => 'Delete ' + count(n, 'failure') + ' from “' + bank + '”?',
+  ],
+  [
+    /^([\d\s,.]+) échecs? supprimés? sur ([\d\s,.]+?)\.(?: ([\s\S]*))?$/,
+    (n, total, detail) =>
+      n.trim() +
+      ' of ' +
+      count(total, 'failure') +
+      ' cleared.' +
+      (detail ? ' ' + nativeSystemMessage(detail) : ''),
+  ],
+  [
+    /^Suppression des échecs · ([\d\s,.]+) sur ([\d\s,.]+)…$/,
+    (n, total) => 'Clearing failures · ' + n.trim() + ' of ' + total.trim() + '…',
+  ],
+  [
     /^Relancer ([\d\s,.]+) opérations? échouées? \?$/,
     (n) => `Retry ${count(n, 'failed operation')}?`,
   ],
@@ -1542,6 +1566,8 @@ const bodies: Record<string, string> = {
     'Future accesses will no longer be recorded. Existing entries are kept.',
   'Le serveur enregistrera chaque accès à cette banque (action, transport, requête, réponse). Les accès passés ne sont pas récupérables. Écrit `audit_log_enabled = true` dans la configuration de la banque (PATCH …/config).':
     'The server will record every access to this memory bank (action, transport, request, response). Past accesses cannot be recovered. Sets `audit_log_enabled = true` in the memory bank configuration (PATCH …/config).',
+  'Les entrées en échec de cette banque seront supprimées de l’historique du serveur, même celles hors écran. Vous ne pourrez plus les relancer depuis cette liste. Les documents, les faits, les connaissances et les traitements actifs sont conservés.':
+    'Failed entries in this bank will be deleted from server history, including those off screen. You can no longer retry them from this list. Documents, facts, knowledge and active operations are kept.',
   "Tous les échecs de la banque ont été recherchés, indépendamment des filtres de l'écran. Les sous-opérations seront remises en file ; les lots parents suivront leur progression. Cela peut consommer des appels LLM. Vérifiez d'abord les réglages des modèles : la relance ne corrige pas un quota épuisé ou une erreur de connexion.":
     'All failures in this memory bank were checked, regardless of the screen filters. Sub-operations will be requeued and parent batches will track their progress. This may use LLM calls. Check model settings first: retrying does not fix an exhausted quota or a connection error.',
 };
@@ -1568,9 +1594,9 @@ const messageRules: Array<[RegExp, Rule]> = [
   [
     /^Tout régénérer dans « .* » \?$/,
     [
-      /^Le modèle traitera ([\d\s,.]+) connaissances? sur ([\d\s,.]+), y compris celles masquées par le filtre\. Les régénérations déjà en file ou en cours seront ignorées\.(?:\n\n([^\n]+))?$/,
-      (n, total, cost) =>
-        `The model will process ${n} of ${total} items, including those hidden by the filter. Items already queued or running will be skipped.${cost ? '\n\n' + costSummary(cost) : ''}`,
+      /^Le modèle traitera ([\d\s,.]+) connaissances? sur ([\d\s,.]+), y compris celles masquées par le filtre\. Les régénérations déjà en file ou en cours seront ignorées\.( L’app attendra la fin de chaque traitement avant d’envoyer le suivant\. Gardez-la ouverte jusqu’à la fin du lot\.)?(?:\n\n([^\n]+))?$/,
+      (n, total, serial, cost) =>
+        `The model will process ${n} of ${total} items, including those hidden by the filter. Items already queued or running will be skipped.${serial ? ' The app will wait for each item to finish before sending the next one. Keep it open until the batch finishes.' : ''}${cost ? '\n\n' + costSummary(cost) : ''}`,
     ],
   ],
   [/^Envoyer à « .* » \?$/, [/^([\s\S]*)$/, (body) => lineBody(body)]],
