@@ -194,7 +194,7 @@ final class DesktopBridge {
                 && !app.memoryFolder.collecting && !app.memoryFolder.importing && collectionTask == nil
                 && !app.localDecision.isBusy && decisionTask == nil
                 && !app.service.isBusy && serviceTask == nil
-                && app.coverage.sending == nil
+                && app.coverage.sending == nil && !app.knowledgeBatch.isRunning
             return ["releaseUpdateReady": ready]
         case "updates.install":
             guard updateTask == nil, !updater.isWorking else { throw BridgeFailure("Une mise à jour est en cours.") }; updater.requestUpdate()
