@@ -18,6 +18,7 @@ public final class MemoryWorkspace {
         let url: URL
         let version: FileVersion
         let hash: String
+        let storageHash: String
         let boardID: String?
         let managedPath: String?
     }
@@ -175,7 +176,7 @@ public final class MemoryWorkspace {
                   let data = try? Data(contentsOf: url), let packet = try? JSONDecoder().decode(RetainRequest.self, from: data), packet.operationId == id else { continue }
             let affected = packet.items.filter { item in item.documentId.map { failures[$0] != nil && operations[$0] == nil && !restored.contains($0) } ?? false }
             guard !affected.isEmpty else { continue }
-            let status = try? await currentClient.operation(bank, id: id)
+            let status = try? await currentClient.operation(bank, id: id.lowercased())
             guard !Task.isCancelled, refreshID == refreshToken, self.bank() == bank, expectedRoot == folder.repository?.path,
                   client().baseURL == currentClient.baseURL else { throw failure("Le contexte a changé ; actualisez la vue.") }
             guard let status else { retryRecovery = true; continue }
@@ -334,6 +335,39 @@ public final class MemoryWorkspace {
               try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw failure("Source hors du dossier du catalogue.") }
         return url
     }
+    // Hindsight strips ASCII controls before hashing stored text. Keep the exact local
+    // hash for confirmation and replay, and compare both forms when checking storage.
+    private func storageHash(_ text: String, original: String) -> String {
+        func unsafe(_ b: UInt8) -> Bool { b == 127 || (b < 32 && b != 9 && b != 10 && b != 13) }
+        guard text.utf8.contains(where: unsafe) else { return original }
+        return SHA256.hex(Data(text.utf8.filter { !unsafe($0) }))
+    }
+
+    // The async API packs complete items into consecutive, one-based children.
+    // A failed child must not make a successful sibling a candidate for another paid send.
+    private func verifiedDocuments(_ id: String, operation: OperationStatusResponse) -> Set<String> {
+        guard UUID(uuidString: id) != nil,
+              let url = folder.collection?.appendingPathComponent(".memory-operations/" + id + ".json"),
+              let data = try? Data(contentsOf: url),
+              let request = try? JSONDecoder().decode(RetainRequest.self, from: data), request.operationId == id else { return [] }
+        let children = operation.childOperations ?? []
+        var offset = 0, verified = Set<String>()
+        for (index, child) in children.enumerated() {
+            guard child.subBatchIndex == index + 1, let count = child.itemsCount, count > 0,
+                  count <= request.items.count - offset else { return [] }
+            if child.status == "completed" {
+                for item in request.items[offset..<(offset + count)] {
+                    guard let key = item.documentId, operations[key] == id, case .text(let text) = item.content,
+                          let stored = documents[key]?.contentHash, let raw = pending[key],
+                          SHA256.hex(Data(text.utf8)) == raw else { continue }
+                    if stored == raw || stored == storageHash(text, original: raw) { verified.insert(key) }
+                }
+            }
+            offset += count
+        }
+        return offset == request.items.count ? verified : []
+    }
+
     private func sourceDigest(_ record: [String: Any], root: URL?) throws -> SourceDigest {
         let url = try sourceURL(record, root: root)
         let version = try FileVersion(url)
@@ -347,7 +381,9 @@ public final class MemoryWorkspace {
            let range = text.range(of: "(?m)^id: *([^\\n]+)", options: .regularExpression) {
             boardID = String(text[range]).dropFirst(3).trimmingCharacters(in: .whitespaces)
         }
-        let digest = SourceDigest(url: url, version: version, hash: SHA256.hex(Data(text.utf8)), boardID: boardID, managedPath: managedPath)
+        let hash = SHA256.hex(Data(text.utf8))
+        let digest = SourceDigest(url: url, version: version, hash: hash, storageHash: storageHash(text, original: hash),
+                                  boardID: boardID, managedPath: managedPath)
         sourceDigests[key] = digest
         return digest
     }
@@ -445,7 +481,7 @@ public final class MemoryWorkspace {
                 var retainQueueIdle: Bool?
                 for id in Set(operations.values) {
                     let op: OperationStatusResponse?
-                    if let cached = recovered[id] { op = cached } else { op = try? await currentClient.operation(bank, id: id) }
+                    if let cached = recovered[id] { op = cached } else { op = try? await currentClient.operation(bank, id: id.lowercased()) }
                     guard isCurrent() else { return }
                     guard let op, op.operationId.caseInsensitiveCompare(id) == .orderedSame else { continue }
                     // An explicit not_found is distinct from a failed status lookup. A rejected
@@ -457,19 +493,24 @@ public final class MemoryWorkspace {
                     let childActive = op.childOperations?.contains { ["pending", "processing"].contains($0.status) } == true
                     let parent = op.operationType == "batch_retain" || op.resultMetadata?["is_parent"] == .bool(true)
                     let failed = op.status == "failed" || op.status == "cancelled" || childFailed
-                    if !failed && childActive { continue }
+                    if childActive { continue }
+                    var verified: Set<String>?
                     for target in operations.keys.filter({ operations[$0] == id }) {
                         let matches = pending[target] != nil && fresh[target]?.contentHash == pending[target]
+                        if !missing && (childFailed || (!failed && !matches)), verified == nil {
+                            verified = verifiedDocuments(id, operation: op)
+                        }
+                        let confirmed = verified?.contains(target) == true
                         // A dispatcher can finish before its children. Release missing receipts
                         // only after a complete check, then let the inventory determine the state.
-                        if missing || (!failed && parent && !matches) {
+                        if missing || (!failed && parent && !matches && !confirmed) {
                             if retainQueueIdle == nil {
                                 retainQueueIdle = (try? await hasActiveWork(bank, client: currentClient, retainOnly: true)) == false
                                 guard isCurrent() else { return }
                             }
                             guard retainQueueIdle == true, operations[target] == id else { continue }
                         }
-                        if failed || (!missing && !matches) { failures[target] = "Le traitement précédent a échoué ou n’a pas enregistré cette version. Une nouvelle validation est nécessaire pour réessayer." }
+                        if !confirmed && (failed || (!missing && !matches)) { failures[target] = "Le traitement précédent a échoué ou n’a pas enregistré cette version. Une nouvelle validation est nécessaire pour réessayer." }
                         else { failures[target] = nil }
                         pending[target] = nil; operations[target] = nil
                     }
@@ -558,6 +599,9 @@ public final class MemoryWorkspace {
             let enabled = hold == nil && digest != nil && (preferences[id] ?? archive.flatMap { preferences[$0] } ?? !aside)
             let hash = digest?.hash
             var state = !enabled ? "excluded" : documents[target] == nil ? "new" : documents[target]?.contentHash == hash ? "current" : "modified"
+            if state == "modified", let stored = documents[target]?.contentHash, stored == digest?.storageHash {
+                state = "current"
+            }
             // A change of representation alone must never trigger a paid re-import of an unchanged archive.
             if dialogue, state == "modified", let old = context["archive_sha256"] as? String,
                documents[target]?.contentHash == old { state = "current" }
@@ -767,7 +811,8 @@ public final class MemoryWorkspace {
                 for batch in RetainBatching.batches(items.map { ($0, (frozenTexts[$0.metadata?["source_record_id"] ?? ""]?.utf8.count ?? 0) + 2000) }, byteLimit: 8_000_000, itemLimit: 10) {
                     try self.requireContext(expected)
                     if let reason = self.pauseGate?(bank) { throw self.failure(reason) }
-                    let operation = UUID().uuidString
+                    // Child references use canonical lower-case UUIDs on the server.
+                    let operation = UUID().uuidString.lowercased()
                     for item in batch { if let id = item.documentId, let key = item.metadata?["source_record_id"], let text = frozenTexts[key] {
                         self.pending[id] = SHA256.hex(Data(text.utf8)); self.operations[id] = operation; self.failures[id] = nil
                     } }

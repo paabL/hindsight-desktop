@@ -98,3 +98,38 @@ extension MemoryWorkspaceTests {
         XCTAssertTrue(s.transport.requests.isEmpty)
     }
 }
+
+extension MemoryWorkspaceTests {
+    func testPartialBatchOnlyRetriesFailedChildrenAndKeepsRawApprovalHash() async throws {
+        let s = try setup()
+        let first = try journal(s, "first"), second = try journal(s, "second")
+        try catalog(s, [first, second])
+        let clean = "Text\nwith\ttabs and accents é"
+        let raw = "\u{0001}" + clean + "\u{007f}"
+        try Data(raw.utf8).write(to: s.root.appendingPathComponent("collection/a/first.md"))
+        await s.vm.prepareSend()
+        await (try XCTUnwrap(s.vm.confirmation)).perform()
+        let post = try XCTUnwrap(s.transport.requests.first { $0.method == "POST" }?.bodyJSON)
+        let id = try XCTUnwrap(post["operation_id"]?.stringValue)
+        XCTAssertEqual(id, id.lowercased())
+        XCTAssertEqual(post["items"]?[0]?["content"], .string(raw))
+        s.server.docs = [
+            DocumentListItem(id: "campaign:example:first", contentHash: SHA256.hex(Data(clean.utf8))),
+            DocumentListItem(id: "campaign:example:second", contentHash: SHA256.hex(Data("## 2026-01-01 — second\n".utf8))),
+        ]
+        s.transport.on("GET", "\(bankPath)/operations/\(id)", json: """
+        {"operation_id":"\(id)","operation_type":"batch_retain","status":"failed","child_operations":[
+          {"operation_id":"a","status":"completed","sub_batch_index":1,"items_count":1},
+          {"operation_id":"b","status":"failed","sub_batch_index":2,"items_count":1}
+        ]}
+        """)
+        await s.vm.prepareSend()
+        let next = try XCTUnwrap(s.vm.confirmation)
+        XCTAssertFalse(next.message.contains("campaign:example:first"))
+        XCTAssertTrue(next.message.contains("campaign:example:second"))
+        XCTAssertEqual(s.transport.requests.filter { $0.method == "POST" }.count, 1)
+        await s.vm.refresh()
+        XCTAssertEqual(state(s.vm, first["id"] as! String)["state"] as? String, "current")
+        XCTAssertEqual(state(s.vm, second["id"] as! String)["state"] as? String, "failed")
+    }
+}

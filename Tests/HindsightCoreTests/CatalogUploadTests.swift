@@ -67,7 +67,7 @@ extension MemoryWorkspaceTests {
                                        "enabled": ["entry-9": false], "failures": ["other": "leave alone"]]
         try JSONSerialization.data(withJSONObject: [testBank: bankState]).write(to: ledger)
         installDocument(s, id: "source:entry-3", text: "Document 3")
-        s.transport.on("GET", "\(bankPath)/operations/\(id)", json: #"{"operation_id":"\#(id.lowercased())","status":"not_found"}"#)
+        s.transport.on("GET", "\(bankPath)/operations/\(id.lowercased())", json: #"{"operation_id":"\#(id.lowercased())","status":"not_found"}"#)
         markRetainQueueActive(s) // An incomplete queue cannot establish that a request is absent.
         await s.vm.refresh()
         XCTAssertEqual(state(s.vm, "entry-0")["state"] as? String, "queued")
