@@ -77,14 +77,37 @@ public final class BankAdminViewModel {
 
     /// Connaissances dont une régénération attend ou tourne (opérations `refresh_mental_model`).
     public private(set) var refreshingIDs: Set<String> = []
+    public private(set) var refreshSubmissionErrors: [String: String] = [:]
+    private var submittingRefreshes = false
 
     func loadRefreshing() async {
+        if let active = try? await activeRefreshIDs(requireAllIDs: false) {
+            refreshingIDs = active
+            for id in active { refreshSubmissionErrors[id] = nil }
+        }
+    }
+
+    private func activeRefreshIDs(requireAllIDs: Bool = true) async throws -> Set<String> {
         var ids = Set<String>()
         for status in ["pending", "processing"] {
-            guard let page = try? await client.listOperations(bank, status: status, type: "refresh_mental_model", limit: 100) else { continue }
-            ids.formUnion(page.operations.compactMap(\.mentalModelId))
+            var offset = 0
+            while true {
+                let page = try await client.listOperations(bank, status: status, type: "refresh_mental_model", limit: 100, offset: offset)
+                for operation in page.operations where operation.taskType == "refresh_mental_model" && operation.status == status {
+                    guard let id = operation.mentalModelId else {
+                        if !requireAllIDs { continue }
+                        throw HindsightError.refused("Le serveur ne précise pas quelles connaissances sont en cours de régénération.")
+                    }
+                    ids.insert(id)
+                }
+                offset += page.operations.count
+                if offset >= page.total { break }
+                guard !page.operations.isEmpty else {
+                    throw HindsightError.refused("La file des régénérations a changé. Réessayez.")
+                }
+            }
         }
-        refreshingIDs = ids
+        return ids
     }
 
     func loadConfig() async {
@@ -109,15 +132,25 @@ public final class BankAdminViewModel {
     func loadMentalModels() async {
         mentalModels = .loading
         do {
-            var all: [MentalModelResponse] = []
-            while true {
-                let page = try await client.listMentalModels(bank, limit: 100, offset: all.count)
-                all += page.items
-                if page.items.isEmpty || all.count >= page.total || all.count >= 5_000 { break }
-            }
-            mentalModels = .loaded(all)
+            mentalModels = .loaded(try await allMentalModels())
         } catch is CancellationError {} catch {
             mentalModels = .failed(error.userMessage)
+        }
+    }
+
+    private func allMentalModels() async throws -> [MentalModelResponse] {
+        var all: [MentalModelResponse] = []
+        var seen = Set<String>()
+        var offset = 0
+        while true {
+            let page = try await client.listMentalModels(bank, limit: 100, offset: offset)
+            let previousCount = all.count
+            all += page.items.filter { seen.insert($0.id).inserted }
+            offset += page.items.count
+            if all.count >= page.total { return all }
+            guard all.count > previousCount, offset < page.total else {
+                throw HindsightError.refused("La liste des connaissances a changé. Actualisez la vue.")
+            }
         }
     }
 
@@ -247,6 +280,66 @@ public final class BankAdminViewModel {
         }
     }
 
+    public func requestRefreshAllMentalModels() async {
+        guard !submittingRefreshes else { return }
+        if let reason = pauseGate?(bank) { actionMessage = reason; return }
+        submittingRefreshes = true
+        defer { submittingRefreshes = false }
+        do {
+            if (try? await client.isConsultationOnly()) == true {
+                actionMessage = "Le serveur est en mode consultation. La régénération est désactivée."
+                return
+            }
+            let models = try await allMentalModels()
+            let active = try await activeRefreshIDs()
+            mentalModels = .loaded(models)
+            refreshingIDs = active
+            let ids = models.map(\.id).filter { !active.contains($0) }
+            guard !ids.isEmpty else {
+                actionMessage = "Aucune connaissance supplémentaire à régénérer."
+                return
+            }
+            let cost = estimate?(.mentalModelRefresh(count: ids.count))
+            confirmation = ConfirmationRequest(
+                title: "Tout régénérer dans « \(bank) » ?",
+                message: "Le modèle traitera \(Format.count(ids.count, "connaissance")) sur \(Format.number(models.count)), y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées."
+                    + (cost.map { "\n\n" + $0.summary } ?? ""),
+                confirmTitle: "Tout régénérer", severity: .normal
+            ) { [weak self] in
+                await self?.submitRefreshes(ids)
+            }
+        } catch { actionMessage = "Échec : \(error.userMessage)" }
+    }
+
+    private func submitRefreshes(_ ids: [String]) async {
+        guard !submittingRefreshes else { return }
+        if let reason = pauseGate?(bank) { actionMessage = reason; return }
+        submittingRefreshes = true
+        defer { submittingRefreshes = false }
+        // Une régénération a pu démarrer pendant la confirmation. Seuls les éléments confirmés restent candidats.
+        do {
+            let active = try await activeRefreshIDs()
+            refreshingIDs.formUnion(active)
+        } catch { actionMessage = "Échec : \(error.userMessage)"; return }
+        refreshSubmissionErrors = [:]
+        var submitted = 0
+        for id in ids where !refreshingIDs.contains(id) {
+            if let reason = pauseGate?(bank) { actionMessage = reason; return }
+            if Task.isCancelled { actionMessage = "Annulé"; return }
+            do {
+                _ = try await client.refreshMentalModel(bank, id: id)
+                refreshingIDs.insert(id)
+                submitted += 1
+            } catch is CancellationError {
+                actionMessage = "Annulé"
+                return
+            } catch {
+                refreshSubmissionErrors[id] = error.userMessage
+            }
+        }
+        actionMessage = "\(Format.count(submitted, "régénération mise", "régénérations mises")) en file. Suivi dans « Activité › Traitements »."
+    }
+
     public func requestRefreshMentalModel(_ m: MentalModelResponse) {
         if let reason = pauseGate?(bank) {
             actionMessage = reason
@@ -272,6 +365,7 @@ public final class BankAdminViewModel {
             do {
                 _ = try await self.client.refreshMentalModel(self.bank, id: m.id)
                 self.refreshingIDs.insert(m.id)
+                self.refreshSubmissionErrors[m.id] = nil
                 self.actionMessage = "Régénération de « \(m.name) » mise en file : suivi dans « Activité › Traitements »."
             } catch { self.actionMessage = "Échec : \(error.userMessage)" }
         }

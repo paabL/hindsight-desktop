@@ -57,8 +57,9 @@ public enum EstimateKind: Sendable, Hashable {
     case consolidation(facts: Int)
     /// Reflect avec un budget low / mid / high.
     case reflect(budget: String)
-    /// Régénération d'une connaissance.
-    case mentalModelRefresh
+    /// Une demande de régénération par connaissance.
+    case mentalModelRefresh(count: Int)
+    public static var mentalModelRefresh: Self { .mentalModelRefresh(count: 1) }
 
     var title: String {
         switch self {
@@ -208,8 +209,8 @@ public final class CostEstimator {
             parts.append(part("consolidation", calls: calls, fallback: d.consolidationPerCall, bank: bank, role: "consolidation"))
         case .reflect(let budget):
             parts.append(part("reflect", calls: 1, fallback: d.reflect[budget] ?? d.reflect["mid"] ?? TokenCount(input: 20_000, output: 1_500), bank: bank, role: "reflect"))
-        case .mentalModelRefresh:
-            parts.append(part("mental_model", calls: 1, fallback: d.mentalModel, bank: bank, role: "mental_model"))
+        case .mentalModelRefresh(let count):
+            parts.append(part("mental_model", calls: Double(max(0, count)), fallback: d.mentalModel, bank: bank, role: "mental_model"))
         }
         let observed = parts.map(\.1).reduce(0, +)
         let basis = observed > 0 ? "calibrée sur \(observed) appels LLM récents de cette banque" : "valeurs par défaut (aucune trace récente)"

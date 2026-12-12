@@ -125,6 +125,68 @@ final class DocumentAdminTests: XCTestCase {
 
 @MainActor
 final class BankAdminTests: XCTestCase {
+    func testRefreshAllChecksBothQueuesAndOnlySubmitsConfirmedItems() async throws {
+        let t = MockTransport()
+        let vm = make(t)
+        let estimator = CostEstimator(settings: InMemorySettingsStore(), client: { makeClient(t) })
+        vm.estimate = { estimator.estimate($0, bank: testBank) }
+        t.on("GET", "\(bankPath)/mental-models") { req in
+            let offset = Int(req.queryValue("offset") ?? "") ?? 0
+            let ids = offset == 0 ? ["page", "pending", "processing"] : ["late", "model", "rejected"]
+            let rows = ids.map { id in
+                #"{"id":"\#(id)","bank_id":"b","name":"\#(id)","tags":[],"is_knowledge_page":\#(id == "page")}"#
+            }.joined(separator: ",")
+            return .json(#"{"items":[\#(rows)],"limit":3,"offset":\#(offset),"total":6}"#)
+        }
+        func queue(includeLate: Bool) {
+            t.on("GET", "\(bankPath)/operations") { req in
+                let status = req.queryValue("status") ?? ""
+                let offset = Int(req.queryValue("offset") ?? "") ?? 0
+                let ids = status == "processing" ? ["processing"] : ["other", "pending"] + (includeLate ? ["late"] : [])
+                let id = ids[offset]
+                let row = #"{"id":"op-\#(id)","task_type":"refresh_mental_model","mental_model_id":"\#(id)","items_count":1,"status":"\#(status)","created_at":"2026-12-10T10:00:00Z"}"#
+                return .json(#"{"operations":[\#(row)],"bank_id":"b","total":\#(ids.count),"limit":1,"offset":\#(offset)}"#)
+            }
+        }
+        queue(includeLate: false)
+        t.on("POST", "\(bankPath)/mental-models/*/refresh", json: #"{"operation_id":"op-r","status":"queued"}"#)
+        t.on("POST", "\(bankPath)/mental-models/rejected/refresh", json: #"{"detail":"refused"}"#, status: 403)
+        await vm.requestRefreshAllMentalModels()
+        let confirmation = try XCTUnwrap(vm.confirmation)
+        XCTAssertTrue(confirmation.title.contains(testBank))
+        XCTAssertTrue(confirmation.message.contains("4 connaissances sur 6"))
+        XCTAssertTrue(confirmation.message.contains(estimator.estimate(.mentalModelRefresh(count: 4), bank: testBank).summary))
+        XCTAssertTrue(t.requests.allSatisfy { $0.method == "GET" })
+        queue(includeLate: true)
+        await confirmation.perform()
+        XCTAssertEqual(t.requests.filter { $0.method == "POST" }.map(\.path),
+                       ["page", "model", "rejected"].map { "\(bankPath)/mental-models/\($0)/refresh" })
+        XCTAssertTrue(vm.refreshingIDs.isSuperset(of: ["page", "model", "late"]))
+        XCTAssertFalse(vm.refreshingIDs.contains("rejected"))
+        XCTAssertTrue(vm.refreshSubmissionErrors["rejected"]?.contains("403") == true)
+    }
+
+    func testRefreshAllRechecksPauseAndRefusesAnUnreadableQueue() async throws {
+        let t = MockTransport()
+        let vm = make(t)
+        t.on("GET", "/health") { _ in MockResponse(headers: ["X-Hindsight-Mode": "consultation"]) }
+        await vm.requestRefreshAllMentalModels()
+        XCTAssertNil(vm.confirmation)
+        XCTAssertTrue(vm.actionMessage?.contains("consultation") == true)
+        t.on("GET", "/health", json: "{}")
+        t.on("GET", "\(bankPath)/operations", json: #"{"operations":[],"bank_id":"b","limit":100,"offset":0,"total":0}"#)
+        await vm.requestRefreshAllMentalModels()
+        let confirmation = try XCTUnwrap(vm.confirmation)
+        vm.pauseGate = { _ in "Pause" }
+        await confirmation.perform()
+        XCTAssertEqual(vm.actionMessage, "Pause")
+        vm.pauseGate = nil
+        t.on("GET", "\(bankPath)/operations", json: #"{"detail":"offline"}"#, status: 503)
+        await confirmation.perform()
+        XCTAssertTrue(vm.actionMessage?.contains("503") == true)
+        XCTAssertTrue(t.requests.allSatisfy { $0.method == "GET" })
+    }
+
     func make(_ t: MockTransport) -> BankAdminViewModel {
         t.on("GET", "\(bankPath)/config", json: #"{"bank_id":"b","config":{"reflect_mission":"Aider l’utilisateur","disposition_skepticism":4,"disposition_literalism":3,"disposition_empathy":2,"audit_log_enabled":false},"overrides":{"disposition_skepticism":4}}"#)
         t.on("GET", "\(bankPath)/directives", json: #"{"items":[{"id":"d1","bank_id":"b","name":"Style","content":"Réponds en français","priority":0,"is_active":true,"tags":[]}],"total":1,"limit":100,"offset":0}"#)

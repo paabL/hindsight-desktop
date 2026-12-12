@@ -355,6 +355,7 @@ final class DesktopBridge {
             if admin.mentalModelDetail.value?.id != str("id") { await admin.loadMentalModel(str("id")) }
             guard let model = admin.mentalModelDetail.value, model.id == str("id") else { throw BridgeFailure("Connaissance inconnue.") }
             admin.requestUpdateMentalModel(model, name: str("name"), sourceQuery: str("query"))
+        case "model.refreshAll": await (try session()).admin.requestRefreshAllMentalModels()
         case "model.refresh", "model.delete":
             let admin = try session().admin
             guard let model = admin.mentalModels.value?.first(where: { $0.id == str("id") }) else { throw BridgeFailure("Connaissance inconnue.") }
@@ -897,6 +898,8 @@ final class DesktopBridge {
         case "models", "admin":
             return ["models": wire(s?.admin.mentalModels.value ?? []), "directives": wire(s?.admin.directives.value ?? []),
                     "refreshing": (s?.admin.refreshingIDs).map { Array($0).sorted() } ?? [],
+                    "refreshSubmissionErrors": s?.admin.refreshSubmissionErrors.mapValues { SecretMasker.mask($0) } ?? [:],
+                    "refreshBlocked": wire(s.flatMap { app.pause.blockReason($0.bank) }),
                     // Page ouverte, relue après une modification : la fenêtre affiche son nom et sa question à jour.
                     "openModel": wire(s?.admin.mentalModelDetail.value),
                     "config": wire(s?.admin.config.value), "error": wire(s?.admin.config.errorMessage),

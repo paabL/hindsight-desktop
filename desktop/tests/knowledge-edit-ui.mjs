@@ -112,6 +112,40 @@ try {
     await page.goto(`${base}/__knowledge-test`);
     const requests = () => page.evaluate(() => window.__knowledgeFixture.requests);
 
+    const regenerateAll = page.getByRole('button', {
+      name: tr('Tout régénérer', 'Regenerate all'),
+      exact: true,
+    });
+    const filter = page.getByRole('textbox', {
+      name: tr('Filtrer les connaissances', 'Filter knowledge'),
+    });
+    await filter.fill('no matching item');
+    await expect(page.locator('.model-card')).toHaveCount(0);
+    await regenerateAll.click();
+    assert.deepEqual(await requests(), [{ command: 'model.refreshAll', args: {} }]);
+    await filter.clear();
+    await page.evaluate(() =>
+      window.__knowledgeFixture.setData((data) => ({
+        ...data,
+        refreshing: ['mm-todo'],
+      })),
+    );
+    await expect(regenerateAll).toBeDisabled();
+    await page.evaluate(() =>
+      window.__knowledgeFixture.setData((data) => ({
+        ...data,
+        refreshing: [],
+        refreshBlocked: 'Pause',
+      })),
+    );
+    await expect(regenerateAll).toBeDisabled();
+    await page.evaluate(() =>
+      window.__knowledgeFixture.setData((data) => ({
+        ...data,
+        refreshBlocked: null,
+      })),
+    );
+    await expect(regenerateAll).toBeEnabled();
     await page.locator('.model-card').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('What is waiting for me?');

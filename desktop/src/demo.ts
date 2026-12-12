@@ -1085,6 +1085,21 @@ export async function exampleRequest(command: string, args: Row, section: Sectio
   const snapshot = exampleSnapshot((command === 'section' ? args.section : section) as Section);
   if (command === 'model.open')
     return localizeExample({ model: models.find((m) => m.id === args.id) || models[0] });
+  if (command === 'model.refreshAll') {
+    snapshot.confirmations = [
+      {
+        id: 'example-refresh-all',
+        title: t('Tout régénérer dans cette banque ?', 'Regenerate all knowledge in this bank?'),
+        message: t(
+          `Le modèle traiterait les ${models.length} connaissances de cette banque, y compris celles masquées par le filtre.`,
+          `The model would process all ${models.length} items in this bank, including those hidden by the filter.`,
+        ),
+        confirmTitle: t('Tout régénérer', 'Regenerate all'),
+        destructive: false,
+      },
+    ];
+    return snapshot;
+  }
   if (command === 'folder.read') return { text: exampleText(sourceText), path: args.path };
   if (command === 'document.open')
     return localizeExample({

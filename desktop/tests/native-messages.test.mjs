@@ -19,6 +19,27 @@ const confirmation = (extra = {}) => ({
   ...extra,
 });
 
+test('la régénération groupée garde la banque, les quantités et le coût en anglais', () => {
+  setLanguage('en');
+  const result = localizeConfirmation(
+    confirmation({
+      title: 'Tout régénérer dans « Projet Horizon » ?',
+      message:
+        'Le modèle traitera 3 connaissances sur 4, y compris celles masquées par le filtre. Les régénérations déjà en file ou en cours seront ignorées.\n\nEstimation : ≈ 40–160 jetons LLM',
+      confirmTitle: 'Tout régénérer',
+    }),
+  );
+  assert.equal(result.title, 'Regenerate all knowledge in “Projet Horizon”?');
+  assert.equal(result.confirmTitle, 'Regenerate all');
+  assert.match(result.message, /process 3 of 4 items/);
+  assert.match(result.message, /Estimate: ≈ 40–160 LLM tokens/);
+  assert.equal(
+    nativeSystemMessage('2 régénérations mises en file. Suivi dans « Activité › Traitements ».'),
+    '2 regenerations queued. Follow progress in Activity › Processing.',
+  );
+  setLanguage('fr');
+});
+
 test('une interruption du moteur explique la récupération dans la langue choisie', () => {
   const message =
     "Le moteur Hindsight s'est interrompu. Vérifiez « Activité › Traitements » avant de réessayer, puis reconnectez le serveur.";

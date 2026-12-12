@@ -25,6 +25,9 @@ If needed, create one in **Settings → Memory bank → New bank**.
   where a fact came from.
 - **Knowledge** contains knowledge pages, kept up to date by the server, and
   mental models, which follow a question you ask. Each card names its kind.
+  **Regenerate all** covers the entire selected bank, including items hidden
+  by the filter. Review the count and estimate before confirming. Items already
+  queued or running are skipped. Track progress in **Activity → Processing**.
 - **Search** offers **Find facts**, **Exact text** and **Ask memory**. The first
   two find stored information; **Ask memory** generates an answer from it.
 - **Models** holds every model setting: who does what in each memory function,

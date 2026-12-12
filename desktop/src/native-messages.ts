@@ -71,6 +71,15 @@ const exact: Record<string, string> = {
   Invalider: 'Invalidate',
   Retraiter: 'Reprocess',
   Régénérer: 'Regenerate',
+  'Tout régénérer': 'Regenerate all',
+  'Le serveur est en mode consultation. La régénération est désactivée.':
+    'The server is in read-only mode. Regeneration is disabled.',
+  'Aucune connaissance supplémentaire à régénérer.': 'No additional items to regenerate.',
+  'Le serveur ne précise pas quelles connaissances sont en cours de régénération.':
+    'The server did not identify the items being regenerated.',
+  'La file des régénérations a changé. Réessayez.': 'The regeneration queue changed. Try again.',
+  'La liste des connaissances a changé. Actualisez la vue.':
+    'The list of knowledge items changed. Refresh the view.',
   'Enregistrer et régénérer': 'Save and regenerate',
   Cloner: 'Clone',
   Fusionner: 'Merge',
@@ -920,6 +929,12 @@ const engineRules: Rule[] = [
     (banks) => `There is no pause on all memory banks. Paused one by one: ${banks}.`,
   ],
   [/^Mettre « (.*) » en pause \?$/, (bank) => `Pause “${bank}”?`],
+  [/^Tout régénérer dans « (.*) » \?$/, (bank) => `Regenerate all knowledge in “${bank}”?`],
+  [
+    /^([\d\s,.]+) régénérations? mises? en file\. Suivi dans « Activité › Traitements »\.$/,
+    (n) =>
+      `${n} regeneration${n === '1' ? '' : 's'} queued. Follow progress in Activity › Processing.`,
+  ],
   [
     /^Une régénération de « (.*) » est déjà en cours ou en file\.$/,
     (name) => `A regeneration of “${name}” is already running or queued.`,
@@ -1546,6 +1561,14 @@ function costSummary(message: string): string {
 }
 
 const messageRules: Array<[RegExp, Rule]> = [
+  [
+    /^Tout régénérer dans « .* » \?$/,
+    [
+      /^Le modèle traitera ([\d\s,.]+) connaissances? sur ([\d\s,.]+), y compris celles masquées par le filtre\. Les régénérations déjà en file ou en cours seront ignorées\.(?:\n\n([^\n]+))?$/,
+      (n, total, cost) =>
+        `The model will process ${n} of ${total} items, including those hidden by the filter. Items already queued or running will be skipped.${cost ? '\n\n' + costSummary(cost) : ''}`,
+    ],
+  ],
   [/^Envoyer à « .* » \?$/, [/^([\s\S]*)$/, (body) => lineBody(body)]],
   [
     /^Enregistrer le comportement de la mémoire \?$/,

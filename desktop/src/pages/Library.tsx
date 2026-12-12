@@ -398,6 +398,9 @@ export function Models({ data, run, busy, notify }: PageProps) {
   }, [shown, submitted]);
   // Régénération en attente ou en cours (opérations de Traitements) : l'état prime sur « À régénérer ».
   const refreshing = new Set<string>(Array.isArray(data.refreshing) ? data.refreshing : []);
+  const canRefresh = allModels?.some((item) => !refreshing.has(item.id));
+  const submissionErrors = new Map(Object.entries<string>(data.refreshSubmissionErrors || {}));
+  const failedSubmissions = allModels?.filter((item) => submissionErrors.has(item.id)) || [];
   const refreshFailed = (m: Row) =>
     !!m.last_refresh_failed_at &&
     (!m.last_refreshed_at ||
@@ -412,10 +415,26 @@ export function Models({ data, run, busy, notify }: PageProps) {
           'What the bank knows about a topic, written from its facts: knowledge pages, kept by the server, and mental models, questions you follow.',
         )}
         actions={
-          <Button kind="primary" icon={Plus} onClick={() => setCreate(true)}>
-            {' '}
-            {t('Nouveau modèle mental', 'New mental model')}
-          </Button>
+          <>
+            <Button
+              icon={WandSparkles}
+              disabled={busy || !canRefresh || !!modelError || !!data.refreshBlocked}
+              title={
+                data.refreshBlocked
+                  ? nativeSystemMessage(data.refreshBlocked)
+                  : t(
+                      'Régénérer les pages et les modèles mentaux de toute la banque, même si un filtre est actif.',
+                      'Regenerate all knowledge pages and mental models in the bank, including filtered items.',
+                    )
+              }
+              onClick={() => void run('model.refreshAll')}
+            >
+              {t('Tout régénérer', 'Regenerate all')}
+            </Button>
+            <Button kind="primary" icon={Plus} onClick={() => setCreate(true)}>
+              {t('Nouveau modèle mental', 'New mental model')}
+            </Button>
+          </>
         }
       />
       <div className="list-toolbar knowledge-toolbar">
@@ -443,6 +462,14 @@ export function Models({ data, run, busy, notify }: PageProps) {
         )}
       </div>
       <ErrorNotice message={modelError} />
+      {failedSubmissions.length > 0 && (
+        <ErrorNotice
+          message={t(
+            `Envois à vérifier (${number(failedSubmissions.length)}). Ouvrez les fiches signalées pour vérifier et réessayer.`,
+            `Unconfirmed submissions (${number(failedSubmissions.length)}). Open the marked items to check and retry.`,
+          )}
+        />
+      )}
       {!allModels && !modelError ? (
         <Loading />
       ) : models.length ? (
@@ -471,7 +498,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
                   tone={
                     refreshing.has(m.id)
                       ? 'blue'
-                      : refreshFailed(m)
+                      : submissionErrors.has(m.id) || refreshFailed(m)
                         ? 'red'
                         : m.is_stale
                           ? 'amber'
@@ -480,13 +507,15 @@ export function Models({ data, run, busy, notify }: PageProps) {
                 >
                   {refreshing.has(m.id)
                     ? t('Régénération en cours', 'Regenerating')
-                    : refreshFailed(m)
-                      ? t('Échec de la génération', 'Generation failed')
-                      : m.is_stale
-                        ? t('À régénérer', 'Needs regenerating')
-                        : m.last_refreshed_at
-                          ? t('À jour', 'Up to date')
-                          : t('Jamais générée', 'Never generated')}
+                    : submissionErrors.has(m.id)
+                      ? t('Envoi non confirmé', 'Submission unconfirmed')
+                      : refreshFailed(m)
+                        ? t('Échec de la génération', 'Generation failed')
+                        : m.is_stale
+                          ? t('À régénérer', 'Needs regenerating')
+                          : m.last_refreshed_at
+                            ? t('À jour', 'Up to date')
+                            : t('Jamais générée', 'Never generated')}
                 </Badge>
               </div>
               <h2>{m.name}</h2>
@@ -537,6 +566,9 @@ export function Models({ data, run, busy, notify }: PageProps) {
             setEditing(false);
           }}
         >
+          {submissionErrors.has(shown.id) && (
+            <ErrorNotice message={nativeSystemMessage(submissionErrors.get(shown.id)!)} />
+          )}
           <div className="reader-meta">
             <Badge>
               {shown.is_knowledge_page
