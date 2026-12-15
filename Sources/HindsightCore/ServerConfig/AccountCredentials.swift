@@ -10,7 +10,7 @@ import Foundation
 /// la clé.
 extension ServerSettingsViewModel {
     /// Fournisseurs qui s'authentifient par la session du client officiel de ce Mac.
-    public static let accountProviders: Set<String> = ["claude-code", "openai-codex", "chatgpt"]
+    public static let accountProviders: Set<String> = ["claude-code", "openai-codex", "chatgpt", "antigravity"]
 
     /// Fournisseurs que le serveur fait tourner sans clé (`_PROVIDERS_WITHOUT_API_KEY`, provider_auth.py, 1.3.1).
     static let keylessProviders: Set<String> = [

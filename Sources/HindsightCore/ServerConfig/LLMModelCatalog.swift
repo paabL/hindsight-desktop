@@ -23,6 +23,9 @@ public enum LLMModelCatalog {
         switch provider {
         case "claude-code":
             return [Choice("sonnet", "Claude Sonnet 5.5"), Choice("opus", "Claude Opus 5.5"), Choice("haiku", "Claude Haiku 5.5")]
+        case "antigravity":
+            // The server default can be absent from the current subscription.
+            return []
         case "gemini":
             return [Choice("gemini-3.8-flash", "Gemini 3.8 Flash"), Choice("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"),
                     Choice("gemini-4-argon", "Gemini 4 Argon")]
@@ -35,8 +38,15 @@ public enum LLMModelCatalog {
         }
     }
 
-    public static func choices(for provider: String, configured: [String], codexModels: [Choice] = []) -> [Choice] {
-        let suggestions = ["openai-codex", "chatgpt"].contains(provider) && !codexModels.isEmpty ? codexModels : suggestions(for: provider)
+    public static func choices(for provider: String, configured: [String], codexModels: [Choice] = [],
+                               antigravityModels: [Choice] = []) -> [Choice] {
+        let suggestions: [Choice]
+        switch provider {
+        case "antigravity": suggestions = antigravityModels
+        case "openai-codex", "chatgpt":
+            suggestions = codexModels.isEmpty ? Self.suggestions(for: provider) : codexModels
+        default: suggestions = Self.suggestions(for: provider)
+        }
         let known = Dictionary(suggestions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen: Set<String> = []
         return (configured.map { known[$0] ?? Choice($0, readableTitle($0)) } + suggestions).filter {
@@ -58,6 +68,22 @@ public enum LLMModelCatalog {
             return (["GPT-\(parts[1])"] + parts.dropFirst(2).map(\.capitalized)).joined(separator: " ")
         }
         return nil
+    }
+
+    /// agy models prints an ID and a display name separated by a tab on stdout.
+    /// Keep the exact ID, including the effort suffix passed to agy --model.
+    static func antigravityModels(from output: String) -> [Choice] {
+        guard output.utf8.count <= 512_000 else { return [] }
+        var seen = Set<String>()
+        return output.split(whereSeparator: \.isNewline).compactMap { line in
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard fields.count == 2 else { return nil }
+            let id = String(fields[0]), title = String(fields[1]).trimmingCharacters(in: .whitespaces)
+            guard id.count <= 200, id.range(of: #"^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$"#, options: .regularExpression) != nil,
+                  !title.isEmpty, title.count <= 200, title.rangeOfCharacter(from: .controlCharacters) == nil,
+                  seen.insert(id).inserted else { return nil }
+            return Choice(id, title)
+        }
     }
 
     /// Lecture du catalogue public local uniquement, jamais d'auth.json ni de config contenant des secrets.

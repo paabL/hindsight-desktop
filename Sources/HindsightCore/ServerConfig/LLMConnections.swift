@@ -6,6 +6,7 @@ import Observation
 public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
     case claude = "claude-code"
     case chatGPT = "openai-codex"
+    case antigravity
     /// Compte Hindsight Cloud du fournisseur `hindsight` (serveur 1.2.0) : `hindsight-admin cloud login` enregistre
     /// la clé dans ~/.hindsight/cloud/credentials.json, où le serveur la lit quand le script n'en donne pas.
     case hindsightCloud = "hindsight"
@@ -15,6 +16,7 @@ public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude: return "Claude Code"
         case .chatGPT: return "ChatGPT / Codex"
+        case .antigravity: return "Antigravity"
         case .hindsightCloud: return "Hindsight Cloud"
         }
     }
@@ -22,6 +24,7 @@ public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude: return "claude"
         case .chatGPT: return "codex"
+        case .antigravity: return "agy"
         case .hindsightCloud: return "hindsight-admin"
         }
     }
@@ -29,6 +32,7 @@ public enum LLMAccount: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude: return URL(string: "https://code.claude.com/docs/en/setup")!
         case .chatGPT: return URL(string: "https://developers.openai.com/codex/cli")!
+        case .antigravity: return URL(string: "https://antigravity.google/docs/cli/overview/")!
         case .hindsightCloud: return URL(string: "https://docs.hindsight.ai")!
         }
     }
@@ -151,6 +155,7 @@ public final class LLMConnections {
     }
 
     public private(set) var statuses: [LLMAccount: Status] = [:]
+    public private(set) var antigravityModels: [LLMModelCatalog.Choice] = []
     public private(set) var authorizationURL: URL?
     public private(set) var activeAccount: LLMAccount?
     public private(set) var isRefreshing = false
@@ -181,19 +186,24 @@ public final class LLMConnections {
         if isRefreshing, refreshingContext == context { return }
         let checkRevision = UUID()
         revision = checkRevision
+        antigravityModels = []
         refreshingContext = context
         isRefreshing = true
         defer {
             if revision == checkRevision {
+                if Task.isCancelled { invalidateChecks() }
                 isRefreshing = false
                 refreshingContext = nil
             }
         }
+        for account in LLMAccount.allCases { statuses[account] = .checking }
         for account in LLMAccount.allCases {
-            guard revision == checkRevision else { return }
-            statuses[account] = .checking
+            guard revision == checkRevision, !Task.isCancelled else { return }
             let result = await check(account, context: context)
-            guard revision == checkRevision else { return }
+            if account == .antigravity, result.isConnected {
+                await loadAntigravityModels(revision: checkRevision)
+            }
+            guard revision == checkRevision, !Task.isCancelled else { return }
             statuses[account] = result
         }
     }
@@ -202,6 +212,7 @@ public final class LLMConnections {
     /// et conserve la session dans son propre stockage, également utilisé par Hindsight.
     public func connect(_ account: LLMAccount, context: LLMConnectionContext) {
         guard activeAccount == nil else { return }
+        if account == .antigravity { antigravityModels = [] }
         if let problem = problem(account, context: context) {
             statuses[account] = .unavailable(problem)
             return
@@ -240,6 +251,10 @@ public final class LLMConnections {
                 guard let self, self.revision == loginRevision, !Task.isCancelled else { return }
                 if result.succeeded {
                     let status = await self.check(account, context: context)
+                    guard self.revision == loginRevision, !Task.isCancelled else { return }
+                    if account == .antigravity, status.isConnected {
+                        await self.loadAntigravityModels(revision: loginRevision)
+                    }
                     guard self.revision == loginRevision, !Task.isCancelled else { return }
                     self.statuses[account] = status
                 } else {
@@ -288,6 +303,12 @@ public final class LLMConnections {
         }
     }
 
+    public func resetForServerChange() {
+        cancel()
+        statuses.removeAll()
+        antigravityModels = []
+    }
+
     public func cancel() {
         invalidateChecks()
         loginTask?.cancel()
@@ -323,6 +344,8 @@ public final class LLMConnections {
             // pas config.toml ni le mode de stockage des autres lancements de Codex.
             environment["CODEX_HOME"] = context.codexHome
             arguments = ["-c", "cli_auth_credentials_store=\"file\"", "login"] + (login ? [] : ["status"])
+        case .antigravity:
+            arguments = login ? ["login"] : ["login", "--status"]
         case .hindsightCloud:
             // La connexion attend jusqu'à 10 min l'approbation dans le navigateur ; Python démarre en 2 à 3 s.
             return ProcessInvocation(executable, ["cloud", login ? "login" : "status"], in: NSHomeDirectory(), environment: environment,
@@ -335,6 +358,10 @@ public final class LLMConnections {
     private func executable(_ account: LLMAccount, context: LLMConnectionContext) -> String? {
         if account == .hindsightCloud, let admin = context.hindsightAdmin { return admin }
         return locate(account.executable)
+    }
+
+    public func needsInstallation(_ account: LLMAccount) -> Bool {
+        status(account) == .unavailable(Self.missingExecutable(account))
     }
 
     nonisolated static func missingExecutable(_ account: LLMAccount) -> String {
@@ -381,12 +408,24 @@ public final class LLMConnections {
                 return loggedIn && ["claude.ai", "oauth_token"].contains(method) ? .connected : .signedOut
             case .chatGPT:
                 return result.combined.lowercased().contains("logged in using chatgpt") ? .connected : .signedOut
+            case .antigravity:
+                // agy login --status documents 0 for signed in, 1 for signed out.
+                return .connected
             case .hindsightCloud:
                 return Self.cloudStatus(result)
             }
         } catch {
             return .failed("Vérification impossible. Vérifiez le client officiel.")
         }
+    }
+
+    private func loadAntigravityModels(revision expected: UUID) async {
+        guard revision == expected, let executable = locate(LLMAccount.antigravity.executable) else { return }
+        let command = ProcessInvocation(executable, ["models"], in: NSHomeDirectory(),
+                                        environment: ["HOME": NSHomeDirectory()], inheritEnvironment: false, timeout: 20)
+        guard let result = try? await runner.run(command), result.succeeded,
+              revision == expected, !Task.isCancelled else { return }
+        antigravityModels = LLMModelCatalog.antigravityModels(from: result.stdout)
     }
 
     /// N'expose que les pages d'autorisation attendues, jamais les sorties brutes des clients.
@@ -397,6 +436,9 @@ public final class LLMConnections {
             guard let r = Range(match.range, in: output), let url = URL(string: String(output[r])),
                   url.scheme == "https", url.user == nil, url.password == nil else { continue }
             switch account {
+            case .antigravity:
+                // agy opens the browser itself. Never relay Google login output.
+                return nil
             case .claude, .chatGPT:
                 let host = account == .claude ? "claude.ai" : "auth.openai.com"
                 if url.host == host, ["/oauth/authorize", "/authorize"].contains(url.path) { return url }

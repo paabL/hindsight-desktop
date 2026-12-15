@@ -211,7 +211,7 @@ export function nativeCatalogText(fr: string): string {
   if (Object.hasOwn(catalog, fr)) return catalog[fr];
   const connected = /^Connecté à ([\s\S]+)$/.exec(fr);
   if (connected) return `Connected to ${connected[1]}`;
-  const missing = /^(claude|codex) n'est pas installé sur ce Mac\.$/.exec(fr);
+  const missing = /^(claude|codex|agy) n'est pas installé sur ce Mac\.$/.exec(fr);
   if (missing) return `${missing[1]} is not installed on this Mac.`;
   const environment =
     /^([\s\S]+) : la référence à l'environnement sera remplacée\. Vous pouvez rétablir sa valeur d'origine\.$/.exec(

@@ -194,7 +194,7 @@ public final class ServerSettingsViewModel {
         }
         let providers = Set(providerChoices.map(\.id)).union(configured.keys)
         return Dictionary(uniqueKeysWithValues: providers.map { provider in
-            (provider, LLMModelCatalog.choices(for: provider, configured: configured[provider] ?? [], codexModels: codexModelChoices))
+            (provider, LLMModelCatalog.choices(for: provider, configured: configured[provider] ?? [], codexModels: codexModelChoices, antigravityModels: connections.antigravityModels))
         })
     }
 
@@ -217,7 +217,7 @@ public final class ServerSettingsViewModel {
                 configured.append(assignment.value)
             }
         }
-        return LLMModelCatalog.choices(for: provider, configured: configured, codexModels: codexModelChoices)
+        return LLMModelCatalog.choices(for: provider, configured: configured, codexModels: codexModelChoices, antigravityModels: connections.antigravityModels)
     }
 
     public func resolvedValue(for roleID: String, suffix: String) -> String? {
@@ -420,9 +420,9 @@ public final class ServerSettingsViewModel {
         let previous = draft
         setValue(field.name, provider)
         if let modelField = role.fields.first(where: { $0.name.hasSuffix("_MODEL") }) {
-            let suggestions = ["openai-codex", "chatgpt"].contains(provider) && !codexModelChoices.isEmpty
-                ? codexModelChoices : LLMModelCatalog.suggestions(for: provider)
-            setValue(modelField.name, suggestions.first?.id ?? ServerSettingsCatalog.defaultModel(for: provider))
+            let suggestions = LLMModelCatalog.choices(for: provider, configured: [], codexModels: codexModelChoices,
+                                                      antigravityModels: connections.antigravityModels)
+            setValue(modelField.name, suggestions.first?.id)
         }
         if var next = draft {
             Self.dropAccountCredentials(ofRole: id, in: &next)

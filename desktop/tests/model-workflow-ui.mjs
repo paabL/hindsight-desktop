@@ -75,7 +75,15 @@ try {
   await expect(graph).toBeVisible();
   await expect(
     page.locator('.account-rows [data-state="connected"] .account-status-dot'),
-  ).toHaveCount(2);
+  ).toHaveCount(3);
+  await expect(
+    page.locator('.account-rows > div').filter({ hasText: 'Antigravity' }),
+  ).toContainText('4 modèles');
+  await expect(
+    graph
+      .getByRole('combobox', { name: 'Modèle · Rédaction' })
+      .locator('optgroup[label="Antigravity"] option'),
+  ).toHaveCount(4);
   await expect(
     page.locator('.account-rows [data-state="disconnected"] .account-status-dot'),
   ).toHaveCount(1);
@@ -126,6 +134,17 @@ try {
     'Maximal',
     'Autre valeur…',
   ]);
+  await provider.selectOption('antigravity');
+  await expect(effort).toHaveCount(0);
+  await expect(speed).toHaveCount(0);
+  await model.selectOption({ label: 'Gemini 4 Hydrogen (XHigh)' });
+  await expect(model).toHaveValue('gemini-4-hydrogen-xhigh');
+  await expect(editor).toContainText('niveau de raisonnement indiqué');
+  await editor.screenshot({
+    path: path.join(root, 'screenshots/antigravity.png'),
+    animations: 'disabled',
+  });
+  await provider.selectOption('claude-code');
   await effort.selectOption('xhigh');
   await provider.selectOption('openai-codex');
   await expect(speed).toHaveValue('Standard');

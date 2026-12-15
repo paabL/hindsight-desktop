@@ -170,7 +170,26 @@ test('model diagram edits persist only after confirmation, without changing embe
       await readFile(file, 'utf8'),
       /^export HINDSIGHT_API_REFLECT_LLM_EXTRA_BODY=/m,
     );
-    await bridge.request('server.revert');
+    result = await bridge.request('server.revert');
+    assert.ok(result.data.accounts.some((a) => a.id === 'antigravity' && !a.connected));
+    assert.ok(result.data.providerChoices.some((p) => p.id === 'antigravity'));
+    const fixture = await readFile(file, 'utf8');
+    const prefix = 'HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_';
+    result = await bridge.request('server.models.prepare', {
+      revision: result.data.modelWorkflow.revision,
+      changes: {
+        [prefix + 'PROVIDER']: 'antigravity',
+        [prefix + 'MODEL']: 'gemini-4-hydrogen-high',
+      },
+    });
+    assert.equal(result.data.modelWorkflow.identities.mental_model.model, 'gemini-4-hydrogen-high');
+    assert.equal(await readFile(file, 'utf8'), fixture);
+    result = await bridge.request('server.save');
+    await bridge.request('confirm', { id: result.confirmations[0].id, typed: '' });
+    const configured = await readFile(file, 'utf8');
+    assert.match(configured, /MENTAL_MODEL_REFRESH_LLM_PROVIDER=antigravity/);
+    assert.match(configured, /MENTAL_MODEL_REFRESH_LLM_MODEL=gemini-4-hydrogen-high/);
+    assert.doesNotMatch(configured, /MENTAL_MODEL_REFRESH_LLM_(API_KEY|BASE_URL)/);
     version = '1.1.0';
     await bridge.request('server.url', { url });
     result = await bridge.request('section', { section: 'server' });

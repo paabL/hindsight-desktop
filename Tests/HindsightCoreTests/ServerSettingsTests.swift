@@ -236,6 +236,35 @@ final class ServerSettingsViewModelTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), script)
     }
 
+    func testAntigravityKnowledgeAlongsideCodexFast() async throws {
+        let (vm, file, _) = make()
+        let script = """
+        export HINDSIGHT_API_LLM_PROVIDER=openai-codex
+        export HINDSIGHT_API_LLM_MODEL=gpt-6-luna
+        export HINDSIGHT_API_LLM_EXTRA_BODY='{"service_tier":"priority"}'
+        export HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_PROVIDER=openai
+        export HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_API_KEY=fixture
+        export HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_BASE_URL=https://example.org
+        exec hindsight-api
+        """
+        try Data(script.utf8).write(to: file)
+        await vm.load()
+        let key = "HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_"
+        let model = "gemini-4-hydrogen-xhigh"
+        try vm.prepareModelWorkflow([key + "PROVIDER": "antigravity", key + "MODEL": model],
+                                    revision: XCTUnwrap(vm.modelWorkflow?.revision))
+        XCTAssertEqual(vm.modelWorkflow?.identities["mental_model"]?.model, model)
+        XCTAssertEqual(vm.modelWorkflow?.identities["mental_model"]?.provider, "antigravity")
+        XCTAssertNil(vm.draft?.value(key + "API_KEY"))
+        XCTAssertNil(vm.draft?.value(key + "BASE_URL"))
+        XCTAssertEqual(vm.draft?.value("HINDSIGHT_API_LLM_EXTRA_BODY"), #"{"service_tier":"priority"}"#)
+        XCTAssertTrue(vm.configurationProblems.isEmpty, "\(vm.configurationProblems)")
+        XCTAssertEqual(vm.modelsByProvider["antigravity"]?.first?.id, model)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), script)
+        vm.revertAll()
+        XCTAssertFalse(vm.hasChanges)
+    }
+
     func testCodexSpeedInheritanceAndProviderSwitches() async throws {
         let (vm, url, _) = make()
         try Data("""

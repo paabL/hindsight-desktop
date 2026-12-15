@@ -462,6 +462,7 @@ const data: Partial<Record<Section, Row>> = {
     changes: [],
     warnings: [],
     backups: [],
+    antigravityModelCount: 4,
     accounts: [
       {
         id: 'claude-code',
@@ -477,6 +478,14 @@ const data: Partial<Record<Section, Row>> = {
         status: 'Non connecté',
         state: 'disconnected',
         connected: false,
+        canDisconnect: false,
+      },
+      {
+        id: 'antigravity',
+        title: 'Antigravity',
+        status: 'Session OAuth disponible',
+        state: 'connected',
+        connected: true,
         canDisconnect: false,
       },
       {

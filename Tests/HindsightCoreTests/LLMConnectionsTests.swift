@@ -12,6 +12,7 @@ final class LLMConnectionsTests: XCTestCase {
 
     func testRefreshOnlyChecksOAuthAndUsesTheServersCredentialStore() async {
         let runner = FakeProcessRunner { invocation in
+            if invocation.executable.hasSuffix("agy") { return ProcessOutput(status: 1) }
             if invocation.executable.hasSuffix("claude") {
                 return ProcessOutput(status: 0, stdout: #"{"loggedIn":true,"authMethod":"claude.ai","email":"private@example.com"}"#)
             }
@@ -22,12 +23,73 @@ final class LLMConnectionsTests: XCTestCase {
         XCTAssertEqual(connections.status(.claude), .connected)
         XCTAssertEqual(connections.status(.chatGPT), .connected)
         XCTAssertEqual(connections.status(.hindsightCloud), .signedOut)
-        XCTAssertEqual(runner.calls.count, 3)
-        XCTAssertTrue(runner.calls.allSatisfy { $0.arguments.contains("status") && !$0.inheritEnvironment })
+        XCTAssertEqual(connections.status(.antigravity), .signedOut)
+        XCTAssertEqual(runner.calls.count, 4)
+        XCTAssertTrue(runner.calls.allSatisfy {
+            ($0.arguments.contains("status") || $0.arguments == ["login", "--status"]) && !$0.inheritEnvironment
+        })
         let codex = runner.calls.first { $0.executable.hasSuffix("codex") }!
         XCTAssertEqual(codex.environment["CODEX_HOME"], context.codexHome)
         XCTAssertTrue(codex.arguments.contains("cli_auth_credentials_store=\"file\""))
         XCTAssertFalse(connections.status(.claude).summary.contains("private@"))
+    }
+
+    func testAntigravityUsesOfficialLoginAndExactModelVariants() async {
+        let runner = FakeProcessRunner { call in
+            guard call.arguments == ["models"] else { return ProcessOutput(status: 0, stdout: "private@example.invalid") }
+            return ProcessOutput(status: 0, stdout: """
+            Fetching available models...
+            gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)
+            gemini-4-hydrogen-high\tDuplicate
+            --bad\tWrong
+            bad id\tWrong
+            fake\tWrong\tUnexpected
+            gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)
+            """, stderr: "ignore\tDiagnostics")
+        }
+        let connections = make(runner)
+        connections.connect(.antigravity, context: context)
+        for _ in 0..<1000 where connections.activeAccount != nil { await Task.yield() }
+        XCTAssertEqual(runner.calls.map(\.arguments), [["login"], ["login", "--status"], ["models"]])
+        XCTAssertTrue(runner.calls.allSatisfy { $0.executable == "/test/agy" && !$0.inheritEnvironment })
+        XCTAssertEqual(connections.status(.antigravity), .connected)
+        XCTAssertEqual(connections.antigravityModels, [
+            .init("gemini-4-hydrogen-high", "Gemini 4 Hydrogen (High)"),
+            .init("gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen (XHigh)")
+        ])
+        XCTAssertNil(LLMConnections.authorizationURL(in: "https://example.org/?code=secret", account: .antigravity))
+        await connections.refresh(.init(isLocalServer: false, codexHome: nil))
+        XCTAssertTrue(connections.antigravityModels.isEmpty)
+        XCTAssertEqual(runner.calls.count, 3)
+    }
+
+    func testAntigravityCatalogFailureDoesNotInventModelsOrSignOut() async {
+        let runner = FakeProcessRunner { call in
+            ProcessOutput(status: call.arguments == ["models"] ? 2 : 0, stdout: "ignored\tInvalid")
+        }
+        let connections = make(runner)
+        await connections.refresh(context)
+        XCTAssertEqual(connections.status(.antigravity), .connected)
+        XCTAssertTrue(connections.antigravityModels.isEmpty)
+        XCTAssertEqual(LLMModelCatalog.choices(for: "antigravity", configured: ["custom"]), [.init("custom")])
+        connections.resetForServerChange()
+        XCTAssertEqual(connections.status(.antigravity), .unchecked)
+    }
+
+    func testLateCatalogNeverCrossesServerBoundary() async {
+        let base = FakeProcessRunner { _ in ProcessOutput(status: 0, stdout: "some-model\tSome model") }
+        let gate = LifecycleGateRunner(base)
+        await gate.holdNext("models")
+        let connections = make(gate)
+        let old = Task { await connections.refresh(context) }
+        for _ in 0..<2000 { if await gate.blocked { break }; await Task.yield() }
+        let blocked = await gate.blocked
+        XCTAssertTrue(blocked)
+        connections.resetForServerChange()
+        await gate.release()
+        await old.value
+        XCTAssertEqual(connections.status(.antigravity), .unchecked)
+        XCTAssertTrue(connections.antigravityModels.isEmpty)
     }
 
     func testAPIKeysAreNotPresentedAsOAuthSessions() async {

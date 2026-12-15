@@ -18,6 +18,7 @@ const flags = [
 const providerChoices = [
   { id: 'claude-code', title: 'Claude Code' },
   { id: 'openai-codex', title: 'ChatGPT / Codex' },
+  { id: 'antigravity', title: 'Antigravity' },
   { id: 'gemini', title: 'Gemini' },
 ];
 const modelsByProvider = Object.fromEntries(
@@ -34,6 +35,15 @@ const modelsByProvider = Object.fromEntries(
       [
         ['gpt-6-luna', 'GPT-6 Luna'],
         ['gpt-5.4-mini', 'GPT-5.4 Mini'],
+      ],
+    ],
+    [
+      'antigravity',
+      [
+        ['gemini-4-hydrogen-low', 'Gemini 4 Hydrogen (Low)'],
+        ['gemini-4-hydrogen-medium', 'Gemini 4 Hydrogen (Medium)'],
+        ['gemini-4-hydrogen-high', 'Gemini 4 Hydrogen (High)'],
+        ['gemini-4-hydrogen-xhigh', 'Gemini 4 Hydrogen (XHigh)'],
       ],
     ],
     ['gemini', [['gemini-3.5-flash', 'Gemini 3.5 Flash']]],
@@ -350,6 +360,7 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
       'server.decision',
       'server.reranker',
       'server.field',
+      'server.provider',
       'server.speed',
       'server.revert',
       'server.save',
@@ -394,6 +405,10 @@ export function changeModelWorkflowDemo(server: Row, command: string, args: Row)
     const role = server.roles.find((item: Row) => item.id === args.role);
     const field = role.fields.find((item: Row) => item.name.endsWith('_EXTRA_BODY'));
     setVariable(server, field.name, args.value);
+  } else if (command === 'server.provider') {
+    const role = server.roles.find((item: Row) => item.id === args.role);
+    const field = role.fields.find((item: Row) => item.name.endsWith('_PROVIDER'));
+    setVariable(server, field.name, args.provider);
   } else if (command === 'server.field') {
     setVariable(server, args.name, args.value);
   } else if (command === 'server.decision') {

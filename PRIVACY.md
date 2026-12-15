@@ -38,7 +38,11 @@ Hindsight server you configure and does not host your memories.
   without memory content.
 - **Accounts.** Sign-in uses separately installed official clients. Hindsight
   Cloud stores its key in `~/.hindsight/cloud/credentials.json`. Local sign-out
-  does not revoke that cloud key.
+  does not revoke that cloud key. On a local server, opening Models checks
+  Antigravity sign-in with `agy login --status`. When signed in, `agy models`
+  can contact Google for the model list. These checks send no memory content.
+  The official client manages the session. When you assign a role to Antigravity,
+  the server sends its prompts to Google through that client and uses your quota.
 - **Updates and GitHub.** Choosing **Check for updates** contacts the public
   beta feed at
   `https://raw.githubusercontent.com/paabL/hindsight-desktop/main/updates/beta.json`.

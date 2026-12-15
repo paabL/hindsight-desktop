@@ -57,10 +57,16 @@ export function serviceModelField(role: Row, draft: Row = {}): Row | undefined {
     role.id === 'embeddings' && provider === 'google' ? 'GEMINI' : provider.toUpperCase();
   return role.fields.find((field: Row) => field.name === `${prefix}${owner}_MODEL`);
 }
+export function usesAntigravity(role: Row, draft: Row, data: Row): boolean {
+  return resolvedProvider(role, primaryProvider(role) || '', draft, data) === 'antigravity';
+}
 export function visibleRoleFields(role: Row, draft: Row, data: Row = {}): Row[] {
   if (!['reranker', 'embeddings'].includes(role.id)) {
     const provider = resolvedProvider(role, primaryProvider(role) || '', draft, data);
     return role.fields.filter((field: Row) => {
+      // agy receives the full model ID (including effort) and uses its own session.
+      if (provider === 'antigravity' && /_(REASONING_EFFORT|API_KEY|BASE_URL)$/.test(field.name))
+        return false;
       if (field.name.endsWith('_EXTRA_BODY')) return provider === 'openai-codex';
       if (field.name === 'HINDSIGHT_API_LLM_CODEX_HOME') return provider === 'openai-codex';
       if (field.name === 'HINDSIGHT_API_LLM_CHATGPT_HOME') return provider === 'chatgpt';
@@ -99,6 +105,8 @@ export function providerOptions(role: Row, field: Row, data: Row): ModelOption[]
     ...configured,
     ...(field.value ? [{ id: field.value, title: field.value }] : []),
   ]).map((option) => ({ ...option }));
+  if (role.id === 'vlm' && field.value !== 'antigravity')
+    return options.filter((option) => option.id !== 'antigravity');
   for (const option of options) {
     if (option.id === 'hindsight')
       option.title = role.id === 'decision' ? 'Hindsight · local / Cloud' : 'Hindsight Cloud';
@@ -207,7 +215,7 @@ export function fixedChoices(field: Row): ModelOption[] | null {
   return null;
 }
 /** Fournisseurs à compte : ils se connectent avec la session du client officiel de ce Mac. */
-export const accountProviders = ['claude-code', 'openai-codex', 'chatgpt'];
+export const accountProviders = ['claude-code', 'openai-codex', 'chatgpt', 'antigravity'];
 /**
  * Note à montrer quand le formulaire passe un usage sur un compte alors qu'il a sa propre clé ou URL : le
  * script les retire (Claude Code prendrait la clé pour un jeton de connexion), sauf un jeton claude setup-token.
@@ -234,6 +242,10 @@ export function accountSwitchNote(role: Row, draft: Row, data: Row): string {
 export function chooseProvider(role: Row, field: Row, value: string, draft: Row, data: Row): Row {
   const next: Row = { ...draft, [field.name]: value };
   delete next[field.name.replace(/PROVIDER$/, 'EXTRA_BODY')];
+  if (usesAntigravity(role, next, data)) {
+    for (const suffix of ['API_KEY', 'BASE_URL', 'REASONING_EFFORT'])
+      delete next[field.name.replace(/PROVIDER$/, suffix)];
+  }
   const model = role.fields.find((f: Row) => f.name === field.name.replace(/PROVIDER$/, 'MODEL'));
   if (model) {
     delete next[model.name];

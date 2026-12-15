@@ -18,6 +18,7 @@ public enum ServerSettingsCatalog {
         Provider(id: "anthropic", title: "Anthropic API"),
         Provider(id: "openai-codex", title: "ChatGPT / Codex"),
         Provider(id: "chatgpt", title: "ChatGPT (connexion du serveur, 1.1.0)"),
+        Provider(id: "antigravity", title: "Antigravity"),
         Provider(id: "gemini", title: "Gemini"),
         Provider(id: "openai", title: "OpenAI API"),
         Provider(id: "ollama", title: "Ollama"),

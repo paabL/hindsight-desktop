@@ -77,6 +77,8 @@ extension ServerSettingsViewModel {
             let model = Self.credential("MODEL", ofRole: role.id, in: script)?.value
             let previousModel = Self.credential("MODEL", ofRole: role.id, in: original)?.value
             let wasFast = CodexSpeed(role: role, script: original)?.effective == "Fast"
+            // Hindsight 1.3.2 does not pass extra_body to AntigravityLLM.
+            if provider == "antigravity" { continue }
             if provider != "openai-codex" {
                 if speed.options?.isEmpty == true && (!wasFast || previous == "openai-codex") {
                     return ["Un autre fournisseur hériterait de Fast. Remettez la vitesse héritée sur Standard et activez Fast par usage Codex."]

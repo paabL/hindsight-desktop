@@ -111,6 +111,7 @@ final class DesktopBridge {
     var updateTask: Task<Void, Never>?
     /// Installation ou démarrage du modèle de décision local : plusieurs minutes, hors du fil des commandes.
     var decisionTask: Task<Void, Never>?
+    var accountCheck: Task<Void, Never>?
     /// Réponse rédigée (reflect) : souvent plus d'une minute. Elle tourne hors du fil des commandes pour que la
     /// confirmation se ferme aussitôt et que la fenêtre reste utilisable ; Recherche suit son avancement.
     var reflectTask: Task<Void, Never>?
@@ -185,6 +186,7 @@ final class DesktopBridge {
             guard serviceTask == nil, !app.service.isBusy else { throw BridgeFailure("Le service est déjà en cours de modification.") }
             closeFolder()
             clearConfirmations()
+            accountCheck?.cancel(); accountCheck = nil
             guard await app.applyServerURL(str("url")) else { throw BridgeFailure(app.serverURLNotice ?? "Adresse invalide.") }
             await connected()
         case "updates.check":
@@ -704,7 +706,14 @@ final class DesktopBridge {
             app.serverSettings.reconcilePendingRestart()
             await app.localDecision.refresh()
             await app.localModels.refresh()
-            await app.serverSettings.connections.refresh(app.serverSettings.connectionContext)
+            // The official CLIs can take several seconds. Keep the bridge available to the other views.
+            if !testing, accountCheck == nil, app.serverSettings.connections.activeAccount == nil {
+                accountCheck = Task { @MainActor in
+                    guard !Task.isCancelled else { return }
+                    await self.app.serverSettings.connections.refresh(self.app.serverSettings.connectionContext)
+                    if !Task.isCancelled { self.accountCheck = nil }
+                }
+            }
             return
         }
         if name == "settings" { return }
@@ -1137,6 +1146,8 @@ final class DesktopBridge {
                 "hindsightModels": hindsightModelsSnapshot(),
                 "roles": settings.roles.map { ["id": $0.role.id, "title": $0.role.title, "effective": $0.effective, "isModelRole": $0.role.isModelRole, "fallback": wire($0.role.fallback), "fields": fields($0.fields), "models": wire(settings.modelChoices(forRole: $0.role.id))] },
                 "otherVariables": fields(settings.otherVariables), "warnings": settings.actionableWarnings,
+                "checkingAccounts": accountCheck != nil,
+                "antigravityModelCount": settings.connections.antigravityModels.count,
                 "accounts": LLMAccount.allCases.map { account -> [String: Any] in
                     let status = settings.connections.status(account)
                     let state: String
@@ -1146,7 +1157,9 @@ final class DesktopBridge {
                     case .connected, .signedInTo: state = "connected"
                     case .signedOut, .unavailable, .failed: state = "disconnected"
                     }
+                    let missing = account == .antigravity && settings.connections.needsInstallation(account)
                     return ["id": account.rawValue, "title": account.title, "status": status.summary, "state": state,
+                            "installationURL": wire(missing ? account.installationURL.absoluteString : nil),
                             "connected": status.isConnected, "canDisconnect": account.canDisconnect]
                 },
                 // Lien de secours si le client n'a pas pu ouvrir le navigateur ; il ne contient aucune clé.

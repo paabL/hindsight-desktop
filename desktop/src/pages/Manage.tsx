@@ -64,6 +64,7 @@ import {
   effortOptions,
   supportsFast,
   providerOptions,
+  usesAntigravity,
   visibleRoleFields,
   isBooleanField,
   isEffortField,
@@ -1372,6 +1373,13 @@ export function ModelManagement({
   const [roleScriptPath, setRoleScriptPath] = useState<string>();
   const latestData = useRef(data);
   latestData.current = data;
+  const antigravity = role && usesAntigravity(role, fields, data);
+  const modelField = role?.fields.find((f: Row) => f.name.endsWith('_MODEL'));
+  const needsModel =
+    antigravity &&
+    modelField &&
+    Object.hasOwn(fields, modelField.name) &&
+    !fields[modelField.name]?.trim();
   const roleStale =
     role && (roleScriptPath !== data.scriptPath || roleRevision !== data.modelWorkflow?.revision);
   const staleMessage = t(
@@ -1383,7 +1391,7 @@ export function ModelManagement({
     setDecisionLocation(null);
   }, [role?.id]);
   async function saveRole() {
-    if (!role || busy || savingRole.current || !Object.keys(fields).length) return;
+    if (!role || busy || savingRole.current || needsModel || !Object.keys(fields).length) return;
     if (roleStale) {
       setRoleError(staleMessage);
       return;
@@ -1512,8 +1520,8 @@ export function ModelManagement({
         <CardHeader
           title={t('Comptes', 'Accounts')}
           subtitle={t(
-            'Les fournisseurs à compte n’ont pas de clé : la session de ce Mac leur suffit.',
-            'Account providers need no key: the session on this Mac is enough.',
+            'Chaque fournisseur utilise sa session sur ce Mac. Se connecter laisse les modèles actuels en place.',
+            'Each provider uses its session on this Mac. Signing in keeps your current models in place.',
           )}
         />
         <div className="account-rows">
@@ -1525,7 +1533,20 @@ export function ModelManagement({
               <span className="account-status-dot" aria-hidden="true" />
               <div>
                 <strong>{account.title}</strong>
-                <p>{account.status}</p>
+                <p>
+                  {account.status}
+                  {account.id === 'antigravity' &&
+                    account.connected &&
+                    (data.antigravityModelCount
+                      ? t(
+                          ` · ${data.antigravityModelCount} modèle${data.antigravityModelCount > 1 ? 's' : ''}`,
+                          ` · ${data.antigravityModelCount} model${data.antigravityModelCount > 1 ? 's' : ''}`,
+                        )
+                      : t(
+                          ' · Catalogue indisponible. Actualisez la page.',
+                          ' · Catalog unavailable. Refresh the page.',
+                        ))}
+                </p>
               </div>
               {data.connectingAccount === account.id && data.authorizationURL && (
                 <Button
@@ -1536,9 +1557,13 @@ export function ModelManagement({
                   {t('Rouvrir la page', 'Reopen page')}
                 </Button>
               )}
-              {account.connected && account.canDisconnect ? (
+              {account.installationURL ? (
+                <Button onClick={() => void run('external.open', { url: account.installationURL })}>
+                  {t('Installer agy', 'Install agy')}
+                </Button>
+              ) : account.connected && account.canDisconnect ? (
                 <Button
-                  disabled={busy || !!data.connectingAccount}
+                  disabled={busy || !!data.connectingAccount || !!data.checkingAccounts}
                   onClick={() => void run('account.disconnect', { account: account.id })}
                 >
                   {' '}
@@ -1546,7 +1571,7 @@ export function ModelManagement({
                 </Button>
               ) : (
                 <Button
-                  disabled={busy || !!data.connectingAccount}
+                  disabled={busy || !!data.connectingAccount || !!data.checkingAccounts}
                   onClick={() => void run('account.connect', { account: account.id })}
                 >
                   {' '}
@@ -1981,6 +2006,19 @@ export function ModelManagement({
                   });
               })()}
             </fieldset>
+            {antigravity && (
+              <p className="form-hint">
+                {t(
+                  'Antigravity utilise le niveau de raisonnement indiqué dans le nom du modèle. Testé avec Hindsight 1.3.2.',
+                  'Antigravity uses the reasoning level in the model name. Tested with Hindsight 1.3.2.',
+                )}
+                {needsModel &&
+                  t(
+                    ' Choisissez un modèle ou saisissez son identifiant exact.',
+                    ' Choose a model or enter its exact ID.',
+                  )}
+              </p>
+            )}
             {accountSwitchNote(role, fields, data) && (
               <p className="form-hint">{accountSwitchNote(role, fields, data)}</p>
             )}
@@ -1992,7 +2030,9 @@ export function ModelManagement({
               </Button>
               <Button
                 kind="primary"
-                disabled={busy || roleSaving || !!roleStale || !Object.keys(fields).length}
+                disabled={
+                  busy || roleSaving || !!roleStale || needsModel || !Object.keys(fields).length
+                }
               >
                 {' '}
                 {t('Préparer ces changements', 'Prepare these changes')}

@@ -614,8 +614,12 @@ export default function App() {
   // Page Serveur : suit l’installation du modèle local et la connexion à un compte, sans recharger.
   const serverWork =
     !!snapshot.serviceBusy ||
-    (route === 'server' &&
-      !!(snapshot.data?.connectingAccount || snapshot.data?.hindsightModels?.local?.busy)) ||
+    (['server', 'model-settings'].includes(route) &&
+      !!(
+        snapshot.data?.checkingAccounts ||
+        snapshot.data?.connectingAccount ||
+        snapshot.data?.hindsightModels?.local?.busy
+      )) ||
     // Modèles : un changement de modèle local se suit jusqu'à sa vérification (ou son retour arrière).
     (route === 'model-settings' &&
       snapshot.data?.hindsightModels?.localModels?.status?.job?.status === 'running');

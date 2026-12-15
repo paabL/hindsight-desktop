@@ -51,6 +51,13 @@ For the everyday workflow, see the short [user guide](docs/USER_GUIDE.md).
 4. Open **Models** to choose the model behind each memory function. Accounts,
    every role and installation are on the same page, under the diagram. Save
    prepared changes, then restart the server separately when ready.
+   For **Antigravity** on a local server, install the [official Google CLI](https://antigravity.google/docs/cli/overview/)
+   and make sure the server can find `agy`. Under **Accounts**, connect or use
+   an existing session. Pick a text model from the diagram or **Fine tuning**.
+   Select the full variant, such as **Gemini 4 Hydrogen (High)**, to set effort.
+   The list comes from `agy models` and depends on your Google account. If the
+   list is unavailable, refresh Models or enter the exact ID in Fine tuning.
+   Tested with Hindsight 1.3.2 and Antigravity CLI 1.5.31.
 5. Open **Documents** and add the folders on this Mac that should feed the bank.
    Each bank has its own folders, still listed without a server. Open a folder to
    compare its files with the bank, then confirm what to upload. A folder with a

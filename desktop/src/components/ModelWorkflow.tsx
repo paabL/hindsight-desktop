@@ -308,12 +308,17 @@ export function ModelWorkflowSettings({
     if (!modelField) return <span className="muted">{t('Non configuré', 'Not configured')}</span>;
     const own = Boolean(modelField.value || providerField?.value);
     const selected = own ? `${current.provider}${PICK}${current.model}` : '';
-    const groups = readyProviders(current.provider).map((provider) => {
-      const models: Row[] = [...(data.modelsByProvider?.[provider] || [])];
-      if (provider === current.provider && !models.some((m) => m.id === current.model))
-        models.unshift({ id: current.model, title: current.model });
-      return { provider, models };
-    });
+    const groups = readyProviders(current.provider)
+      .filter(
+        (provider) => id !== 'vlm' || provider !== 'antigravity' || current.provider === provider,
+      )
+      .map((provider) => {
+        const models: Row[] = [...(data.modelsByProvider?.[provider] || [])];
+        if (provider === current.provider && !models.some((m) => m.id === current.model))
+          models.unshift({ id: current.model, title: current.model });
+        return { provider, models };
+      })
+      .filter(({ models }) => models.length);
     const inherited = r.fallback ? identity(r.fallback) : null;
     function choose(value: string) {
       if (value === '__other__') return configure(id);

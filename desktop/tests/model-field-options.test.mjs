@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  accountSwitchNote,
   modelOptions,
   providerOptions,
   chooseProvider,
@@ -279,4 +280,30 @@ test('clearing the global provider does not reuse its former identity or model c
   const draft = chooseProvider(primary, primary.fields[0], '', {}, data);
   assert.equal(draft.default_MODEL, '');
   assert.deepEqual(modelOptions(primary, primary.fields[1], draft, data), []);
+});
+
+test('Antigravity uses session authentication and model variants only for text roles', () => {
+  const fields = ['API_KEY', 'BASE_URL', 'REASONING_EFFORT', 'EXTRA_BODY'].map((suffix) => ({
+    name: 'reflect_' + suffix,
+    configured: true,
+  }));
+  const answer = role('reflect', 'openai-codex', 'test');
+  answer.fields.push(...fields);
+  const id = 'gemini-4-hydrogen-high';
+  const data = {
+    providerChoices: [choice('antigravity')],
+    modelsByProvider: { antigravity: [choice(id)] },
+  };
+  const draft = chooseProvider(
+    answer,
+    answer.fields[0],
+    'antigravity',
+    { reflect_API_KEY: 'fixture', reflect_REASONING_EFFORT: 'low', reflect_EXTRA_BODY: 'Fast' },
+    data,
+  );
+  assert.deepEqual(draft, { reflect_PROVIDER: 'antigravity', reflect_MODEL: id });
+  assert.deepEqual(visibleRoleFields(answer, draft, data), answer.fields.slice(0, 2));
+  assert.ok(accountSwitchNote(answer, draft, data).includes('antigravity'));
+  const vision = role('vlm', 'gemini', 'vision');
+  assert.ok(!providerOptions(vision, vision.fields[0], data).some((p) => p.id === 'antigravity'));
 });

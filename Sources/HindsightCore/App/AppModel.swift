@@ -158,6 +158,7 @@ public final class AppModel {
         session?.graph.stopAnimation()
         knowledgeBatch.stop()
         knowledgeBatch = KnowledgeRefreshBatch()
+        serverSettings.connections.resetForServerChange()
         serverURL = url
         settings.set(url.absoluteString, forKey: SettingsKey.serverURL)
         client = HindsightClient(baseURL: url, transport: transport)
