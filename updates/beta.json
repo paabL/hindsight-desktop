@@ -1,15 +1,15 @@
 {
-  "version": "0.4.10",
-  "notes": "Hindsight Desktop 0.4.10 community beta.",
-  "pub_date": "2026-12-15T05:03:02.756Z",
+  "version": "0.4.11",
+  "notes": "Hindsight Desktop 0.4.11 community beta.",
+  "pub_date": "2026-12-15T16:39:55.755Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/paabL/hindsight-desktop/releases/download/v0.4.10/Hindsight-Desktop_0.4.10_macOS-Apple-Silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWDFNTFRDcUlTTFQrMlVvWWNhS0xoT3M1NWJHM2JDWmNMK243VUhDY3kzd3dYMWxaVmFiMzZaYWcydGtUNDFnOFlQSzEvMXhlQ1h2TGFGS0VkTC9LcUVxVFdaVjNFZ0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwOTgyCWZpbGU6SGluZHNpZ2h0LURlc2t0b3BfMC40LjEwX21hY09TLUFwcGxlLVNpbGljb24uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xMAp4eUxOZVd0bEIwR0RWSnViMU1wdU9XMExvYnFtZFZuTlhvMGxQZmdkeW1TdWl3RXF1VkRMc3NUSG9vbzI1YkZTamg4N1p1dFE0NE4vck5XZlZsd2hDZz09Cg=="
+      "url": "https://github.com/paabL/hindsight-desktop/releases/download/v0.4.11/Hindsight-Desktop_0.4.11_macOS-Apple-Silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWDFNTFRDcUlTTFRqQzVzbDk0Y0lhZXRGeE42M1psNFJRSDhnQVlYMXRDVTJld2NQMzB5cDhQbkVDNHNNc3dHR2FZQllKYVhHOGJVWTd5elk4SGEwSnpZeldrWVdYNlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUyNzk1CWZpbGU6SGluZHNpZ2h0LURlc2t0b3BfMC40LjExX21hY09TLUFwcGxlLVNpbGljb24uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xMQp6WkFMZ05DMGtURWxDVlZLQ3dob3F5R0Fhbi8zTURKK3FKN3c2bW5kcnRmUjBZSm9YbFB4NDRNSXVXTVlQS1lpSGw4akZYS1RuYzBXeDhxZlE1Rm9CZz09Cg=="
     },
     "darwin": {
-      "url": "https://github.com/paabL/hindsight-desktop/releases/download/v0.4.10/Hindsight-Desktop_0.4.10_macOS-Apple-Silicon.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWDFNTFRDcUlTTFQrMlVvWWNhS0xoT3M1NWJHM2JDWmNMK243VUhDY3kzd3dYMWxaVmFiMzZaYWcydGtUNDFnOFlQSzEvMXhlQ1h2TGFGS0VkTC9LcUVxVFdaVjNFZ0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwOTgyCWZpbGU6SGluZHNpZ2h0LURlc2t0b3BfMC40LjEwX21hY09TLUFwcGxlLVNpbGljb24uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xMAp4eUxOZVd0bEIwR0RWSnViMU1wdU9XMExvYnFtZFZuTlhvMGxQZmdkeW1TdWl3RXF1VkRMc3NUSG9vbzI1YkZTamg4N1p1dFE0NE4vck5XZlZsd2hDZz09Cg=="
+      "url": "https://github.com/paabL/hindsight-desktop/releases/download/v0.4.11/Hindsight-Desktop_0.4.11_macOS-Apple-Silicon.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWDFNTFRDcUlTTFRqQzVzbDk0Y0lhZXRGeE42M1psNFJRSDhnQVlYMXRDVTJld2NQMzB5cDhQbkVDNHNNc3dHR2FZQllKYVhHOGJVWTd5elk4SGEwSnpZeldrWVdYNlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUyNzk1CWZpbGU6SGluZHNpZ2h0LURlc2t0b3BfMC40LjExX21hY09TLUFwcGxlLVNpbGljb24uYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xMQp6WkFMZ05DMGtURWxDVlZLQ3dob3F5R0Fhbi8zTURKK3FKN3c2bW5kcnRmUjBZSm9YbFB4NDRNSXVXTVlQS1lpSGw4akZYS1RuYzBXeDhxZlE1Rm9CZz09Cg=="
     }
   }
 }
