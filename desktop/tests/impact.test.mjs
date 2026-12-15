@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupEvents, diagnostics, signal } from '../src/impact.ts';
+import { discoveries, groupEvents, diagnostics, signal } from '../src/impact.ts';
 const recall = {
   ts: '2026-05-01T10:00:00Z',
   kind: 'recall',
@@ -43,4 +43,53 @@ test('inferred proposals stay distinct from documented follow-up', () => {
     calls: ['read_knowledge_page'],
   };
   assert.equal(groupEvents(Array(50).fill(usage), 0).length, 1);
+});
+
+const first = { ...recall, thread: 'story', hint: false };
+const hint = {
+  ...first,
+  id: 'b',
+  origin: 'a',
+  hint: true,
+  contextual: true,
+  ts: '2026-05-01T10:02:00Z',
+};
+const follow = { ...hint, id: 'c', hint: false, ts: '2026-05-01T10:03:00Z' };
+const evidence = {
+  kind: 'usage',
+  harness: 'test',
+  id: 'a',
+  credited: true,
+  ts: '2026-05-01T10:01:00Z',
+};
+const detect = (rows, reviews = {}) =>
+  [...discoveries(groupEvents(rows, 0), reviews).values()].map((x) => x.kind);
+test('counts a linked question once and only attributes mentions made in the answer', () => {
+  assert.deepEqual(detect([first, evidence, hint, follow]), ['spontaneous']);
+  assert.deepEqual(detect([first, hint, follow]), ['missed']);
+  assert.deepEqual(
+    detect([first, hint, follow, { ...evidence, id: 'c', ts: '2026-05-01T10:04:00Z' }]),
+    ['assisted'],
+  );
+  assert.deepEqual(detect([first, hint, { ...evidence, ts: '2026-05-01T10:04:00Z' }]), [
+    'assisted',
+  ]);
+  assert.deepEqual(detect([first, { ...evidence, credited: false, matched: ['file.md'] }]), []);
+  assert.deepEqual(detect([first, { ...evidence, credited: false, cited: ['file.md'] }]), [
+    'spontaneous',
+  ]);
+});
+test('older logs, orphaned hints and unrelated threads cannot establish a connection', () => {
+  assert.deepEqual(detect([recall, evidence]), []);
+  assert.deepEqual(detect([first, { ...hint, thread: 'elsewhere' }]), []);
+  assert.deepEqual(detect([hint, { ...evidence, id: 'b' }]), []);
+  assert.deepEqual(detect([{ ...first, hint: true }, evidence]), []);
+  assert.deepEqual(detect([first, { ...hint, harness: 'other' }]), []);
+});
+test('documented reviews and personal corrections override the initial detection', () => {
+  const key = JSON.stringify(['test', 'a']);
+  const row = { ...evidence, kind: 'review', outcome: 'assisted' };
+  assert.deepEqual(detect([first, evidence, row]), ['assisted']);
+  assert.deepEqual(detect([first, evidence, row], { [key]: { finding: 'unclear' } }), ['unclear']);
+  assert.deepEqual(detect([first, evidence], { [key]: { finding: 'missed' } }), ['missed']);
 });

@@ -303,6 +303,8 @@ const data: Partial<Record<Section, Row>> = {
       {
         ts: new Date().toISOString(),
         id: 'example-1',
+        hint: false,
+        thread: 'example-thread',
         kind: 'recall',
         harness: 'codex',
         reason: 'delivered',

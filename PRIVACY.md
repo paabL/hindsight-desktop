@@ -12,7 +12,7 @@ Hindsight server you configure and does not host your memories.
 - **Memory impact.** For a local server on port 8888, opening this view reads
   recent compatible event logs in `~/.hindsight/coding-agents-logs/` and
   correction receipts in the selected bank’s configured catalogs. They may
-  contain memory identifiers, filenames, page titles, agent names and written
+  contain memory identifiers, filenames, page titles, agent names, links between turns, hint flags and written
   assessments. The app does not scan chat transcripts for this view. Choosing
   **Read memory** requests that item from the selected bank. Your labels and
   replay scores stay in local webview storage until cleared with the selectors

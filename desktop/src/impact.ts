@@ -21,8 +21,14 @@ export type EventRow = {
   local?: string[];
   calls?: string[];
   matched?: string[];
+  cited?: string[];
+  hint?: boolean;
+  contextual?: boolean;
+  origin?: string;
+  precedent?: string;
+  line?: number;
 };
-export type Review = { label?: string; comparison?: string };
+export type Review = { label?: string; comparison?: string; finding?: Outcome | 'unclear' };
 export type Case = {
   key: string;
   date: number;
@@ -77,4 +83,72 @@ export function diagnostics(cases: Case[]) {
       ? (times[Math.floor(times.length / 2)] + times[Math.floor((times.length - 1) / 2)]) / 2
       : null,
   };
+}
+
+// Only observations in one linked thread can form a sequence. Older logs do not
+// distinguish an explicit request from an unprompted citation.
+export const outcomes = ['spontaneous', 'assisted', 'missed'] as const;
+export type Outcome = (typeof outcomes)[number];
+type Finding = {
+  kind: Outcome | 'unclear';
+  evidence: 'trace' | 'review' | 'manual';
+  first: Case;
+  cue?: Case;
+};
+export function discoveries(cases: Case[], reviews: Record<string, Review>) {
+  const findings = new Map<string, Finding>();
+  const byKey = new Map(cases.map((c) => [c.key, c]));
+  const chains = new Map<string, Case[]>();
+  for (const c of cases) {
+    const origin = c.recall?.origin || c.review?.origin;
+    const first = origin ? byKey.get(JSON.stringify([c.agent, origin])) : c;
+    const thread = c.recall?.thread || c.review?.thread;
+    if (!first || (origin && (!thread || first.recall?.thread !== thread))) continue;
+    const chain = chains.get(first.key) || [];
+    chain.push(c);
+    chains.set(first.key, chain);
+  }
+  for (const [key, chain] of chains) {
+    const first = byKey.get(key)!;
+    chain.sort(
+      (a, b) =>
+        Date.parse(a.recall?.ts || a.review?.ts || '') -
+        Date.parse(b.recall?.ts || b.review?.ts || ''),
+    );
+    const cue = chain.find((c) => c.recall?.hint);
+    const chosen = chain.find((c) => reviews[c.key]?.finding);
+    const review = chain.find((c) => outcomes.some((k) => k === c.review?.outcome));
+    if (chosen || review) {
+      const c = (chosen || review)!;
+      findings.set(c.key, {
+        kind: chosen ? reviews[c.key].finding! : (c.review!.outcome as Outcome),
+        evidence: chosen ? 'manual' : 'review',
+        first,
+        cue,
+      });
+      continue;
+    }
+    if (first.recall?.hint !== false || first.recall.contextual || chain[0] !== first) continue;
+    const cited = chain
+      .filter((c) => c.usage?.credited || c.usage?.cited?.length)
+      .sort((a, b) => Date.parse(a.usage!.ts) - Date.parse(b.usage!.ts))[0];
+    if (cited) {
+      const helped = cue && Date.parse(cue.recall!.ts) <= Date.parse(cited.usage!.ts);
+      findings.set(cited.key, {
+        kind: helped ? 'assisted' : 'spontaneous',
+        evidence: 'trace',
+        first,
+        cue: helped ? cue : undefined,
+      });
+    } else if (
+      cue &&
+      (first.recall.precedent ||
+        first.usage?.calls?.length ||
+        first.recall.sources?.length ||
+        first.recall.local?.length)
+    ) {
+      findings.set(cue.key, { kind: 'missed', evidence: 'trace', first, cue });
+    }
+  }
+  return findings;
 }

@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { ChevronRight, RotateCw, History } from 'lucide-react';
 import { translate as t, useI18n } from '../i18n';
 import { PageHeader, Button, Tabs, Badge, Empty } from '../ui';
-import { diagnostics, groupEvents, signal, type EventRow, type Review } from '../impact';
+import {
+  discoveries,
+  outcomes,
+  diagnostics,
+  groupEvents,
+  signal,
+  type EventRow,
+  type Review,
+} from '../impact';
 import type { PageProps } from '../types';
 import '../styles/impact.css';
 
@@ -21,6 +29,10 @@ function labels(): Record<string, string> {
     possible: t('Proposition à vérifier', 'Possible suggestion'),
     all: t('Tout', 'All'),
     action: t('Action réalisée', 'Action taken'),
+    spontaneous: t('Spontané', 'Unprompted'),
+    assisted: t('Après un indice', 'After a hint'),
+    missed: t('Occasion manquée', 'Missed opportunity'),
+    unclear: t('Indéterminé', 'Unclear'),
     proposal: t('Piste proposée', 'Suggested idea'),
     corrected: t('Correction appliquée', 'Correction applied'),
     undone: t('Correction annulée', 'Correction undone'),
@@ -117,6 +129,7 @@ export default function Impact({
   const since = Date.now() - days * 86400000;
   const all = groupEvents(events, since, agent);
   const stats = diagnostics(all);
+  const found = discoveries(all, reviews);
   const agents = [...new Set(events.map((e) => e.harness))];
   const label = (k: string) => reviews[k]?.label;
   const opinions = ['helpful', 'avoided', 'idea', 'action', 'ignored', 'wrong'];
@@ -126,12 +139,15 @@ export default function Impact({
     if (filter === 'judged') return !!label(c.key);
     if (filter === 'citations') return c.usage?.credited || c.review;
     if (filter === 'proposals') return c.usage?.proposal || signal(c) === 'proposal';
-    if (filter === 'activity') return !!c.review || !!c.usage || !!c.correction || !!reviews[c.key];
+    if (filter === 'connections') return found.has(c.key);
+    if (outcomes.some((k) => k === filter)) return found.get(c.key)?.kind === filter;
+    if (filter === 'activity')
+      return found.has(c.key) || !!c.review || !!c.usage || !!c.correction || !!reviews[c.key];
     return label(c.key) === filter;
   });
   function update(k: string, r: Review) {
     const next = { ...reviews, [k]: { ...reviews[k], ...r } };
-    if (!next[k].label && !next[k].comparison) delete next[k];
+    if (!next[k].label && !next[k].comparison && !next[k].finding) delete next[k];
     try {
       if (!demo) localStorage.setItem(storage, JSON.stringify(next));
       setErr(false);
@@ -362,6 +378,30 @@ export default function Impact({
                   [t('Corrections actives', 'Active corrections'), applied],
                   [t('Cas évalués', 'Reviewed cases'), reviewed],
                 ])}
+                {!!found.size && (
+                  <section className="card impact-block">
+                    <h2>{t('Quand le lien a-t-il été fait ?', 'When was the connection made?')}</h2>
+                    <div className="impact-tools">
+                      {outcomes.map((k) => (
+                        <Button
+                          key={k}
+                          onClick={() => {
+                            setFilter(filter === k ? 'activity' : k);
+                            setLimit(20);
+                          }}
+                        >
+                          {name[k]} · {[...found.values()].filter((v) => v.kind === k).length}
+                        </Button>
+                      ))}
+                    </div>
+                    <p>
+                      {t(
+                        'Un cas par question. Les détections sont à vérifier. Ouvre un cas pour confirmer ou corriger le classement.',
+                        'One case per question. Automated suggestions need review. Open a case to confirm or change the classification.',
+                      )}
+                    </p>
+                  </section>
+                )}
                 {reviewed > 0 && (
                   <div
                     className="impact-line"
@@ -392,10 +432,10 @@ export default function Impact({
                       proposals: t('Propositions', 'Suggestions'),
                       corrections: t('Corrections', 'Corrections'),
                       judged: t('Mes avis', 'My reviews'),
-                      ok: t('disponible', 'available'),
-                      timeout: t('délai dépassé', 'timed out'),
-                      error: t('erreur', 'error'),
-                      possible: t('Proposition à vérifier', 'Possible suggestion'),
+                      connections: t('Rapprochements', 'Connections'),
+                      spontaneous: name.spontaneous,
+                      assisted: name.assisted,
+                      missed: name.missed,
                       all: t('Tous les événements', 'All events'),
                     }).map(([k, n]) => (
                       <option key={k} value={k}>
@@ -427,6 +467,7 @@ export default function Impact({
                   />
                 )}
                 {shown.slice(0, limit).map((c) => {
+                  const finding = found.get(c.key);
                   const r = c.recall,
                     u = c.usage,
                     v = c.review,
@@ -436,6 +477,7 @@ export default function Impact({
                     v?.title ||
                     f?.detail ||
                     u?.page ||
+                    r?.precedent ||
                     u?.matched?.[0] ||
                     r?.local?.[0] ||
                     u?.calls?.join(' · ') ||
@@ -457,6 +499,12 @@ export default function Impact({
                             >
                               {name[s] || s}
                             </Badge>
+                            {finding && (
+                              <Badge tone={finding.kind === 'missed' ? 'purple' : 'blue'}>
+                                {name[finding.kind]}
+                                {finding.evidence === 'trace' ? t(' · à vérifier', ' · check') : ''}
+                              </Badge>
+                            )}
                             <span>{agentName(c.agent)}</span>
                             <time>{date(c.date)}</time>
                             {label(c.key) && <Badge>{name[label(c.key)!]}</Badge>}
@@ -466,7 +514,73 @@ export default function Impact({
                         </div>
                       </summary>
                       <div className="impact-trail">
+                        {finding && (
+                          <div className="impact-sequence">
+                            <strong>
+                              {finding.evidence === 'manual'
+                                ? t('Mon classement', 'My rating')
+                                : finding.evidence === 'review'
+                                  ? t('Cas documenté', 'Documented case')
+                                  : t('Rapprochement possible', 'Possible connection')}
+                            </strong>
+                            {finding.first.key !== c.key && (
+                              <p>
+                                {t('Première demande', 'Initial question')} ·{' '}
+                                {date(
+                                  Date.parse(finding.first.recall?.ts || '') || finding.first.date,
+                                )}{' '}
+                                ·{' '}
+                                {finding.first.recall?.precedent ||
+                                  finding.first.recall?.local?.join(' · ') ||
+                                  name[finding.first.recall?.reason || ''] ||
+                                  '—'}
+                              </p>
+                            )}
+                            {finding.cue && (
+                              <p>
+                                {t('Indice détecté', 'Hint detected')} ·{' '}
+                                {date(Date.parse(finding.cue.recall!.ts))}
+                              </p>
+                            )}
+                            {finding.evidence === 'trace' && (
+                              <p>
+                                {finding.kind === 'missed'
+                                  ? t(
+                                      'Une relance a suivi une première piste, sans citation détectée. Vérifie si la piste était utile.',
+                                      'A hint followed a lead without a detected citation. Check whether it was relevant.',
+                                    )
+                                  : finding.kind === 'assisted'
+                                    ? t(
+                                        'La première citation détectée suit un indice.',
+                                        'The first detected citation follows a hint.',
+                                      )
+                                    : t(
+                                        'Une source a été citée avant tout indice détecté.',
+                                        'A source was cited before any detected hint.',
+                                      )}
+                              </p>
+                            )}
+                          </div>
+                        )}
                         {v?.evidence && <p>{v.evidence}</p>}
+                        {r?.contextual && (
+                          <p>
+                            {t(
+                              'La recherche a repris le sujet de la demande précédente.',
+                              'Recall used the previous topic.',
+                            )}
+                          </p>
+                        )}
+                        {r?.precedent && (
+                          <p>
+                            {t(
+                              'Hypothèse proposée par le rappel',
+                              'Earlier hypothesis surfaced by recall',
+                            )}{' '}
+                            · {r.precedent}
+                            {r.line ? ' · ' + t('ligne ', 'line ') + r.line : ''}
+                          </p>
+                        )}
                         {f && (
                           <>
                             <p>
@@ -542,23 +656,30 @@ export default function Impact({
                           </p>
                         )}
                         <div className="impact-tools">
-                          {(['label', 'comparison'] as const).map((field) => (
+                          {(['label', 'finding', 'comparison'] as const).map((field) => (
                             <label key={field}>
                               {field === 'label'
                                 ? t('Mon avis', 'My review')
-                                : t('Rejeu avec la banque', 'Replay with memory')}
+                                : field === 'finding'
+                                  ? t('Rapprochement', 'Connection')
+                                  : t('Rejeu avec la banque', 'Replay with memory')}
                               <select
                                 value={reviews[c.key]?.[field] || ''}
-                                onChange={(e) => update(c.key, { [field]: e.target.value })}
+                                onChange={(e) =>
+                                  update(c.key, { [field]: e.target.value || undefined })
+                                }
                               >
                                 <option value="">{t('Non évalué', 'Unrated')}</option>
-                                {(field === 'label' ? opinions : ['gain', 'same', 'loss']).map(
-                                  (k) => (
-                                    <option key={k} value={k}>
-                                      {name[k]}
-                                    </option>
-                                  ),
-                                )}
+                                {(field === 'label'
+                                  ? opinions
+                                  : field === 'finding'
+                                    ? [...outcomes, 'unclear']
+                                    : ['gain', 'same', 'loss']
+                                ).map((k) => (
+                                  <option key={k} value={k}>
+                                    {name[k]}
+                                  </option>
+                                ))}
                               </select>
                             </label>
                           ))}

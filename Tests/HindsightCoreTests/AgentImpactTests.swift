@@ -12,7 +12,7 @@ final class AgentImpactTests: XCTestCase {
         let server = URL(string: "http://localhost:8888")!
         let body = """
         {"bank":"other","ts":"\(ts)","harness":"test","id":"hidden","kind":"usage"}
-        {"bank":"test","ts":"\(ts)","harness":"test","id":"same","kind":"recall","reason":"delivered","sources":["id1"],"prompt":"excluded"}
+        {"bank":"test","ts":"\(ts)","harness":"test","id":"same","kind":"recall","reason":"delivered","sources":["id1"],"origin":"earlier","hint":true,"contextual":true,"precedent":"report.md","line":7,"prompt":"excluded"}
         {"bank":"test","ts":"\(ts)","harness":"test","id":"same","kind":"usage","calls":["reflect"],"credited":true}
         {broken
         """
@@ -27,6 +27,11 @@ final class AgentImpactTests: XCTestCase {
         let receipt = #"{"id":"\#(key)","bank":"test","memory_id":"\#(UUID().uuidString)","status":"undone","created_at":"\#(ts)","server":"http://127.0.0.1:8888"}"#
         try Data(receipt.utf8).write(to:c.appendingPathComponent(key+".json"))
         let r = AgentImpact.read(bank:"test",server:server,collections:[home],home:home)
+        let linked = try XCTUnwrap(r.events.first { $0.origin == "earlier" })
+        XCTAssertEqual(linked.hint, true)
+        XCTAssertEqual(linked.contextual, true)
+        XCTAssertEqual(linked.precedent, "report.md")
+        XCTAssertEqual(linked.line, 7)
         XCTAssertEqual(r.events.count,5)
         XCTAssertEqual(r.events.filter{$0.kind=="recall"}.count,2)
         XCTAssertEqual(r.events.first{$0.kind=="correction"}?.outcome,"undone")

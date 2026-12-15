@@ -332,6 +332,14 @@ try {
     .first()
     .click();
   await expect(impact.locator('.impact-trail').first()).toContainText('Export readings as CSV.');
+  await expect(impact.locator('details[open]')).toContainText('Unprompted · check');
+  await impact
+    .locator('details[open]')
+    .getByRole('combobox', { name: 'Connection', exact: true })
+    .selectOption('assisted');
+  await expect(impact.locator('details[open]')).toContainText('My rating');
+  await impact.getByRole('button', { name: 'After a hint · 1' }).click();
+  await expect(impact.locator('.impact-case')).toHaveCount(1);
   await impact.locator('details[open] select').first().selectOption('helpful');
   await impact.locator('details[open] select').last().selectOption('gain');
   await expect(impact.getByLabel('My review summary')).toContainText('Helpful · 1');

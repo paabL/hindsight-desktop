@@ -11,7 +11,10 @@ public struct AgentImpact: Encodable, Sendable {
         public var id, kind, ts, harness: String
         public var reason, bankState, localState, page, title, detail, evidence, outcome, thread: String?
         public var ms, bankMs, localMs: Int?
-        public var credited, proposal: Bool?
+        public var credited, proposal, contextual, hint: Bool?
+        public var origin, precedent: String?
+        public var line: Int?
+        public var cited: [String]?
         public var sources, local, calls, matched: [String]?
     }
 

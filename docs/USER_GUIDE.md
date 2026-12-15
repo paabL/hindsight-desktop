@@ -61,6 +61,21 @@ since the agent saw it. Only a receipt confirms a change to a stored fact.
 The same filename in an action or a citation can suggest use. Neither proves
 the agent needed the bank to reach that outcome.
 
+**When was the connection made?** counts a linked question once. The first
+detected citation can appear before a hint or after one. A hint after an earlier
+lead with no detected citation flags a possible missed opportunity. The three
+buttons filter the list. Expand the case to check the sequence and set
+**Connection** manually, including **Unclear**. A filename in a tool request
+alone does not count as a citation. A user can give a hint without using a
+recognized phrase, so review the evidence before drawing conclusions.
+
+With detailed logs, set `hint` to a Boolean on recalls. Link a follow-up to
+the original recall using `origin` (original turn ID), `contextual: true` and
+the same opaque `thread` and harness. A usage event can include `cited`
+(filenames mentioned in the reply) or `credited: true`. Earlier logs with no
+hint information are left unclassified. The view never infers links from
+timing alone.
+
 **Recall** separates automatic attempts from explicit searches. Local files can
 still supply leads during a bank timeout. Older records may lack this distinction.
 **Measure gains** gives a protocol for comparing the same task with and without
