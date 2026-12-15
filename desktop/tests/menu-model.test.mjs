@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { setLanguage } from '../src/i18n-core.ts';
 import {
   activitySummary,
+  catalogAction,
   consolidationLine,
   newConfirmation,
   notice,
   primaryAction,
   trayLook,
+  trayTooltip,
 } from '../src/menu-model.ts';
 import { demoMenuStatus } from '../src/menu-demo.ts';
 
@@ -89,4 +91,34 @@ test('seule une confirmation apparue après une action du volet lui est montrée
   const before = status({ confirmations: [window] });
   assert.equal(newConfirmation(before, status({ confirmations: [window] })), null);
   assert.equal(newConfirmation(before, status({ confirmations: [window, mine] })).id, 'volet');
+});
+
+test('l’action catalogue en un clic suit la disponibilité, la pause et l’avancement', () => {
+  const base = status();
+  const ready = catalogAction(base);
+  assert.equal(ready.label, 'Collecter et envoyer le catalogue');
+  assert.equal(ready.disabled, false);
+  assert.equal(ready.busy, false);
+
+  assert.equal(catalogAction({ ...base, connected: false }), null);
+  assert.equal(catalogAction({ ...base, catalog: { ...base.catalog, available: false } }), null);
+  assert.equal(catalogAction({ ...base, pause: { ...base.pause, all: true } }).disabled, true);
+  assert.equal(
+    catalogAction({ ...base, pause: { ...base.pause, banks: ['assistant'] } }).disabled,
+    true,
+  );
+  assert.equal(catalogAction({ ...base, consultationOnly: true }).disabled, true);
+
+  const collecting = { ...base, catalog: { ...base.catalog, busy: true, phase: 'collecting' } };
+  assert.equal(catalogAction(collecting).label, 'Collecte du catalogue…');
+  assert.equal(catalogAction(collecting).disabled, true);
+  assert.equal(trayLook(collecting), 'working');
+  assert.match(trayTooltip(collecting), /collecte du catalogue/);
+
+  const sending = {
+    ...base,
+    catalog: { ...base.catalog, busy: true, phase: 'sending', sent: 3, total: 7 },
+  };
+  assert.equal(catalogAction(sending).label, 'Envoi des sources (3/7)…');
+  assert.match(trayTooltip(sending), /envoi du catalogue/);
 });

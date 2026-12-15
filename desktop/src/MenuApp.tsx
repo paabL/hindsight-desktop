@@ -3,6 +3,7 @@ import {
   Activity,
   ChevronDown,
   CircleAlert,
+  FolderSync,
   Pause,
   Play,
   Power,
@@ -15,6 +16,7 @@ import type { Confirmation } from './types.ts';
 import {
   activitySummary,
   bankName,
+  catalogAction,
   compact,
   consolidationLine,
   count,
@@ -106,7 +108,8 @@ export default function MenuApp() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(!tauri);
   const [refreshing, setRefreshing] = useState(false);
-  const [working, setWorking] = useState(false);
+  const [workingCommand, setWorkingCommand] = useState<string | null>(null);
+  const working = workingCommand !== null;
   const [asked, setAsked] = useState<Confirmation | null>(null);
   const [typed, setTyped] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -119,6 +122,7 @@ export default function MenuApp() {
   const banksClosedAt = useRef(0);
   const openRef = useRef(open);
   openRef.current = open;
+  const catalogBusyRef = useRef(false);
   useNativeHeight(panel);
 
   // Thème de l’app, verre natif compris ; une langue changée dans la fenêtre recharge le volet.
@@ -136,6 +140,9 @@ export default function MenuApp() {
   }, []);
 
   const accept = useCallback((next: MenuStatus, announce: boolean) => {
+    const wasSyncing = catalogBusyRef.current;
+    const isSyncing = Boolean(next.catalog?.busy);
+    catalogBusyRef.current = isSyncing;
     setStatus(next);
     setError(null);
     // Résultats d’action produits pendant que le volet est ouvert ; la fenêtre les affiche aussi.
@@ -145,6 +152,7 @@ export default function MenuApp() {
       seen.current.add(key);
       if (announce) setFeedback(nativeSystemMessage(message));
     });
+    if (wasSyncing && !isSyncing) void send({ kind: 'changed' });
     if (tauri)
       void invoke('tray_state', { look: trayLook(next), tooltip: trayTooltip(next) }).catch(
         () => {},
@@ -165,12 +173,16 @@ export default function MenuApp() {
     [accept],
   );
 
-  // Ouvert : relevé toutes les 4 s, file et traces suivies de près. Fermé : une fois par minute, pour l’icône.
+  // Ouvert : relevé toutes les 4 s (1,5 s pendant une collecte/envoi). Fermé : 1 min (4 s si collecte/envoi).
+  const catalogBusy = status?.catalog?.busy ?? false;
   useEffect(() => {
     void read(open, false);
-    const timer = setInterval(() => void read(open), open ? 4000 : 60000);
-    return () => clearInterval(timer);
   }, [open, read]);
+  useEffect(() => {
+    const interval = catalogBusy ? (open ? 1500 : 4000) : open ? 4000 : 60000;
+    const timer = setInterval(() => void read(open), interval);
+    return () => clearInterval(timer);
+  }, [open, catalogBusy, read]);
   useEffect(() => {
     if (!tauri) return;
     let stop: (() => void) | undefined;
@@ -209,7 +221,7 @@ export default function MenuApp() {
 
   const go = (section?: string) => void send({ kind: 'open', section });
   async function act(command: string, args: Record<string, unknown> = {}) {
-    setWorking(true);
+    setWorkingCommand(command);
     setFeedback(null);
     const before = latest.current;
     try {
@@ -223,7 +235,7 @@ export default function MenuApp() {
     } catch (e) {
       setFeedback(nativeSystemMessage(e instanceof Error ? e.message : String(e)));
     } finally {
-      setWorking(false);
+      setWorkingCommand(null);
     }
   }
   async function answer(confirmed: boolean) {
@@ -287,6 +299,7 @@ export default function MenuApp() {
   const consolidation = consolidationLine(reading?.consolidation);
   const banner = notice(status);
   const primary = primaryAction(status);
+  const catalog = catalogAction(status);
   const running = status?.activity.running ?? [];
   const queue = status?.activity.queues.find((q) => q.bank === currentBank);
   const gauge = status?.usage.gauges[0];
@@ -544,35 +557,67 @@ export default function MenuApp() {
             </section>
           )}
 
-          {primary && (
+          {(primary || catalog) && (
             <div className="menu-controls">
-              <button
-                className={`menu-button primary wide ${primary.kind === 'resume' ? 'resume' : ''}`}
-                disabled={primary.disabled || working}
-                onClick={() =>
-                  void act(
-                    primary.kind === 'start' ? 'service.start' : `pause.${primary.kind}`,
-                    primary.kind === 'start' ? {} : { all: true },
-                  )
-                }
-              >
-                {working ||
-                status?.pause.busy ||
-                (primary.kind === 'start' && status?.service.busy) ? (
-                  <Spinner label={t('En cours', 'In progress')} />
-                ) : primary.kind === 'pause' ? (
-                  <Pause size={14} strokeWidth={2} />
-                ) : primary.kind === 'resume' ? (
-                  <Play size={14} strokeWidth={2} />
-                ) : (
-                  <Power size={14} strokeWidth={2} />
+              {primary && (
+                <button
+                  className={`menu-button primary wide ${primary.kind === 'resume' ? 'resume' : ''}`}
+                  disabled={primary.disabled || working}
+                  onClick={() =>
+                    void act(
+                      primary.kind === 'start' ? 'service.start' : `pause.${primary.kind}`,
+                      primary.kind === 'start' ? {} : { all: true },
+                    )
+                  }
+                >
+                  {workingCommand === 'service.start' ||
+                  workingCommand === 'pause.pause' ||
+                  workingCommand === 'pause.resume' ||
+                  status?.pause.busy ||
+                  (primary.kind === 'start' && status?.service.busy) ? (
+                    <Spinner label={t('En cours', 'In progress')} />
+                  ) : primary.kind === 'pause' ? (
+                    <Pause size={14} strokeWidth={2} />
+                  ) : primary.kind === 'resume' ? (
+                    <Play size={14} strokeWidth={2} />
+                  ) : (
+                    <Power size={14} strokeWidth={2} />
+                  )}
+                  <span>
+                    {status?.pause.busy && status.pause.progress
+                      ? nativeSystemMessage(status.pause.progress)
+                      : primary.label}
+                  </span>
+                </button>
+              )}
+              {catalog && (
+                <button
+                  className="menu-button wide menu-catalog-button"
+                  disabled={catalog.disabled || working}
+                  title={catalog.reason}
+                  onClick={() => void act('menu.catalogSync')}
+                >
+                  {catalog.busy || workingCommand === 'menu.catalogSync' ? (
+                    <Spinner label={t('En cours', 'In progress')} />
+                  ) : (
+                    <FolderSync size={14} strokeWidth={2} />
+                  )}
+                  <span>{catalog.label}</span>
+                </button>
+              )}
+              {catalog &&
+                !catalog.busy &&
+                status?.catalog?.message &&
+                (status.catalog.phase === 'done' || status.catalog.phase === 'error') && (
+                  <div
+                    className="menu-catalog-status"
+                    role="status"
+                    data-tone={status.catalog.phase === 'error' ? 'red' : 'sage'}
+                  >
+                    <Dot tone={status.catalog.phase === 'error' ? 'red' : 'sage'} />
+                    <span>{nativeSystemMessage(status.catalog.message)}</span>
+                  </div>
                 )}
-                <span>
-                  {status?.pause.busy && status.pause.progress
-                    ? nativeSystemMessage(status.pause.progress)
-                    : primary.label}
-                </span>
-              </button>
               {connected &&
                 status?.service.local &&
                 status.service.installed &&

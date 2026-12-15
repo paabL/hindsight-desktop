@@ -30,6 +30,7 @@ export interface MenuStatus {
     canStop: boolean;
     busy: boolean;
   };
+  catalog?: MenuCatalog;
   activity: {
     pending: number;
     processing: number;
@@ -54,6 +55,18 @@ export interface MenuStatus {
   messages: string[];
   messageKeys: string[];
   at: string;
+}
+
+export interface MenuCatalog {
+  available: boolean;
+  count: number;
+  busy: boolean;
+  phase: 'idle' | 'collecting' | 'comparing' | 'sending' | 'done' | 'error';
+  bank: string | null;
+  sent: number;
+  total: number;
+  message: string | null;
+  at: string | null;
 }
 
 export interface MenuOperation {
@@ -128,7 +141,7 @@ export function serverName(url: string): string {
 /** Icône de la barre des menus : elle pâlit hors connexion ou en pause, un halo quand le serveur travaille. */
 export function trayLook(status: MenuStatus | null): TrayLook {
   if (!status?.connected || status.pause.all) return 'dim';
-  return status.activity.processing > 0 ? 'working' : 'idle';
+  return status.activity.processing > 0 || status.catalog?.busy ? 'working' : 'idle';
 }
 
 export function trayTooltip(status: MenuStatus | null): string {
@@ -142,6 +155,13 @@ export function trayTooltip(status: MenuStatus | null): string {
     );
   else {
     if (status.pause.all) parts.push(t('en pause', 'paused'));
+    if (status.catalog?.busy) {
+      parts.push(
+        status.catalog.phase === 'sending'
+          ? t('envoi du catalogue…', 'uploading catalog…')
+          : t('collecte du catalogue…', 'collecting catalog…'),
+      );
+    }
     parts.push(activitySummary(status));
   }
   return parts.join(' — ');
@@ -279,6 +299,35 @@ export function primaryAction(
   return status.pause.all
     ? { kind: 'resume', label: t('Reprendre toutes les banques', 'Resume all banks'), disabled }
     : { kind: 'pause', label: t('Tout mettre en pause', 'Pause everything'), disabled };
+}
+
+/** Action en un clic sur le catalogue de la banque choisie (collecte locale puis envoi à Hindsight). */
+export function catalogAction(
+  status: MenuStatus | null,
+): { label: string; disabled: boolean; busy: boolean; reason?: string } | null {
+  if (!status?.connected || !status.bank || !status.catalog?.available) return null;
+  const catalog = status.catalog;
+  const paused = status.pause.all || status.pause.banks.includes(status.bank);
+  const busy = catalog.busy;
+  const disabled = busy || paused || status.consultationOnly;
+  let label = t('Collecter et envoyer le catalogue', 'Collect and upload catalog');
+  if (busy) {
+    if (catalog.phase === 'collecting') label = t('Collecte du catalogue…', 'Collecting catalog…');
+    else if (catalog.phase === 'comparing')
+      label = t('Comparaison avec la banque…', 'Comparing with bank…');
+    else if (catalog.phase === 'sending')
+      label =
+        catalog.total > 0
+          ? `${t('Envoi des sources', 'Uploading sources')} (${count(catalog.sent)}/${count(catalog.total)})…`
+          : t('Envoi des sources…', 'Uploading sources…');
+    else label = t('Synchronisation du catalogue…', 'Syncing catalog…');
+  }
+  const reason = paused
+    ? t('Impossible pendant la pause.', 'Unavailable while paused.')
+    : status.consultationOnly
+      ? t('Serveur en mode consultation.', 'Server is in read-only mode.')
+      : undefined;
+  return { label, disabled, busy, reason };
 }
 
 /** Une confirmation demandée par le volet, et non une confirmation déjà ouverte dans la fenêtre. */

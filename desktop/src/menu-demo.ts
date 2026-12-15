@@ -1,8 +1,9 @@
 import { translate as t } from './i18n-core.ts';
 import type { MenuStatus } from './menu-model.ts';
 
-/** Exemple du volet hors de l’app (aperçu navigateur, captures) : `?view=menu&state=paused|offline|idle`. */
+/** Exemple du volet hors de l’app (aperçu navigateur, captures) : `?view=menu&state=paused|offline|idle|syncing|synced|sync-error`. */
 let paused: boolean | null = null;
+let demoSyncStage: 'idle' | 'collecting' | 'sending' | 'done' | 'error' | null = null;
 
 export function demoMenuStatus(
   state: string | null,
@@ -10,10 +11,22 @@ export function demoMenuStatus(
   args: Record<string, unknown> = {},
 ): MenuStatus {
   if (paused === null) paused = state === 'paused';
+  if (demoSyncStage === null) {
+    demoSyncStage =
+      state === 'syncing'
+        ? 'sending'
+        : state === 'synced'
+          ? 'done'
+          : state === 'sync-error'
+            ? 'error'
+            : 'idle';
+  }
   const asking = command === 'pause.pause' || command === 'pause.resume';
   if (command === 'confirm' && args.id === 'demo-pause') paused = !paused;
+  if (command === 'menu.catalogSync') demoSyncStage = 'done';
   const offline = state === 'offline';
   const idle = state === 'idle' || paused;
+  const syncing = demoSyncStage === 'collecting' || demoSyncStage === 'sending';
   const status: MenuStatus = {
     connected: !offline,
     connecting: false,
@@ -47,6 +60,22 @@ export function demoMenuStatus(
       canStart: offline,
       canStop: !offline,
       busy: false,
+    },
+    catalog: {
+      available: !offline,
+      count: offline ? 0 : 1,
+      busy: syncing,
+      phase: demoSyncStage,
+      bank: 'assistant',
+      sent: demoSyncStage === 'sending' ? 3 : demoSyncStage === 'done' ? 4 : 0,
+      total: demoSyncStage === 'sending' ? 7 : demoSyncStage === 'done' ? 4 : 0,
+      message:
+        demoSyncStage === 'done'
+          ? '4 sources envoyées.'
+          : demoSyncStage === 'error'
+            ? "La collecte est incomplète. Consultez l'état des sources dans le catalogue."
+            : null,
+      at: demoSyncStage === 'idle' ? null : new Date().toISOString(),
     },
     activity: {
       pending: idle ? 0 : 14,

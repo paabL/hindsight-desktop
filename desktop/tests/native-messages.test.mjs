@@ -395,6 +395,12 @@ test('les erreurs du service, des mises à jour, des dossiers et du journal d’
       '1 source envoyée ; traitement à suivre dans cette liste.',
       '1 source uploaded. Follow processing in this list.',
     ],
+    ['1 source envoyée.', '1 source uploaded.'],
+    ['4 sources envoyées.', '4 sources uploaded.'],
+    [
+      'Aucun catalogue avec collecteur pour cette banque.',
+      'No catalog with a collector for this memory bank.',
+    ],
     ['Relance : 2 sur 5…', 'Retrying: 2 of 5…'],
   ])
     assert.equal(nativeSystemMessage(french), english);

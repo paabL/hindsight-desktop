@@ -701,41 +701,20 @@ public final class MemoryWorkspace {
         if error == nil { message = "Sources collectées. Aucun envoi ni traitement Hindsight." }
     }
 
-    /// Prepares the existing catalogue; collecting and sending are independent actions.
-    public func prepareSend(only ids: Set<String>? = nil) async {
-        let preparation = UUID(); preparationID = preparation
-        confirmation = nil; message = nil
-        guard let bank = bank(), let root = folder.repository else { error = "Choisissez une banque et ouvrez un catalogue."; return }
-        if let reason = pauseGate?(bank) { error = reason; return }
-        folder.reload()
-        guard folder.catalogURL != nil, folder.error == nil else { error = folder.error ?? "Choisissez un catalogue existant."; return }
-        let expected = context, currentClient = client()
-        await refresh()
-        guard preparationID == preparation, context == expected, error == nil else { return }
-        guard !bankMismatch else { error = mismatchMessage; return }
-        do { try await checkQueue(bank, client: currentClient) } catch {
-            if preparationID == preparation, context == expected { self.error = error.localizedDescription }
-            return
-        }
-        guard preparationID == preparation, context == expected, !Task.isCancelled else { return }
-        let selected = records.filter { row in
-            if let ids, !ids.contains(row["id"] as? String ?? "") { return false }
-            let s = row["memory"] as? [String: Any] ?? [:]
-            return s["enabled"] as? Bool == true && ["new", "modified", "failed"].contains(s["state"] as? String ?? "")
-        }
-        guard !records.contains(where: { ($0["memory"] as? [String: Any])?["state"] as? String == "queued" }) else { error = "Impossible de vérifier un envoi précédent. Actualisez l’état dans Hindsight ou ouvrez une source « En file » pour vérifier le lot."; return }
-        guard !selected.isEmpty else { message = "Toutes les sources activées sont à jour."; return }
-        let texts: [String: String]
-        do { texts = try readTexts(selected) } catch { self.error = error.localizedDescription; return }
-        guard selected.allSatisfy({ row in
-            guard let id = row["id"] as? String, let text = texts[id] else { return false }
-            return SHA256.hex(Data(text.utf8)) == (row["memory"] as? [String: Any])?["hash"] as? String
-        }) else { error = "Les sources ont changé ; préparez un nouvel aperçu."; return }
-        let frozenTexts = texts, frozenTargets = targets, frozenPreferences = preferences
-        let frozenPolicy = try? JSONSerialization.data(withJSONObject: policy, options: .sortedKeys)
-        let frozenRows = selected.map { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
-        let baseline = documents.mapValues(\.contentHash)
-        let items: [MemoryItem] = selected.compactMap { row in
+    public enum SyncPhase: String, Sendable {
+        case collecting
+        case comparing
+        case sending
+    }
+
+    public struct SyncOutcome: Sendable, Equatable {
+        public let sent: Int
+        public let total: Int
+        public let message: String
+    }
+
+    private func buildMemoryItems(for selected: [[String: Any]], texts: [String: String]) -> [MemoryItem] {
+        selected.compactMap { row in
             guard let id = row["id"] as? String, let text = texts[id], let target = targets[id] else { return nil }
             let kind = row["kind"] as? String ?? "", repo = row["repository"] as? String ?? "", project = row["project"] as? String ?? ""
             let context = row["context"] as? [String: Any] ?? [:]
@@ -772,6 +751,167 @@ public final class MemoryWorkspace {
                               context: description, metadata: metadata, documentId: target,
                               tags: tags, observationScopes: .string("shared"), strategy: strategy)
         }
+    }
+
+    private func sendBatches(
+        _ items: [MemoryItem],
+        texts: [String: String],
+        to bank: String,
+        root: URL,
+        client currentClient: HindsightClient,
+        expected: Context,
+        binds: Bool,
+        onProgress: (@MainActor (Int, Int) -> Void)? = nil
+    ) async throws {
+        try await checkQueue(bank, client: currentClient)
+        try requireContext(expected)
+        if binds { try bindFolder(to: bank) }
+        var sent = 0
+        let directory = (folder.collection ?? root.appendingPathComponent("collection", isDirectory: true))
+            .appendingPathComponent(".memory-operations", isDirectory: true)
+        for batch in RetainBatching.batches(items.map { ($0, (texts[$0.metadata?["source_record_id"] ?? ""]?.utf8.count ?? 0) + 2000) }, byteLimit: 8_000_000, itemLimit: 10) {
+            try requireContext(expected)
+            if let reason = pauseGate?(bank) { throw failure(reason) }
+            // Child references use canonical lower-case UUIDs on the server.
+            let operation = UUID().uuidString.lowercased()
+            for item in batch {
+                if let id = item.documentId, let key = item.metadata?["source_record_id"], let text = texts[key] {
+                    pending[id] = SHA256.hex(Data(text.utf8)); operations[id] = operation; failures[id] = nil
+                }
+            }
+            let request = RetainRequest(items: batch, async: true, operationId: operation)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let packet = directory.appendingPathComponent(operation + ".json")
+            try JSONEncoder().encode(request).write(to: packet, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: packet.path)
+            try persist()
+            try await submitNewBatch(request, to: bank, client: currentClient, expected: expected)
+            try requireContext(expected)
+            sent += batch.count
+            onProgress?(sent, items.count)
+        }
+    }
+
+    /// Collects local sources and sends every enabled new, modified or failed source in one explicit
+    /// action (e.g. menu bar shortcut), preserving every policy, pause, queue and receipt invariant.
+    public func collectAndSend(
+        onPhase: (@MainActor (SyncPhase, Int, Int) -> Void)? = nil
+    ) async -> SyncOutcome? {
+        confirmation = nil; message = nil; error = nil
+        guard let bank = bank(), let root = folder.repository else {
+            error = "Choisissez une banque et ouvrez un catalogue."
+            return nil
+        }
+        if let reason = pauseGate?(bank) { error = reason; return nil }
+        guard folder.canCollect else { error = "Le dossier ne peut pas être collecté."; return nil }
+        guard !actionInProgress else { error = "Un envoi est déjà en cours."; return nil }
+        actionInProgress = true
+        defer { actionInProgress = false }
+
+        onPhase?(.collecting, 0, 0)
+        await folder.collectSources()
+        if let collectionError = folder.error {
+            error = collectionError
+            return nil
+        }
+        folder.reload()
+        guard folder.catalogURL != nil, folder.error == nil else {
+            error = folder.error ?? "Choisissez un catalogue existant."
+            return nil
+        }
+
+        onPhase?(.comparing, 0, 0)
+        if let reason = pauseGate?(bank) { error = reason; return nil }
+        let expected = context, currentClient = client()
+        await refresh()
+        guard context == expected, !Task.isCancelled else { return nil }
+        guard error == nil else { return nil }
+        guard !bankMismatch else { error = mismatchMessage; return nil }
+        do { try await checkQueue(bank, client: currentClient) } catch {
+            if context == expected { self.error = error.localizedDescription }
+            return nil
+        }
+        guard context == expected, !Task.isCancelled else { return nil }
+        guard !records.contains(where: { ($0["memory"] as? [String: Any])?["state"] as? String == "queued" }) else {
+            error = "Impossible de vérifier un envoi précédent. Actualisez l’état dans Hindsight ou ouvrez une source « En file » pour vérifier le lot."
+            return nil
+        }
+        let selected = records.filter { row in
+            let s = row["memory"] as? [String: Any] ?? [:]
+            return s["enabled"] as? Bool == true && ["new", "modified", "failed"].contains(s["state"] as? String ?? "")
+        }
+        guard !selected.isEmpty else {
+            let text = "Toutes les sources activées sont à jour."
+            message = text
+            return SyncOutcome(sent: 0, total: 0, message: text)
+        }
+        let texts: [String: String]
+        do { texts = try readTexts(selected) } catch { self.error = error.localizedDescription; return nil }
+        guard selected.allSatisfy({ row in
+            guard let id = row["id"] as? String, let text = texts[id] else { return false }
+            return SHA256.hex(Data(text.utf8)) == (row["memory"] as? [String: Any])?["hash"] as? String
+        }) else {
+            error = "Les sources ont changé ; préparez un nouvel aperçu."
+            return nil
+        }
+        let items = buildMemoryItems(for: selected, texts: texts)
+        guard items.count == selected.count, Set(items.compactMap(\.documentId)).count == items.count else {
+            error = "Identifiants du catalogue invalides ou dupliqués ; envoi suspendu."
+            return nil
+        }
+
+        onPhase?(.sending, 0, items.count)
+        let binds = boundBank == nil
+        do {
+            try await sendBatches(items, texts: texts, to: bank, root: root, client: currentClient, expected: expected, binds: binds) { sent, total in
+                onPhase?(.sending, sent, total)
+            }
+            let summary = "\(Format.count(items.count, "source envoyée", "sources envoyées"))."
+            message = "\(Format.count(items.count, "source envoyée", "sources envoyées")) ; traitement à suivre dans cette liste."
+            buildRows()
+            return SyncOutcome(sent: items.count, total: items.count, message: summary)
+        } catch {
+            if context == expected { self.error = error.localizedDescription }
+            buildRows()
+            return nil
+        }
+    }
+
+    /// Prepares the existing catalogue; collecting and sending are independent actions.
+    public func prepareSend(only ids: Set<String>? = nil) async {
+        let preparation = UUID(); preparationID = preparation
+        confirmation = nil; message = nil
+        guard let bank = bank(), let root = folder.repository else { error = "Choisissez une banque et ouvrez un catalogue."; return }
+        if let reason = pauseGate?(bank) { error = reason; return }
+        folder.reload()
+        guard folder.catalogURL != nil, folder.error == nil else { error = folder.error ?? "Choisissez un catalogue existant."; return }
+        let expected = context, currentClient = client()
+        await refresh()
+        guard preparationID == preparation, context == expected, error == nil else { return }
+        guard !bankMismatch else { error = mismatchMessage; return }
+        do { try await checkQueue(bank, client: currentClient) } catch {
+            if preparationID == preparation, context == expected { self.error = error.localizedDescription }
+            return
+        }
+        guard preparationID == preparation, context == expected, !Task.isCancelled else { return }
+        let selected = records.filter { row in
+            if let ids, !ids.contains(row["id"] as? String ?? "") { return false }
+            let s = row["memory"] as? [String: Any] ?? [:]
+            return s["enabled"] as? Bool == true && ["new", "modified", "failed"].contains(s["state"] as? String ?? "")
+        }
+        guard !records.contains(where: { ($0["memory"] as? [String: Any])?["state"] as? String == "queued" }) else { error = "Impossible de vérifier un envoi précédent. Actualisez l’état dans Hindsight ou ouvrez une source « En file » pour vérifier le lot."; return }
+        guard !selected.isEmpty else { message = "Toutes les sources activées sont à jour."; return }
+        let texts: [String: String]
+        do { texts = try readTexts(selected) } catch { self.error = error.localizedDescription; return }
+        guard selected.allSatisfy({ row in
+            guard let id = row["id"] as? String, let text = texts[id] else { return false }
+            return SHA256.hex(Data(text.utf8)) == (row["memory"] as? [String: Any])?["hash"] as? String
+        }) else { error = "Les sources ont changé ; préparez un nouvel aperçu."; return }
+        let frozenTexts = texts, frozenTargets = targets, frozenPreferences = preferences
+        let frozenPolicy = try? JSONSerialization.data(withJSONObject: policy, options: .sortedKeys)
+        let frozenRows = selected.map { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }
+        let baseline = documents.mapValues(\.contentHash)
+        let items = buildMemoryItems(for: selected, texts: texts)
         guard items.count == selected.count, Set(items.compactMap(\.documentId)).count == items.count else {
             error = "Identifiants du catalogue invalides ou dupliqués ; envoi suspendu."; return
         }
@@ -805,27 +945,7 @@ public final class MemoryWorkspace {
             }
             guard !self.bankMismatch else { self.error = self.mismatchMessage; return }
             do {
-                try await self.checkQueue(bank, client: currentClient)
-                try self.requireContext(expected)
-                if binds { try self.bindFolder(to: bank) }
-                for batch in RetainBatching.batches(items.map { ($0, (frozenTexts[$0.metadata?["source_record_id"] ?? ""]?.utf8.count ?? 0) + 2000) }, byteLimit: 8_000_000, itemLimit: 10) {
-                    try self.requireContext(expected)
-                    if let reason = self.pauseGate?(bank) { throw self.failure(reason) }
-                    // Child references use canonical lower-case UUIDs on the server.
-                    let operation = UUID().uuidString.lowercased()
-                    for item in batch { if let id = item.documentId, let key = item.metadata?["source_record_id"], let text = frozenTexts[key] {
-                        self.pending[id] = SHA256.hex(Data(text.utf8)); self.operations[id] = operation; self.failures[id] = nil
-                    } }
-                    let request = RetainRequest(items: batch, async: true, operationId: operation)
-                    let directory = root.appendingPathComponent("collection/.memory-operations", isDirectory: true)
-                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                    let packet = directory.appendingPathComponent(operation + ".json")
-                    try JSONEncoder().encode(request).write(to: packet, options: .atomic)
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: packet.path)
-                    try self.persist()
-                    try await self.submitNewBatch(request, to: bank, client: currentClient, expected: expected)
-                    try self.requireContext(expected)
-                }
+                try await self.sendBatches(items, texts: frozenTexts, to: bank, root: root, client: currentClient, expected: expected, binds: binds)
                 self.message = "\(Format.count(items.count, "source envoyée", "sources envoyées")) ; traitement à suivre dans cette liste."
             } catch {
                 guard self.context == expected else { return }

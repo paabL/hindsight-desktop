@@ -143,6 +143,8 @@ final class DesktopBridge {
     var menuLive = false
     var menuBank: MenuBankReading?
     var menuServiceCheckedAt = Date.distantPast
+    var catalogSyncTask: Task<Void, Never>?
+    var catalogSync: MenuCatalogSyncState?
     let testing = ProcessInfo.processInfo.environment["HINDSIGHT_DESKTOP_TEST_MODE"] == "1"
 
     init() {
@@ -178,11 +180,13 @@ final class DesktopBridge {
         switch command {
         case "bootstrap", "snapshot": break
         case "menu.status": return await menuStatus(live: p["live"] as? Bool)
+        case "menu.catalogSync": try startMenuCatalogSync()
         case "connect":
             await app.connect()
             await connected()
         case "server.url":
             impact = nil
+            if catalogSyncTask == nil { catalogSync = nil }
             guard serviceTask == nil, !app.service.isBusy else { throw BridgeFailure("Le service est déjà en cours de modification.") }
             closeFolder()
             clearConfirmations()
@@ -195,7 +199,7 @@ final class DesktopBridge {
             updateTask = Task { @MainActor in await self.updater.check(); self.updateTask = nil }
         case "updates.releaseReady":
             let ready = !updater.isWorking && updateTask == nil
-                && !app.memoryFolder.collecting && !app.memoryFolder.importing && collectionTask == nil
+                && !app.memoryFolder.collecting && !app.memoryFolder.importing && collectionTask == nil && catalogSyncTask == nil
                 && !app.localDecision.isBusy && decisionTask == nil
                 && !app.service.isBusy && serviceTask == nil
                 && app.coverage.sending == nil && !app.knowledgeBatch.isRunning
@@ -233,7 +237,7 @@ final class DesktopBridge {
             }
             let url = URL(fileURLWithPath: path).standardizedFileURL
             let catalog = SourceFolders.isCatalog(url, for: listBank)
-            if catalog, collectionTask != nil || app.memoryFolder.collecting { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
+            if catalog, collectionTask != nil || catalogSyncTask != nil || app.memoryFolder.collecting { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
             cancelSourcesRefresh()
             openFolder = (url.path, catalog)
             if catalog {
@@ -251,16 +255,19 @@ final class DesktopBridge {
                 scope = selected
             } else { scope = p["conversationsOnly"] as? Bool == true ? .conversations : nil }
             if p["background"] as? Bool == true {
-                guard collectionTask == nil else { break }
+                guard collectionTask == nil, catalogSyncTask == nil else { break }
                 cancelSourcesRefresh(invalidate: false)
                 collectionTask = Task { @MainActor in
                     await self.workspace.refreshSources(scope: scope)
                     self.collectionTask = nil
                     self.releaseClosedCatalog()
                 }
-            } else { await workspace.refreshSources(scope: scope) }
+            } else {
+                guard catalogSyncTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
+                await workspace.refreshSources(scope: scope)
+            }
         case "folder.prepare":
-            guard collectionTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
+            guard collectionTask == nil, catalogSyncTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
             cancelSourcesRefresh(invalidate: false)
             await workspace.prepareSend(only: p["ids"] == nil ? nil : Set(strings("ids")))
         case "folder.enabled":
@@ -271,7 +278,9 @@ final class DesktopBridge {
         case "folder.remove": workspace.requestRemove(str("id"))
         case "folder.link": try workspace.link(str("id"), document: str("document"))
         case "folder.stored": return ["text": try await workspace.storedText(str("id"))]
-        case "folder.collect": app.memoryFolder.requestCollection()
+        case "folder.collect":
+            guard catalogSyncTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
+            app.memoryFolder.requestCollection()
         case "folder.import": app.memoryFolder.requestImport(paths: strings("paths"), project: str("project"))
         case "folder.open":
             let url = try sourceURL(str("path"))
@@ -599,7 +608,7 @@ final class DesktopBridge {
                 }
             }
             else if backgroundCollection {
-                guard collectionTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
+                guard collectionTask == nil, catalogSyncTask == nil else { throw BridgeFailure("Une collecte est en cours dans ce dossier.") }
                 cancelSourcesRefresh(invalidate: false)
                 collectionTask = Task { @MainActor in
                     await request.perform()

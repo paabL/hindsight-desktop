@@ -774,4 +774,64 @@ final class MemoryWorkspaceTests: XCTestCase {
         XCTAssertNotNil(vm.confirmation, "A superseded recovery must not resurrect an old pending blocker")
         XCTAssertEqual(s.transport.requests.filter { $0.method == "POST" }.count, 1)
     }
+
+    func testCollectAndSendRunsCollectorAndUploadsEnabledSources() async throws {
+        let s = try setup()
+        var phases: [String] = []
+        let outcome = await s.vm.collectAndSend { phase, sent, total in
+            phases.append("\(phase.rawValue):\(sent)/\(total)")
+        }
+        XCTAssertEqual(s.runner.calls.count, 1)
+        XCTAssertEqual(outcome, MemoryWorkspace.SyncOutcome(sent: 1, total: 1, message: "1 source envoyée."))
+        XCTAssertEqual(phases, ["collecting:0/0", "comparing:0/0", "sending:0/1", "sending:1/1"])
+        let req = try XCTUnwrap(s.transport.requests.first { $0.method == "POST" })
+        XCTAssertEqual(req.bodyJSON?["items"]?[0]?["document_id"], .string("source:project:repo:note"))
+        XCTAssertNotNil(req.bodyJSON?["operation_id"])
+        XCTAssertEqual(state(s.vm)["state"] as? String, "queued")
+        XCTAssertNil(s.vm.error)
+    }
+
+    func testCollectAndSendReportsUpToDateWithoutPostingWhenCurrent() async throws {
+        let s = try setup()
+        let text = try String(contentsOf: s.text, encoding: .utf8)
+        s.server.docs = [DocumentListItem(id: "source:project:repo:note", contentHash: SHA256.hex(Data(text.utf8)))]
+        let outcome = await s.vm.collectAndSend()
+        XCTAssertEqual(s.runner.calls.count, 1)
+        XCTAssertEqual(outcome, MemoryWorkspace.SyncOutcome(sent: 0, total: 0, message: "Toutes les sources activées sont à jour."))
+        XCTAssertTrue(s.transport.requests.allSatisfy { $0.method == "GET" })
+        XCTAssertNil(s.vm.error)
+    }
+
+    func testCollectAndSendStopsOnCollectorFailureWithoutContactingHindsight() async throws {
+        let s = try setup()
+        let failingRunner = FakeProcessRunner { _ in ProcessOutput(status: 1, stderr: "boom") }
+        let folder = MemoryFolderViewModel(runner: failingRunner, python: "/example/python")
+        folder.choose(s.root)
+        let vm = MemoryWorkspace(folder: folder, client: { makeClient(s.transport) }, bank: { testBank })
+        let outcome = await vm.collectAndSend()
+        XCTAssertNil(outcome)
+        XCTAssertNotNil(vm.error)
+        XCTAssertTrue(s.transport.requests.isEmpty)
+    }
+
+    func testCollectAndSendRespectsPauseGateAndPolicyExclusions() async throws {
+        let s = try setup()
+        s.vm.pauseGate = { _ in "Banque en pause." }
+        let blocked = await s.vm.collectAndSend()
+        XCTAssertNil(blocked)
+        XCTAssertEqual(s.vm.error, "Banque en pause.")
+        XCTAssertTrue(s.runner.calls.isEmpty)
+        XCTAssertTrue(s.transport.requests.isEmpty)
+
+        s.vm.pauseGate = nil
+        try JSONSerialization.data(withJSONObject: [
+            "version": 1,
+            "bank_id": testBank,
+            "excluded_document_ids": ["source:project:repo:note": ["reason": "Retrait validé"]],
+            "deferred_document_ids": [:],
+        ]).write(to: s.root.appendingPathComponent("memory-policy.json"))
+        let outcome = await s.vm.collectAndSend()
+        XCTAssertEqual(outcome?.sent, 0)
+        XCTAssertTrue(s.transport.requests.allSatisfy { $0.method == "GET" })
+    }
 }

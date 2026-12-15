@@ -492,6 +492,11 @@ const exact: Record<string, string> = {
   'Ce lot mélange des dialogues et des documents. Actualisez l’état dans Hindsight puis préparez un nouvel envoi.':
     'This batch mixes dialogues and documents. Refresh Hindsight status, then prepare a new upload.',
   'Toutes les sources activées sont à jour.': 'All enabled sources are up to date.',
+  'Serveur en mode consultation : écritures refusées.': 'Server in read-only mode: writes refused.',
+  'Aucun catalogue avec collecteur pour cette banque.':
+    'No catalog with a collector for this memory bank.',
+  'Envoi du catalogue impossible.': 'Unable to upload the catalog.',
+  'Un envoi est déjà en cours.': 'An upload is already in progress.',
   'Le contexte a changé ; préparez un nouvel aperçu.':
     'The context changed. Prepare a new preview.',
   'Les sources, la sélection ou la banque ont changé. Préparez un nouvel aperçu.':
@@ -1461,6 +1466,10 @@ const rules: Rule[] = [
     /^Clés non prises en charge ici : (.*)\. Modifiez-les dans Réglages › Banque › Configuration avancée de la banque\.$/,
     (keys) =>
       `Keys not supported here: ${keys}. Change them in Settings › Memory bank › Advanced bank configuration.`,
+  ],
+  [
+    /^([\d\s,.]+) sources? envoyées?\.$/,
+    (n) => `${n} ${n === '1' ? 'source' : 'sources'} uploaded.`,
   ],
   [
     /^Le serveur a refusé \(([\s\S]*)\)\. Pour l'activer côté serveur : ajouter `([A-Z0-9_]+)=true` à l'environnement du processus Hindsight, puis le redémarrer\.$/,

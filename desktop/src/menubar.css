@@ -558,6 +558,25 @@ html[data-native='true'] .menu-panel {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.menu-catalog-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 10px;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.menu-catalog-status[data-tone='red'] {
+  color: var(--red);
+}
+.menu-catalog-status .menu-dot {
+  margin-top: 4px;
+}
+.menu-catalog-status span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .menu-service {
   display: flex;
   align-items: center;
