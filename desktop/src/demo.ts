@@ -298,6 +298,56 @@ const data: Partial<Record<Section, Row>> = {
   facts: { facts, total: facts.length, truncated: false, query: '' },
   timeline: { facts, total: 2648 },
   graph: graphData(),
+  impact: {
+    events: [
+      {
+        ts: new Date().toISOString(),
+        id: 'example-1',
+        kind: 'recall',
+        harness: 'codex',
+        reason: 'delivered',
+        bankState: 'ok',
+        localState: 'ok',
+        ms: 810,
+        bankMs: 809,
+        localMs: 120,
+        sources: ['demo-42'],
+        local: ['export.md'],
+      },
+      {
+        ts: new Date().toISOString(),
+        id: 'example-1',
+        kind: 'usage',
+        harness: 'codex',
+        calls: ['read_knowledge_page'],
+        page: 'Export CSV',
+        credited: true,
+        matched: ['export.md'],
+      },
+      {
+        ts: new Date().toISOString(),
+        id: 'example-2',
+        kind: 'recall',
+        harness: 'claude-code',
+        reason: 'delivered',
+        ms: 3200,
+        bankState: 'timeout',
+        localState: 'ok',
+        bankMs: 3200,
+        localMs: 324,
+        local: ['format.md'],
+      },
+      {
+        ts: new Date().toISOString(),
+        id: 'example-3',
+        kind: 'correction',
+        harness: 'claude-code',
+        outcome: 'applied',
+        reason: 'CSV → TSV',
+        sources: ['demo-43'],
+      },
+    ],
+  },
   operations: { items: operations, total: operations.length },
   dashboard: {
     snapshot: {
@@ -1046,6 +1096,14 @@ export function exampleSnapshot(section: Section): Snapshot {
 }
 export async function exampleRequest(command: string, args: Row, section: Section): Promise<any> {
   await new Promise((resolve) => setTimeout(resolve, 130));
+  if (command === 'fact.open')
+    return {
+      raw: {
+        id: args.id,
+        text: t('Exporter les mesures en CSV.', 'Export readings as CSV.'),
+        document_id: 'export.md',
+      },
+    };
   if (data.server && changeModelWorkflowDemo(data.server, command, args)) {
     const snapshot = exampleSnapshot(section);
     if (command === 'server.save')

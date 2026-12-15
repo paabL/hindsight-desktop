@@ -40,7 +40,7 @@ If needed, create one in **Settings → Memory bank → New bank**.
   the specialized models (decision, ranking, dates in questions, embeddings),
   accounts and, folded away, the fine tuning of every role. Hover or focus a step
   for a short explanation. Saving and restarting remain separate actions.
-- **Activity** groups **Processing**, **Usage** and **Logs**. Check these when
+- **Activity** groups **Processing**, **Impact**, **Usage** and **Logs**. Check these when
   an upload is waiting or a request fails. **Processing** is where you pause or
   resume processing. **Clear failures** permanently removes the confirmed failure
   records from this bank’s server history, across all pages. You can no longer
@@ -50,6 +50,37 @@ If needed, create one in **Settings → Memory bank → New bank**.
 
 Model actions can incur provider fees. Review the estimate and confirmation
 before generating or refreshing knowledge or asking for an answer.
+
+## Did memory help?
+
+Choose **Activity → Impact** with a local server on port 8888. Choose an agent
+and a period. The default list shows cases with follow-up. Choose **All events**
+to see recalls alone. Expand a row to inspect the evidence and record a review.
+**Read memory** fetches the current item on demand. Its text may have changed
+since the agent saw it. Only a receipt confirms a change to a stored fact.
+The same filename in an action or a citation can suggest use. Neither proves
+the agent needed the bank to reach that outcome.
+
+**Recall** separates automatic attempts from explicit searches. Local files can
+still supply leads during a bank timeout. Older records may lack this distinction.
+**Measure gains** gives a protocol for comparing the same task with and without
+the bank. It counts scores you record manually and never runs models.
+
+This view needs compatible local logs. Desktop does not install agent hooks.
+It reads recent rows from `~/.hindsight/coding-agents-logs/` on demand, up to
+4 MiB per log and 5,000 events overall. It also recognizes legacy `diag.jsonl`
+and `usage.jsonl` before detailed logging starts, and correction receipts in
+the selected bank's catalogs. Missing events are unknown.
+
+Agent integrations may write one JSON object per line in `impact.jsonl`
+(with optional rotation to `impact.jsonl.1`). Use the same unique turn ID for
+a recall and its follow-up. Keep prompts, replies and tool arguments out of
+these logs. Example with fictional identifiers:
+
+```jsonl
+{"ts":"2026-12-14T18:45:00Z","bank":"example","harness":"assistant","id":"turn-1","kind":"recall","reason":"delivered","sources":[],"local":["guide.md"],"bankState":"timeout","localState":"ok","ms":3500}
+{"ts":"2026-12-14T18:45:32Z","bank":"example","harness":"assistant","id":"turn-1","kind":"usage","matched":["guide.md"],"credited":false}
+```
 
 ## Choose models
 

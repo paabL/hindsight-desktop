@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom';
 import {
   Activity,
+  History,
   ArrowLeft,
   ArrowRight,
   BarChart3,
@@ -75,6 +76,7 @@ const Graph = lazy(() => import('./pages/Graph'));
 const Timeline = lazy(() => import('./pages/Explore').then((m) => ({ default: m.Timeline })));
 const Facts = lazy(() => import('./pages/Explore').then((m) => ({ default: m.Facts })));
 import Operations from './pages/Operations';
+import Impact from './pages/Impact';
 const Admin = lazy(() => import('./pages/Manage').then((m) => ({ default: m.Admin })));
 const MemoryDesign = lazy(() =>
   import('./pages/Manage').then((m) => ({ default: m.MemoryDesign })),
@@ -104,6 +106,7 @@ const baseSections = [
   { id: 'sources', label: 'Documents', icon: FileText },
   { id: 'consolidation', label: 'Consolidation', icon: Combine },
   { id: 'operations', label: 'Traitements', icon: ListTodo },
+  { id: 'impact', label: 'Impact', icon: History },
   { id: 'consumption', label: 'Consommation', icon: BarChart3 },
   { id: 'audit', label: 'Journaux', icon: Activity },
   { id: 'timeline', label: 'Chronologie', icon: GitBranch },
@@ -120,6 +123,7 @@ const englishLabels: Record<Section, string> = {
   models: 'Knowledge',
   'model-settings': 'Models',
   search: 'Search',
+  impact: 'Impact',
   consumption: 'Usage',
   documents: 'Documents',
   consolidation: 'Consolidation',
@@ -153,7 +157,7 @@ const viewGroups: Partial<
   activity: {
     label: 'Vues de l’activité',
     english: 'Activity views',
-    views: ['operations', 'consumption', 'audit'],
+    views: ['operations', 'impact', 'consumption', 'audit'],
   },
   settings: {
     label: 'Vues des réglages',
@@ -164,7 +168,7 @@ const viewGroups: Partial<
 function groupFor(section: Section): NavigationGroup {
   if (['facts', 'consolidation', 'timeline', 'graph'].includes(section)) return 'memory';
   if (section === 'sources' || section === 'documents') return 'sources';
-  if (['operations', 'consumption', 'audit'].includes(section)) return 'activity';
+  if (['operations', 'impact', 'consumption', 'audit'].includes(section)) return 'activity';
   if (['settings', 'admin', 'memory', 'server'].includes(section)) return 'settings';
   if (section === 'models') return 'knowledge';
   if (section === 'model-settings') return 'model-settings';
@@ -961,6 +965,14 @@ export default function App() {
         return <SearchPage {...props} />;
       case 'consolidation':
         return <Consolidation {...props} />;
+      case 'impact':
+        return (
+          <Impact
+            key={String(demo) + snapshot.app.bank}
+            {...props}
+            bank={snapshot.app.bank || ''}
+          />
+        );
       case 'consumption':
         return <Consumption {...props} />;
       case 'dashboard':

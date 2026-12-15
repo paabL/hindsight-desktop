@@ -27,6 +27,7 @@ const routes = [
   { id: 'model-settings', group: 'Models' },
   { id: 'sources', group: 'Documents' },
   { id: 'operations', group: 'Activity', list: 'Activity views', tab: 'Processing' },
+  { id: 'impact', group: 'Activity', list: 'Activity views', tab: 'Impact' },
   { id: 'consumption', group: 'Activity', list: 'Activity views', tab: 'Usage' },
   { id: 'audit', group: 'Activity', list: 'Activity views', tab: 'Logs' },
   { id: 'settings', group: 'Settings', list: 'Settings views', tab: 'Application' },
@@ -321,10 +322,32 @@ try {
     { query: 'prefers', type: 'observation' },
     { query: '', type: 'all' },
   ]);
+  const impact = await browser.newPage({ viewport: { width: 1024, height: 740 } });
+  impact.on('pageerror', (error) => errors.push(error.message));
+  await impact.goto(base + '/?demo=1#impact');
+  await expect(impact.locator('.impact-case')).toHaveCount(2);
+  await impact.locator('summary', { hasText: 'Export CSV' }).click();
+  await impact
+    .getByRole('button', { name: /Read memory/ })
+    .first()
+    .click();
+  await expect(impact.locator('.impact-trail').first()).toContainText('Export readings as CSV.');
+  await impact.locator('details[open] select').first().selectOption('helpful');
+  await impact.locator('details[open] select').last().selectOption('gain');
+  await expect(impact.getByLabel('My review summary')).toContainText('Helpful · 1');
+  await impact.getByLabel('Filter cases').selectOption('helpful');
+  await expect(impact.locator('.impact-case')).toHaveCount(1);
+  await impact.locator('.impact .tabs button').last().click();
+  await expect(impact.locator('.impact-metrics strong').first()).toHaveText('1');
+  await impact.locator('.impact .tabs button').nth(1).click();
+  await expect(impact.locator('.impact-table tbody tr')).toHaveCount(2);
+  await impact.getByLabel('Agent', { exact: true }).selectOption('claude-code');
+  await expect(impact.locator('.impact-table tbody tr')).toHaveCount(1);
+  await impact.close();
   await factsPage.close();
   expect(errors).toEqual([]);
   console.log(
-    'Navigation verified: seven groups, seventeen deep links (Documents and the former Memory › Documents lead to one page) and the former Tracked folders link, contextual tabs, history, remembered tabs, shortcuts and both languages.',
+    'Navigation verified: seven groups, deep links (Documents and the former Memory › Documents lead to one page) and the former Tracked folders link, contextual tabs, history, remembered tabs, shortcuts and both languages.',
   );
 } finally {
   await browser?.close();

@@ -7,6 +7,7 @@ export type Section =
   | 'facts'
   | 'consolidation'
   | 'documents'
+  | 'impact'
   | 'consumption'
   | 'dashboard'
   | 'memory'

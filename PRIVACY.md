@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 2026-11-04.
+Last updated: 2026-12-15.
 
 Hindsight Desktop is an independent community client. The app adds no ads,
 analytics or publisher-operated collection service. It connects to the
@@ -9,6 +9,14 @@ Hindsight server you configure and does not host your memories.
 - **Local files.** Your selected memory folder contains source files, catalogs
   and upload state. Configured collectors may read conversations, repositories
   and documents. Review the preview before sending.
+- **Memory impact.** For a local server on port 8888, opening this view reads
+  recent compatible event logs in `~/.hindsight/coding-agents-logs/` and
+  correction receipts in the selected bank’s configured catalogs. They may
+  contain memory identifiers, filenames, page titles, agent names and written
+  assessments. The app does not scan chat transcripts for this view. Choosing
+  **Read memory** requests that item from the selected bank. Your labels and
+  replay scores stay in local webview storage until cleared with the selectors
+  or removed with the app’s website data. No reports go to the publisher.
 - **Source browsing.** Opening the catalog reads its local manifest, then checks
   files and the selected bank's document inventory. It does not run collectors or
   upload sources. File fingerprints are cached in memory; full source texts are

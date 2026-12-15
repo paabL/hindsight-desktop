@@ -103,6 +103,7 @@ final class DesktopBridge {
     var ownConfirmation: ConfirmationRequest?
     /// Vrai après une action confirmée : la prochaine lecture de Recherche relance sa recherche affichée.
     var searchStale = false
+    var impact: AgentImpact?
     var section = "sources"
     var note: String?
     var workspace: MemoryWorkspace!
@@ -180,6 +181,7 @@ final class DesktopBridge {
             await app.connect()
             await connected()
         case "server.url":
+            impact = nil
             guard serviceTask == nil, !app.service.isBusy else { throw BridgeFailure("Le service est déjà en cours de modification.") }
             closeFolder()
             clearConfirmations()
@@ -718,6 +720,18 @@ final class DesktopBridge {
             s.documents.query = p["query"] as? String ?? ""
             s.documents.selectedTags = p["tags"] as? [String] ?? []
             await s.documents.reload()
+        case "impact":
+            let bank = s.bank, server = app.serverURL
+            impact = nil
+            guard !testing else { return }
+            let collections = FileCoverageViewModel.storedRoots(settings: settings, bank: bank).compactMap { root -> URL? in
+                guard SourceFolders.isCatalog(root.url, for: bank) else { return nil }
+                return SourceFolders.catalogURL(in: root.url)?.deletingLastPathComponent()
+            }
+            let result = await Task.detached(priority: .utility) {
+                AgentImpact.read(bank: bank, server: server, collections: collections)
+            }.value
+            if app.selectedBankID == bank, app.serverURL == server { impact = result }
         case "operations":
             if let status = p["status"] as? String {
                 guard let filter = OperationsViewModel.StatusFilter(rawValue: status) else { throw BridgeFailure("Filtre d'opérations inconnu.") }
@@ -881,6 +895,9 @@ final class DesktopBridge {
         let batch = app.knowledgeBatch
         let progress = batch.progress.flatMap { $0.bank == s?.bank ? $0 : nil }
         switch section {
+        case "impact":
+            guard let impact, impact.bank == s?.bank else { return [:] }
+            return ["events": wire(impact.events), "limited": impact.limited, "unsupported": impact.unsupported]
         case "sources":
             var data = foldersData()
             if openFolder == nil, let s { data["documents"] = documentsData(s) }
