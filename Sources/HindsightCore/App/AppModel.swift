@@ -120,6 +120,7 @@ public final class AppModel {
             settings: settings, client: { [unowned self] in self.client }, banks: { [unowned self] in self.banks.map(\.bankId) },
             ledger: ledger, prices: { [unowned self] in self.services.estimator.priceBook })
         self.consumption.traceEnabled = { @MainActor @Sendable [unowned self] in self.connection.version?.features.llmTrace }
+        self.pause.queueActivity = { @MainActor @Sendable [unowned self] in self.consumption.queueTotals }
         if automaticActions, let ledger { Task { await ledger.setSaveInterval(300) } }
         self.consumption.onExceeded = { @MainActor @Sendable [unowned self] gauges, action in
             let reason = gauges.map { "\($0.title) : \($0.usedText) sur \($0.limitText)" }.joined(separator: " ; ")
