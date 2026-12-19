@@ -82,6 +82,8 @@ public final class ConsumptionMonitor {
     public private(set) var gauges: [BudgetGauge] = []
     public private(set) var queues: [BankQueue] = []
     public private(set) var running: [RunningOperation] = []
+    /// Vrai quand le dernier relevé des files a lu au moins une banque (ou qu'il n'y a aucune banque).
+    public private(set) var queuesKnown = false
     public private(set) var lastPoll: Date?
     public private(set) var pollError: String?
     public private(set) var isPolling = false
@@ -189,6 +191,7 @@ public final class ConsumptionMonitor {
         loadedHistory = false
         queues = []
         running = []
+        queuesKnown = false
         truncatedBanks = []
         lastLivePoll = nil
         revision += 1
@@ -362,10 +365,15 @@ public final class ConsumptionMonitor {
         }
         self.queues = queues
         self.running = running
+        self.queuesKnown = banks.isEmpty || !queues.isEmpty
     }
 
     public var pendingTotal: Int { queues.reduce(0) { $0 + $1.pending } }
     public var processingTotal: Int { queues.reduce(0) { $0 + $1.processing } }
+    /// Totaux du dernier relevé des files, ou nil s'il n'y en a pas encore eu d'exploitable.
+    public var queueTotals: (pending: Int, processing: Int)? {
+        queuesKnown ? (pendingTotal, processingTotal) : nil
+    }
 
     // MARK: Calculs
 
