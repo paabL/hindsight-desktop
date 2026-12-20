@@ -10,6 +10,8 @@ import { BridgeClient } from './support/bridge-client.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 let bridge, server, folder;
 let slowReflect = false;
+let apiVersion = '1.1.0';
+let deletionCount = 2;
 const calls = [];
 before(async () => {
   folder = await mkdtemp(path.join(tmpdir(), 'hindsight-desktop-test-'));
@@ -34,7 +36,7 @@ before(async () => {
     let data = {};
     if (url.pathname === '/version')
       data = {
-        api_version: '1.1.0',
+        api_version: apiVersion,
         features: Object.fromEntries(
           [
             'observations',
@@ -66,6 +68,22 @@ before(async () => {
         limit: 200,
         offset: 0,
       };
+    else if (url.pathname.endsWith('/documents/delete')) {
+      data = JSON.parse(calls.at(-1).body).dry_run
+        ? {
+            dry_run: true,
+            counts: {
+              documents: deletionCount,
+              memory_units: 7,
+              observations: 2,
+              sources_requeued: 1,
+            },
+          }
+        : { dry_run: false, operation_id: 'op-1' };
+    } else if (url.pathname.endsWith('/documents') && apiVersion === '1.3.3')
+      data = { items: [{ id: 'a' }, { id: 'b' }], total: 2, limit: 100, offset: 0 };
+    else if (url.pathname.endsWith('/memories/invalidate'))
+      data = { results: [{ memory_id: 'retained-fact', status: 'invalidated' }] };
     else if (url.pathname.endsWith('/entities/graph'))
       data = JSON.parse(
         await readFile(
@@ -515,4 +533,54 @@ test('une pause demandée depuis le volet attend sa confirmation et rend le rele
   assert.deepEqual(cancelled.confirmations, []);
   assert.equal(cancelled.pause.all, false);
   assert.equal(calls.slice(before).filter((c) => c.method !== 'GET').length, 0);
+});
+
+test('1.3.3 previews exact documents and refuses stale confirmations', async () => {
+  const args = { bank: 'fixture', ids: ['a', 'b'] };
+  await assert.rejects(bridge.request('documents.delete', args));
+  apiVersion = '1.3.3';
+  await bridge.request('connect');
+  const docs = await bridge.request('section', { section: 'documents' });
+  assert.equal(docs.data.bulkBank, 'fixture');
+  const deletes = () =>
+    calls.filter((c) => c.path.endsWith('/documents/delete')).map((c) => JSON.parse(c.body));
+  await assert.rejects(bridge.request('documents.delete', { ...args, ids: ['missing'] }));
+  const first = (await bridge.request('documents.delete', args)).confirmations[0];
+  assert.equal(first.requiredText, 'fixture');
+  assert.match(first.message, /Faits supprimés · 7/);
+  assert.deepEqual(
+    deletes().map((d) => d.dry_run),
+    [true],
+  );
+  deletionCount = 1;
+  const changed = await bridge.request('confirm', { id: first.id, typed: 'fixture' });
+  assert.match(changed.messages.join(), /sélection a changé/);
+  deletionCount = 2;
+  const second = (await bridge.request('documents.delete', args)).confirmations[0];
+  const queued = await bridge.request('confirm', { id: second.id, typed: 'fixture' });
+  assert.match(queued.messages.join(), /op-1/);
+  assert.deepEqual(
+    deletes().map((d) => d.dry_run),
+    [true, true, true, true, false],
+  );
+  for (const request of deletes()) assert.deepEqual(request.document_ids, args.ids);
+});
+
+test('1.3.3 invalidates only selected source facts after approval', async () => {
+  const facts = await bridge.request('section', { section: 'facts' });
+  assert.equal(facts.data.bulkBank, 'fixture');
+  const invalidations = () => calls.filter((c) => c.path.endsWith('/memories/invalidate'));
+  const args = { bank: 'fixture', ids: ['retained-fact'], reason: 'duplicate' };
+  await assert.rejects(
+    bridge.request('facts.invalidate', { ...args, ids: ['consolidated-observation'] }),
+  );
+  await assert.rejects(bridge.request('facts.invalidate', { ...args, bank: 'other' }));
+  const request = (await bridge.request('facts.invalidate', args)).confirmations[0];
+  assert.equal(invalidations().length, 0);
+  const result = await bridge.request('confirm', { id: request.id });
+  assert.match(result.messages.join(), /Faits invalidés · 1/);
+  assert.deepEqual(JSON.parse(invalidations()[0].body), {
+    memory_ids: args.ids,
+    reason: 'duplicate',
+  });
 });

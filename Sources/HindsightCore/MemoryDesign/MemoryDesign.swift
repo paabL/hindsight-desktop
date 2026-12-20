@@ -90,6 +90,7 @@ public struct MemoryDesign: Sendable, Hashable {
     public var retainMission = ""
     public var extractionMode = "concise"
     public var customInstructions = ""
+    public var chunking = "fixed"
     public var chunkSize = 3000
     public var entityLabels: [EntityLabelGroup] = []
     public var entitiesAllowFreeForm = true
@@ -138,6 +139,7 @@ public struct MemoryDesign: Sendable, Hashable {
         retainMission = str("retain_mission") ?? ""
         extractionMode = str("retain_extraction_mode") ?? "concise"
         customInstructions = str("retain_custom_instructions") ?? ""
+        chunking = str("retain_chunking") ?? "fixed"
         chunkSize = int("retain_chunk_size") ?? 3000
         if case .array(let groups)? = c["entity_labels"] { entityLabels = groups.compactMap(EntityLabelGroup.init(json:)) }
         entitiesAllowFreeForm = bool("entities_allow_free_form") ?? true
@@ -180,6 +182,7 @@ public struct MemoryDesign: Sendable, Hashable {
             "retain_mission": text(retainMission),
             "retain_extraction_mode": .string(extractionMode),
             "retain_custom_instructions": text(customInstructions),
+            "retain_chunking": .string(chunking),
             "retain_chunk_size": .int(chunkSize),
             "entity_labels": entityLabels.isEmpty ? .null : .array(entityLabels.map(\.json)),
             "entities_allow_free_form": .bool(entitiesAllowFreeForm),
@@ -221,6 +224,7 @@ public struct MemoryDesign: Sendable, Hashable {
         "retain_mission": "Mission de mémorisation",
         "retain_extraction_mode": "Style d'extraction",
         "retain_custom_instructions": "Instructions d'extraction",
+        "retain_chunking": "Découpage des conversations",
         "retain_chunk_size": "Taille des segments en caractères",
         "store_document_text": "Conserver le texte des documents",
         "entities_allow_free_form": "Autoriser les entités libres",
@@ -253,6 +257,7 @@ public struct MemoryDesign: Sendable, Hashable {
         if extractionMode == "custom" && customInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             p.append("Le style d'extraction « Personnalisé » demande des instructions d'extraction.")
         }
+        if !["fixed", "scan"].contains(chunking) { p.append("Découpage des conversations inconnu.") }
         if chunkSize < 100 { p.append("Taille des segments trop petite (au moins 100 caractères).") }
         for (name, v) in [("Esprit critique", skepticism), ("Interprétation littérale", literalism), ("Empathie", empathy)] where !(1...5).contains(v) {
             p.append("\(name) : choisissez une valeur de 1 à 5.")

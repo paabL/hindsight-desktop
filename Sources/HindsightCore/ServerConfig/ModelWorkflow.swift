@@ -48,7 +48,9 @@ extension ServerSettingsViewModel {
             .union(workflowProviderFields)
     }
 
-    public var modelWorkflow: ModelWorkflow? {
+    public var modelWorkflow: ModelWorkflow? { modelWorkflow(serverIs133: false) }
+
+    public func modelWorkflow(serverIs133: Bool) -> ModelWorkflow? {
         guard let draft else { return nil }
         func value(_ name: String) -> String { draft.value(name) ?? "" }
         func dynamic(_ name: String) -> Bool { draft.assignment(name)?.isDynamic ?? false }
@@ -84,8 +86,9 @@ extension ServerSettingsViewModel {
             let model = setting("MODEL")
             let url = setting("BASE_URL")
             let source = provider == "hindsight" ? (url == LocalDecisionModel.baseURL ? "local" : HindsightInference.isCloud(url) ? "cloud" : "other") : "other"
-            let supported = op == "reflect" ? ["hindsight", "typesafe"].contains(provider) : ["hindsight", "typesafe", "cloudflare", "openai"].contains(provider)
-            let configured = supported && !(op == "recall" && provider == "hindsight" && own.isEmpty)
+            let supported = serverIs133 ? ["hindsight", "typesafe", "cloudflare", "openai", "gemini"].contains(provider)
+                : op == "reflect" ? ["hindsight", "typesafe"].contains(provider) : ["hindsight", "typesafe", "cloudflare", "openai"].contains(provider)
+            let configured = supported && !(!serverIs133 && op == "recall" && provider == "hindsight" && own.isEmpty)
             let flagNames = operation == "pages" ? ["HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL"]
                 : operation == "pagesDelta" ? ["HINDSIGHT_API_MENTAL_MODEL_DELTA_USE_DECISION_MODEL"]
                 : operation == "recall" ? [] : ["HINDSIGHT_API_\(op.uppercased())_USE_DECISION_MODEL"]
@@ -127,7 +130,7 @@ extension ServerSettingsViewModel {
                 throw WorkflowError("Fournisseur de modèle inconnu.")
             }
             if name == "HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER",
-               !["", "none", "hindsight", "typesafe", "openai", "cloudflare"].contains(value) {
+               !["", "none", "hindsight", "typesafe", "openai", "cloudflare", "gemini"].contains(value) {
                 throw WorkflowError("Fournisseur de décision inconnu.")
             }
             guard !value.contains("\n"), !value.contains("\r"), value.count < 512 else {

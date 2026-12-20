@@ -87,7 +87,12 @@ export function providerOptions(role: Row, field: Row, data: Row): ModelOption[]
   let available = isGeneric
     ? data.providerChoices || []
     : (serviceProviders[role.id] || []).map((id) => ({ id, title: id }));
-  if (role.id === 'decision' && field.name === 'HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER')
+  if (role.id === 'decision' && data.serverIs133) available.push({ id: 'gemini', title: 'Gemini' });
+  const legacyReflect =
+    role.id === 'decision' &&
+    !data.serverIs133 &&
+    field.name === 'HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER';
+  if (legacyReflect)
     available = available.filter((option: ModelOption) =>
       ['none', 'hindsight', 'typesafe'].includes(option.id),
     );
@@ -112,7 +117,7 @@ export function providerOptions(role: Row, field: Row, data: Row): ModelOption[]
       option.title = role.id === 'decision' ? 'Hindsight · local / Cloud' : 'Hindsight Cloud';
     if (option.id === 'local') option.title = 'Local · on this Mac';
   }
-  return role.id === 'decision' && field.name === 'HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER'
+  return legacyReflect
     ? options.filter((option) => ['none', 'hindsight', 'typesafe', field.value].includes(option.id))
     : options;
 }

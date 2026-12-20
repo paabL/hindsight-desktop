@@ -261,6 +261,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        # Hindsight 1.3.3 identifies the System One renderer on both answers and validation errors.
+        if self.path == "/v1/systemone":
+            self.send_header("X-Hindsight-Decision-Model", MODEL_NAME)
         self.end_headers()
         self.wfile.write(data)
 

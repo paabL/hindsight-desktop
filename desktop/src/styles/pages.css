@@ -2590,3 +2590,14 @@
     padding-bottom: 10px;
   }
 }
+
+.bulk-tools,
+.fact-row-type:has(input) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bulk-tools input {
+  width: 175px;
+}

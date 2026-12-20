@@ -35,6 +35,7 @@ import {
   number,
 } from '../ui';
 import { factTypeLabel, factTypePluralLabel } from '../fact-types';
+import { useBulkSelection } from '../components/BulkSelection';
 import { DocumentReader } from './Library';
 import { requestGraphMode } from '../graph-mode';
 import { nativeSystemMessage } from '../native-messages';
@@ -496,17 +497,20 @@ export function FactRow({
   fact,
   busy,
   onSource,
+  selection,
   showDate = true,
 }: {
   fact: Row;
   busy: boolean;
   onSource: (id: string) => void;
+  selection?: React.ReactNode;
   showDate?: boolean;
 }) {
   const when = showDate ? fact.occurredStart || fact.mentionedAt : null;
   return (
     <article className={`fact-row ${showDate ? '' : 'no-date'}`}>
       <span className="fact-row-type">
+        {selection}
         <Badge tone={fact.type === 'observation' ? 'lavender' : 'sage'}>
           {factTypeLabel(fact.type)}
         </Badge>
@@ -562,6 +566,7 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
   const [reader, setReader] = useState<Row | null>(null);
   const loaded = Array.isArray(data.facts);
   const facts = (data.facts || []) as Row[];
+  const bulk = useBulkSelection('facts', data, facts.slice(0, limit), busy, run);
   const total = typeof data.total === 'number' ? data.total : facts.length;
   const activeQuery = typeof data.query === 'string' ? data.query : '';
   const activeType = typeof data.type === 'string' ? data.type : 'all';
@@ -598,6 +603,7 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
     <>
       <PageHeader
         eyebrow={t('Ce que la banque retient', 'What the bank remembers')}
+        actions={bulk.toolbar}
         title={t('Faits', 'Facts')}
         description={t(
           'Les faits extraits de vos documents et les observations qui les relient.',
@@ -667,7 +673,13 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
       {!!facts.length && (
         <section className="card fact-rows">
           {facts.slice(0, limit).map((fact) => (
-            <FactRow key={fact.id} fact={fact} busy={busy} onSource={(id) => void openSource(id)} />
+            <FactRow
+              key={fact.id}
+              selection={bulk.checkbox(fact, fact.text)}
+              fact={fact}
+              busy={busy}
+              onSource={(id) => void openSource(id)}
+            />
           ))}
         </section>
       )}

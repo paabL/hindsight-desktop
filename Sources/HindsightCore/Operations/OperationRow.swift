@@ -40,6 +40,7 @@ public struct OperationRow: Identifiable, Sendable, Hashable {
         case "refresh_mental_model": return "Régénération des connaissances"
         case "file_convert_retain": return "Conversion et extraction"
         case "webhook_delivery": return "Envoi de webhook"
+        case "delete_documents": return "Suppression de documents"
         case "reprocess_document": return "Retraitement"
         case "bank_export", "export": return "Export"
         case "bank_import", "import": return "Import"

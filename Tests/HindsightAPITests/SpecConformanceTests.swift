@@ -53,6 +53,8 @@ final class SpecConformanceTests: XCTestCase {
         c["get_chunk"] = { _ = try await $0.chunk(id: "ck1") }
         c["update_document"] = { _ = try await $0.updateDocumentTags(b, id: "d1", tags: ["a"]) }
         c["reprocess_document"] = { _ = try await $0.reprocessDocument(b, id: "d1") }
+        c["delete_documents"] = { _ = try await $0.deleteDocuments(b, ids: ["d1", "d2"], dryRun: true) }
+        c["invalidate_memories"] = { _ = try await $0.invalidateMemories(b, ids: ["m1", "m2"], reason: "duplicate") }
         c["delete_document"] = { _ = try await $0.deleteDocument(b, id: "d1") }
         c["get_bank_attachment"] = { _ = try await $0.attachment(b, id: "abc") }
 
@@ -165,6 +167,14 @@ final class SpecConformanceTests: XCTestCase {
         "create_page_folder": "hors périmètre (doublon 1.3 de create_knowledge_folder)",
         "export_pages": "hors périmètre (doublon 1.3 de export_knowledge_base)",
         "get_observation_tree": "arbre des observations (1.3), hors périmètre",
+        "append_session": "sessions d’agents hors périmètre",
+        "delete_session": "sessions d’agents hors périmètre",
+        "get_session": "sessions d’agents hors périmètre",
+        "list_session_turns": "sessions d’agents hors périmètre",
+        "list_sessions": "sessions d’agents hors périmètre",
+        "search_sessions": "sessions d’agents hors périmètre",
+        "update_session": "sessions d’agents hors périmètre",
+        "get_llm_request": "détail des requêtes de modèle non affiché",
         // 1.3.2 : pas encore employées. Les faits sources d'une observation se lisent un par un (GET …/memories/{id}),
         // ce que tout serveur sait faire ; la recherche des connaissances porte sur les pages (knowledge-base/search).
         "get_memories": "lecture groupée de faits (1.3.2), pas encore employée",

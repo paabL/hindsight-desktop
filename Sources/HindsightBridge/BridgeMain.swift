@@ -333,6 +333,8 @@ final class DesktopBridge {
             } else { await search.run() }
         case "search.more": await (try session()).search.loadMore()
         case "search.cancel": reflectTask?.cancel()
+        case "documents.delete", "facts.invalidate":
+            try await prepareBulkAction(documents: command == "documents.delete", ids: strings("ids"), bank: str("bank"), reason: str("reason"))
         case "fact.open": return wire(try await app.client.memory(try session().bank, id: str("id")))
         case "document.open":
             let s = try session()
@@ -439,7 +441,11 @@ final class DesktopBridge {
             guard unsupported.isEmpty else {
                 throw BridgeFailure("Clés non prises en charge ici : \(unsupported.joined(separator: ", ")). Modifiez-les dans Réglages › Banque › Configuration avancée de la banque.")
             }
+            if updates["retain_chunking"] != nil && !serverIs133 { throw BridgeFailure("Hindsight 1.3.3 requis.") }
             let config = try await app.client.bankConfig(try session().bank)
+            if command == "memory.trial", let mode = updates["retain_chunking"], mode != config.config["retain_chunking"] {
+                throw BridgeFailure("Enregistrez le découpage avant l’essai.")
+            }
             memory.draft = MemoryDesign(config: config.config.merging(updates) { _, new in new })
             if command == "memory.trial" { memory.sampleText = str("sample"); memory.requestTrial() }
             else { memory.requestSave() }
@@ -1014,7 +1020,7 @@ final class DesktopBridge {
                 if section == "facts" { item["state"] = wire(fact.state); item["sourceFactIDs"] = fact.sourceFactIDs }
                 return item
             }
-            return ["facts": facts, "periods": wire(s?.timeline.bars ?? []), "total": s?.timeline.totalAvailable ?? 0, "truncated": s?.timeline.isTruncated ?? false, "error": wire(s?.timeline.state.errorMessage), "query": s?.timeline.text ?? "", "type": s?.timeline.filter.types.first ?? "all"]
+            return ["bulkBank": wire(serverIs133 ? s?.bank : nil), "facts": facts, "periods": wire(s?.timeline.bars ?? []), "total": s?.timeline.totalAvailable ?? 0, "truncated": s?.timeline.isTruncated ?? false, "error": wire(s?.timeline.state.errorMessage), "query": s?.timeline.text ?? "", "type": s?.timeline.filter.types.first ?? "all"]
         case "graph":
             let graph = s?.graph
             let facts = graph?.mode == .facts ? graph?.selectedFact.map { [$0.hit] } ?? [] : graph?.nodeFacts.value ?? []
@@ -1033,7 +1039,7 @@ final class DesktopBridge {
             return ["audit": wire(s?.audit.audit.value ?? []), "traces": wire(s?.audit.llm.value ?? []), "reads": wire(s?.reads.events ?? []), "error": wire(s?.audit.audit.errorMessage), "traceError": wire(s?.audit.llm.errorMessage),
                     "auditStatus": auditStatus, "canToggleAudit": s?.audit.canToggleAudit ?? false,
                     "auditTotal": s?.audit.auditTotal ?? 0, "traceTotal": s?.audit.llmTotal ?? 0]
-        case "memory": return ["draft": wire(s?.memoryDesign.draft), "configWritable": s?.memoryDesign.configWritable ?? true, "config": wire(s?.admin.config.value), "error": wire(s?.memoryDesign.state.errorMessage), "trial": wire(s?.memoryDesign.trial.value), "trialError": wire(s?.memoryDesign.trial.errorMessage), "problems": s?.memoryDesign.problems ?? [], "serverIs120": s?.memoryDesign.serverIs120 ?? false,
+        case "memory": return ["serverIs133": serverIs133, "draft": wire(s?.memoryDesign.draft), "configWritable": s?.memoryDesign.configWritable ?? true, "config": wire(s?.admin.config.value), "error": wire(s?.memoryDesign.state.errorMessage), "trial": wire(s?.memoryDesign.trial.value), "trialError": wire(s?.memoryDesign.trial.errorMessage), "problems": s?.memoryDesign.problems ?? [], "serverIs120": s?.memoryDesign.serverIs120 ?? false,
                            "searchPool": wire(s?.memoryDesign.searchPool),
                            // Clés propres à la banque : la page les signale, « Revenir aux réglages du serveur » les supprime toutes.
                            "overridden": (s?.memoryDesign.overriddenKeys).map { Array($0).sorted() } ?? [],
@@ -1045,7 +1051,7 @@ final class DesktopBridge {
 
     /// Les documents de la banque, sous les dossiers de ce Mac dans la page Documents.
     func documentsData(_ s: BankSession) -> [String: Any] {
-        ["items": wire(s.documents.sortedItems), "total": s.documents.total,
+        ["bulkBank": wire(serverIs133 ? s.bank : nil), "items": wire(s.documents.sortedItems), "total": s.documents.total,
          "totalIsEstimate": s.documents.totalIsEstimate,
          "canLoadMore": s.documents.canLoadMore, "error": wire(s.documents.state.errorMessage),
          "query": s.documents.query]
@@ -1148,7 +1154,7 @@ final class DesktopBridge {
                           "value": wire($0.isSecret ? nil : $0.value), "configured": $0.occurrences > 0, "changed": $0.isChanged, "dynamic": $0.isDynamic] }
         }
         return ["scriptPath": settings.scriptPath, "hasChanges": settings.hasChanges, "needsRestart": settings.needsRestart,
-                "modelWorkflow": wire(settings.modelWorkflow),
+                "serverIs133": serverIs133, "modelWorkflow": wire(settings.modelWorkflow(serverIs133: serverIs133)),
                 "configurationProblems": settings.configurationProblems,
                 "providerChoices": settings.providerChoices.map { ["id": $0.id, "title": $0.title] },
                 "modelsByProvider": wire(settings.modelsByProvider),

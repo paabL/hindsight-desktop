@@ -63,8 +63,8 @@ const catalog: Record<string, string> = {
   'Modèle de décision': 'Decision model',
   "Modèle qui répond à des questions typées (choix, score) à la place d'un appel LLM, partagé par la recherche, les réponses, la consolidation et les pages de connaissance. N'écrit pas de texte ; hors plafonds de dépense. Serveur 1.1.0 et suivants ; fournisseur hindsight à partir de la 1.2.0.":
     'Model that answers typed questions (choices, scores) instead of an LLM call, shared by search, answers, consolidation and knowledge pages. Does not generate text; excluded from spending limits. Server 1.1.0 and later; hindsight provider from 1.2.0.',
-  'none (défaut), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai':
-    'none (default), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai',
+  'none (défaut), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai, gemini (1.3.3)':
+    'none (default), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai, gemini (1.3.3)',
   'Vide = défaut du fournisseur (hindsight : hs-decide-1-flash)':
     'Empty = provider default (hindsight: hs-decide-1-flash)',
   'Vide = défaut du fournisseur ; http://127.0.0.1:8766 pour hs-decide-1-flash installé sur ce Mac':
@@ -75,8 +75,8 @@ const catalog: Record<string, string> = {
   'Défaut 60': 'Default: 60',
   'Jetons max par requête': 'Maximum tokens per request',
   'Défaut 26 000 (hindsight : 54 000)': 'Default: 26,000 (hindsight: 54,000)',
-  "Vide = celui du dessus, sauf hindsight : la recherche garde alors son reranker tant qu'il n'est pas nommé ici ; none = jamais":
-    'Empty = provider above, except hindsight: search keeps its reranker unless explicitly selected here; none = never',
+  "Vide = fournisseur global (sauf hindsight avant 1.3.3). Choisissez none pour conserver le classement dédié.":
+    'Empty = global provider (except hindsight before 1.3.3). Choose none to keep the dedicated reranker.',
   'Recherche : écarter les faits inutiles': 'Search: prune irrelevant facts',
   'true / false (défaut) ; sans requête de plus. Serveur 1.2.0':
     'true / false (default); no additional request. Server 1.2.0',

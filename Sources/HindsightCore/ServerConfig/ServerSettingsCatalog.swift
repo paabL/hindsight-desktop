@@ -119,7 +119,7 @@ public enum ServerSettingsCatalog {
             fields: [
                 Field(
                     name: "HINDSIGHT_API_DECISION_MODEL_PROVIDER", label: "Fournisseur",
-                    help: "none (défaut), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai"),
+                    help: "none (défaut), hindsight (Hindsight Inference, 1.2.0), typesafe, cloudflare, openai, gemini (1.3.3)"),
                 Field(name: "HINDSIGHT_API_DECISION_MODEL_MODEL", label: "Modèle", help: "Vide = défaut du fournisseur (hindsight : hs-decide-1-flash)"),
                 Field(name: "HINDSIGHT_API_DECISION_MODEL_BASE_URL", label: "URL de base", help: "Vide = défaut du fournisseur ; http://127.0.0.1:8766 pour hs-decide-1-flash installé sur ce Mac"),
                 Field(
@@ -130,7 +130,7 @@ public enum ServerSettingsCatalog {
                 Field(name: "HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS", label: "Jetons max par requête", help: "Défaut 26 000 (hindsight : 54 000)"),
                 Field(
                     name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER", label: "Recherche : fournisseur",
-                    help: "Vide = celui du dessus, sauf hindsight : la recherche garde alors son reranker tant qu'il n'est pas nommé ici ; none = jamais"),
+                    help: "Vide = fournisseur global (sauf hindsight avant 1.3.3). Choisissez none pour conserver le classement dédié."),
                 Field(
                     name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PRUNE", label: "Recherche : écarter les faits inutiles",
                     help: "true / false (défaut) ; sans requête de plus. Serveur 1.2.0"),

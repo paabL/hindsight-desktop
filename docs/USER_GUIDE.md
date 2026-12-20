@@ -22,7 +22,14 @@ If needed, create one in **Settings → Memory bank → New bank**.
 - **Memory** shows what the selected bank has stored. Its tabs open **Facts**,
   **Documents**, **Timeline** and **Graph**. The search in Facts covers the whole
   bank; the type menu narrows it at once. Open available source documents to check
-  where a fact came from.
+  where a fact came from. On Hindsight 1.3.3 or later, choose **Select** in
+  **Facts** to invalidate source facts with an optional reason. This keeps their
+  documents. Derived observations cannot be selected.
+- In **Documents**, choose **Select** above the bank table and check individual
+  rows. **Preview deletion** counts affected documents, facts, observations and
+  surviving facts to reconsolidate. Type the bank ID to confirm permanent removal.
+  Follow the queued operation in **Processing**, then refresh Documents. Local
+  files stay on disk and can be uploaded again.
 - **Knowledge** contains knowledge pages, kept up to date by the server, and
   mental models, which follow a question you ask. Each card names its kind.
   **Regenerate all** covers the entire selected bank, including items hidden
@@ -220,6 +227,12 @@ The bank menu opens **Memory bank settings** for bank management and
 **Directives**, or **Memory behavior** for memory, consolidation and answer
 missions. Each Memory behavior tab shows the essentials; finer settings are under
 **Advanced options**, which marks changed values and values specific to the bank.
+On Hindsight 1.3.3 or later, **Extraction → Advanced options → Conversation
+splitting** offers an experimental **By task** mode. It asks the extraction model
+to locate task boundaries in JSON arrays or JSON Lines with a content field per
+turn. Other text keeps size-based splitting. Save this setting before a dry run.
+Existing documents are unchanged.
+
 **Reset to server settings** removes every value specific to the bank.
 
 **Settings → Server** holds the server address and, for a server on this Mac, its

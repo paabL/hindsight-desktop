@@ -1,3 +1,4 @@
+import { useBulkSelection } from '../components/BulkSelection';
 import { getLocale, useI18n } from '../i18n';
 import { translate as tr } from '../i18n-core';
 import { useEffect, useState } from 'react';
@@ -1223,6 +1224,7 @@ export function BankDocuments({
           })
         : 0,
   );
+  const bulk = useBulkSelection('documents', data, items, busy, run);
   // Requête réellement appliquée par le moteur (le champ peut avoir été modifié depuis).
   const activeQuery = (typeof data.query === 'string' ? data.query : query).trim();
   // « projet:horizon » se lit « horizon » : la clé de l'étiquette n'aide pas à reconnaître un document.
@@ -1231,6 +1233,7 @@ export function BankDocuments({
     <>
       <section className="card bank-documents">
         <CardHeader
+          action={bulk.toolbar}
           title={t('Dans la banque', 'In the memory bank')}
           subtitle={t(
             'Les documents conservés par la banque, et les faits qui en ont été extraits.',
@@ -1300,6 +1303,7 @@ export function BankDocuments({
             <table>
               <thead>
                 <tr>
+                  {bulk.selecting && <th aria-label={t('Sélection', 'Selection')} />}
                   <th>Document</th>
                   <th>{t('Faits extraits', 'Extracted facts')}</th>
                   <th>{t('Longueur', 'Length')}</th>
@@ -1310,6 +1314,7 @@ export function BankDocuments({
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id}>
+                    {bulk.selecting && <td>{bulk.checkbox(item, documentName(item))}</td>}
                     <td>
                       <button
                         className="document-cell"

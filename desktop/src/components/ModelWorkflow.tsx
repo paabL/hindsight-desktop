@@ -257,7 +257,9 @@ export function ModelWorkflowSettings({
   const globalProvider = role('decision').fields?.find(
     (f: Row) => f.name === `${P}DECISION_MODEL_PROVIDER`,
   )?.value;
-  const recallReady = ['hindsight', 'typesafe', 'openai', 'cloudflare'].includes(globalProvider);
+  const recallReady =
+    ['hindsight', 'typesafe', 'openai', 'cloudflare'].includes(globalProvider) ||
+    (data.serverIs133 && globalProvider === 'gemini');
   function changeToggle(op: Op, enabled: boolean) {
     if (op === 'recall')
       prepare({
@@ -451,6 +453,7 @@ export function ModelWorkflowSettings({
       tei: 'TEI',
       litellm: 'LiteLLM',
       google: 'Google',
+      gemini: 'Gemini',
       typesafe: 'TypeSafe',
       cloudflare: 'Cloudflare',
       openai: 'OpenAI',

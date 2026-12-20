@@ -76,6 +76,7 @@ const memoryFields = {
   retainMission: 'retain_mission',
   extractionMode: 'retain_extraction_mode',
   customInstructions: 'retain_custom_instructions',
+  chunking: 'retain_chunking',
   chunkSize: 'retain_chunk_size',
   enableObservations: 'enable_observations',
   enableAutoConsolidation: 'enable_auto_consolidation',
@@ -332,8 +333,31 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                   t('Ce que le modèle doit extraire…', 'What the model should extract…'),
                 )}
               {advancedSection(
-                ['chunkSize', 'storeDocumentText', 'entitiesAllowFreeForm'],
+                ['chunking', 'chunkSize', 'storeDocumentText', 'entitiesAllowFreeForm'],
                 <>
+                  {data.serverIs133 && (
+                    <label>
+                      <span className="setting-label">
+                        {t('Découpage des conversations', 'Conversation splitting')}
+                        {mark('chunking')}
+                      </span>
+                      <select
+                        value={draft.chunking || 'fixed'}
+                        onChange={(e) => set('chunking', e.target.value)}
+                      >
+                        <option value="fixed">{t('Par taille', 'By size')}</option>
+                        <option value="scan">
+                          {t('Par tâche (expérimental)', 'By task (experimental)')}
+                        </option>
+                      </select>
+                      <small>
+                        {t(
+                          'Par tâche, le modèle repère les changements de sujet dans les prochains échanges JSON ou JSONL. Les autres textes restent découpés par taille.',
+                          'By task uses the model to find topic changes in future JSON or JSONL conversations. Other text is still split by size.',
+                        )}
+                      </small>
+                    </label>
+                  )}
                   <label className="setting-compact">
                     <span className="setting-label">
                       {t('Taille des segments en caractères', 'Chunk size in characters')}
@@ -601,11 +625,19 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
           />
           <Button
             icon={FlaskConical}
-            disabled={busy || !sample.trim()}
+            disabled={busy || !sample.trim() || pending.has('chunking')}
             onClick={() => action('memory.trial')}
           >
             {t('Préparer un essai à blanc', 'Prepare a dry run')}
           </Button>
+          {pending.has('chunking') && (
+            <small>
+              {t(
+                'Enregistrez le découpage avant l’essai.',
+                'Save the splitting mode before testing.',
+              )}
+            </small>
+          )}
           <ErrorNotice message={data.trialError} />
           {data.trial && <pre className="json-view">{JSON.stringify(data.trial, null, 2)}</pre>}
         </div>

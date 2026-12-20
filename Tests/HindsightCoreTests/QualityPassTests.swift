@@ -65,6 +65,16 @@ final class ReadClassificationTests: XCTestCase {
 
 @MainActor
 final class MemoryDesignContractTests: XCTestCase {
+    func testConversationChunkingIsOnlySentWhenChanged() {
+        let old = MemoryDesign(config: [:])
+        XCTAssertEqual(old.chunking, "fixed")
+        XCTAssertEqual(old.updates(from: old), [:])
+        let scan = MemoryDesign(config: ["retain_chunking": "scan"])
+        XCTAssertEqual(scan.updates(from: old), ["retain_chunking": "scan"])
+        XCTAssertEqual(old.updates(from: scan), ["retain_chunking": "fixed"])
+        XCTAssertFalse(MemoryDesign(config: ["retain_chunking": "other"]).problems.isEmpty)
+    }
+
     /// Toute clé envoyée par l'écran « Structure » doit exister dans le contrat de configuration de banque.
     func testEveryConfigKeyExistsInSpec() async throws {
         let spec = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -419,3 +419,24 @@ test('les erreurs du service, des mises à jour, des dossiers et du journal d’
   );
   setLanguage('fr');
 });
+
+test('bulk confirmation keeps counts and user-entered reasons intact', () => {
+  setLanguage('en');
+  const deletion = localizeConfirmation(
+    confirmation({
+      title: 'Supprimer définitivement la sélection ?',
+      message:
+        'Banque « A »\nDocuments supprimés · 2\nFaits supprimés · 7\nObservations supprimées · 3\nFaits à reconsolider · 1\nLes fichiers locaux restent intacts.',
+    }),
+  );
+  assert.match(deletion.message, /Documents to delete · 2/);
+  assert.match(deletion.message, /Facts to reconsolidate · 1/);
+  const result = localizeConfirmation(
+    confirmation({
+      title: 'Invalider les faits sélectionnés ?',
+      message:
+        'Banque « A »\nFaits à invalider · 2\nLes faits quittent la recherche. Les documents sont conservés. Les observations concernées seront recalculées.\nMotif · exemple',
+    }),
+  );
+  assert.match(result.message, /Reason · exemple/);
+});

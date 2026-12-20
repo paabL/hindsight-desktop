@@ -307,3 +307,12 @@ test('Antigravity uses session authentication and model variants only for text r
   const vision = role('vlm', 'gemini', 'vision');
   assert.ok(!providerOptions(vision, vision.fields[0], data).some((p) => p.id === 'antigravity'));
 });
+
+test('Gemini and extended answer decisions depend on server 1.3.3', () => {
+  const field = { name: 'HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER', value: '' };
+  const ids = (serverIs133) =>
+    providerOptions({ id: 'decision' }, field, { serverIs133 }).map((o) => o.id);
+  assert.deepEqual(ids(false), ['none', 'hindsight', 'typesafe']);
+  for (const provider of ['gemini', 'cloudflare', 'openai'])
+    assert.ok(ids(true).includes(provider));
+});

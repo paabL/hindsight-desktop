@@ -79,6 +79,15 @@ const exact: Record<string, string> = {
     'Access log state unknown: refresh the page before changing it.',
   'Aucun fait à effacer.': 'No facts to clear.',
   Rétablir: 'Restore',
+  'Supprimer définitivement la sélection ?': 'Permanently delete the selection?',
+  'Invalider les faits sélectionnés ?': 'Invalidate selected facts?',
+  'La sélection a changé. Actualisez la liste.': 'The selection changed. Refresh the list.',
+  'Vérifiez la suppression dans Traitements avant de réessayer.':
+    'Check the deletion in Processing before trying again.',
+  'Découpage des conversations inconnu.': 'Unknown conversation splitting mode.',
+  'Hindsight 1.3.3 requis.': 'Hindsight 1.3.3 required.',
+  'Enregistrez le découpage avant l’essai.': 'Save the splitting mode before testing.',
+  'Suppression de documents': 'Document deletion',
   Invalider: 'Invalidate',
   Retraiter: 'Reprocess',
   Régénérer: 'Regenerate',
@@ -678,6 +687,7 @@ const memoryLabels: Record<string, string> = {
   'Mission de mémorisation': 'Memory mission',
   "Style d'extraction": 'Extraction style',
   "Instructions d'extraction": 'Extraction instructions',
+  'Découpage des conversations': 'Conversation splitting',
   'Taille des segments en caractères': 'Chunk size in characters',
   'Conserver le texte des documents': 'Store document text',
   'Autoriser les entités libres': 'Allow free-form entities',
@@ -1195,6 +1205,15 @@ const engineRules: Rule[] = [
 
 const rules: Rule[] = [
   [
+    /^Suppression en attente dans Traitements · (.+)$/,
+    (id) => `Deletion queued in Processing · ${id}`,
+  ],
+  [
+    /^Faits invalidés · (\d+) \/ Déjà invalidés · (\d+) \/ Non traités · (\d+)$/,
+    (done, prior, skipped) =>
+      `Invalidated · ${done} / Already invalidated · ${prior} / Unprocessed · ${skipped}`,
+  ],
+  [
     /^Hindsight Cloud : connectez votre compte ou configurez (.*)\. Pour un modèle local, choisissez « Sur ce Mac »\.$/,
     (key) =>
       `Hindsight Cloud: connect your account or configure ${key}. For a local model, choose “On this Mac”.`,
@@ -1600,6 +1619,22 @@ function costSummary(message: string): string {
 }
 
 const messageRules: Array<[RegExp, Rule]> = [
+  [
+    /^Supprimer définitivement la sélection \?$/,
+    [
+      /^Banque « (.*) »\nDocuments supprimés · (\d+)\nFaits supprimés · (\d+)\nObservations supprimées · (\d+)\nFaits à reconsolider · (\d+)\nLes fichiers locaux restent intacts\.$/,
+      (bank, documents, facts, observations, remaining) =>
+        `Bank “${bank}”\nDocuments to delete · ${documents}\nFacts to delete · ${facts}\nObservations to delete · ${observations}\nFacts to reconsolidate · ${remaining}\nLocal files will stay intact.`,
+    ],
+  ],
+  [
+    /^Invalider les faits sélectionnés \?$/,
+    [
+      /^Banque « (.*) »\nFaits à invalider · (\d+)\nLes faits quittent la recherche\. Les documents sont conservés\. Les observations concernées seront recalculées\.(?:\nMotif · ([\s\S]+))?$/,
+      (bank, count, reason) =>
+        `Bank “${bank}”\nFacts to invalidate · ${count}\nFacts leave search. Documents are kept. Affected observations will be recomputed.${reason ? '\nReason · ' + reason : ''}`,
+    ],
+  ],
   [
     /^Tout régénérer dans « .* » \?$/,
     [

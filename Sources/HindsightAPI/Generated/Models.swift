@@ -1,4 +1,4 @@
-// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.3.2).
+// Généré par scripts/generate_models.py depuis docs/openapi.json (version API 1.3.3).
 // NE PAS ÉDITER À LA MAIN : relancer le script.
 import Foundation
 
@@ -23,6 +23,52 @@ public struct AddBackgroundRequest: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.content = try c.decode(String.self, forKey: .content)
         self.updateDisposition = try c.decodeIfPresent(Bool.self, forKey: .updateDisposition) ?? true
+    }
+}
+
+public struct AssistantTurn: Codable, Sendable, Hashable, Identifiable {
+    /// Its position in the session, from 1.
+    public var seq: Int
+    /// The client's id for the message.
+    public var id: String
+    /// When the server received it.
+    public var at: String
+    /// What was said, or the tool's output.
+    public var content: String
+    public var role: String
+    public var toolCalls: [ToolCall]?
+    /// The model call that wrote it, when the client said.
+    public var modelCall: ModelCall?
+
+    public init(seq: Int, id: String, at: String, content: String = "", role: String, toolCalls: [ToolCall]? = nil, modelCall: ModelCall? = nil) {
+        self.seq = seq
+        self.id = id
+        self.at = at
+        self.content = content
+        self.role = role
+        self.toolCalls = toolCalls
+        self.modelCall = modelCall
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case seq
+        case id
+        case at
+        case content
+        case role
+        case toolCalls = "tool_calls"
+        case modelCall = "model_call"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.seq = try c.decode(Int.self, forKey: .seq)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.at = try c.decode(String.self, forKey: .at)
+        self.content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        self.role = try c.decode(String.self, forKey: .role)
+        self.toolCalls = try c.decodeIfPresent([ToolCall].self, forKey: .toolCalls)
+        self.modelCall = try c.decodeIfPresent(ModelCall.self, forKey: .modelCall)
     }
 }
 
@@ -512,6 +558,8 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var retainMission: String?
     /// Fact extraction mode: 'concise' (default), 'verbose', 'custom', 'verbatim', or 'chunks'
     public var retainExtractionMode: String?
+    /// How retain cuts a document before extraction (experimental): fixed or scan
+    public var retainChunking: String?
     /// Custom extraction prompt (when mode='custom')
     public var retainCustomInstructions: String?
     /// Target max characters for each content chunk
@@ -610,6 +658,14 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     public var recallBudgetMax: Int?
     /// Enable audit logging for this bank (overrides the server default)
     public var auditLogEnabled: Bool?
+    /// New sessions are saved into their document (unless their append says)
+    public var sessionDocument: Bool?
+    /// New sessions get thoughts back
+    public var sessionThoughts: Bool?
+    /// New sessions delete their turns once saved into the document
+    public var sessionDropSavedTurns: Bool?
+    /// New sessions make tool outputs searchable
+    public var sessionIndexToolOutput: Bool?
     /// Persist raw source text (documents.original_text / chunks.chunk_text). Set false to keep only derived facts.
     public var storeDocumentText: Bool?
     /// IANA zone (e.g. 'Europe/Rome') a retain timestamp, or a time the LLM extracts, is read in when it carries no UTC offset, and the zone the LL
@@ -637,10 +693,11 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
     /// Memory Defense policy for this bank (validated against the DefensePolicy schema on write)
     public var memoryDefense: [String: JSONValue]?
 
-    public init(reflectMission: String? = nil, retainMission: String? = nil, retainExtractionMode: String? = nil, retainCustomInstructions: String? = nil, retainChunkSize: Int? = nil, retainStructuredChunkSize: Int? = nil, enableObservations: Bool? = nil, observationsMission: String? = nil, enableTextSearch: Bool? = nil, enableTemporalRetrieval: Bool? = nil, enableGraphRetrieval: Bool? = nil, enableReranking: Bool? = nil, reflectUseDecisionModel: Bool? = nil, mentalModelRefreshUseDecisionModel: Bool? = nil, mentalModelDeltaUseDecisionModel: Bool? = nil, dispositionSkepticism: Int? = nil, dispositionLiteralism: Int? = nil, dispositionEmpathy: Int? = nil, entityLabels: [LabelGroupOutput]? = nil, entitiesAllowFreeForm: Bool? = nil, retainDefaultStrategy: String? = nil, retainStrategies: [String: JSONValue]? = nil, retainChunkBatchSize: Int? = nil, retainMaxAttachmentsPerChunk: Int? = nil, mcpEnabledTools: [String]? = nil, mcpServerInstructions: String? = nil, knowledgeBanks: [String]? = nil, reflectKbSearchMediaTypes: [String]? = nil, reflectKbSearchApplyTags: Bool? = nil, consolidationLlmBatchSize: Int? = nil, consolidationSourceFactsMaxTokens: Int? = nil, consolidationSourceFactsMaxTokensPerObservation: Int? = nil, maxObservationsPerScope: Int? = nil, observationScopeLimits: [[String: JSONValue]]? = nil, defaultObservationScopes: JSONValue? = nil, consolidationStrategies: [ConsolidationStrategySpec]? = nil, reflectSourceFactsMaxTokens: Int? = nil, pageDefaultTrigger: [String: JSONValue]? = nil, knowledgePageDefaultTrigger: [String: JSONValue]? = nil, reflectDefaultOptions: [String: JSONValue]? = nil, mentalModelMinRefreshIntervalSeconds: Int? = nil, llmGeminiSafetySettings: [JSONValue]? = nil, recallBudgetFunction: String? = nil, recallBudgetFixedLow: Int? = nil, recallBudgetFixedMid: Int? = nil, recallBudgetFixedHigh: Int? = nil, recallBudgetAdaptiveLow: Double? = nil, recallBudgetAdaptiveMid: Double? = nil, recallBudgetAdaptiveHigh: Double? = nil, recallBudgetMin: Int? = nil, recallBudgetMax: Int? = nil, auditLogEnabled: Bool? = nil, storeDocumentText: Bool? = nil, defaultTimezone: String? = nil, enableAutoConsolidation: Bool? = nil, consolidationUseDecisionModel: Bool? = nil, consolidationMaxMemoriesPerRound: Int? = nil, consolidationLlmParallelism: Int? = nil, recallIncludeChunks: Bool? = nil, recallPreferObservations: Bool? = nil, recallDecisionModelPrune: Bool? = nil, recallDecisionModelDedup: Bool? = nil, recallMaxTokens: Int? = nil, recallChunksMaxTokens: Int? = nil, memoryDefense: [String: JSONValue]? = nil) {
+    public init(reflectMission: String? = nil, retainMission: String? = nil, retainExtractionMode: String? = nil, retainChunking: String? = nil, retainCustomInstructions: String? = nil, retainChunkSize: Int? = nil, retainStructuredChunkSize: Int? = nil, enableObservations: Bool? = nil, observationsMission: String? = nil, enableTextSearch: Bool? = nil, enableTemporalRetrieval: Bool? = nil, enableGraphRetrieval: Bool? = nil, enableReranking: Bool? = nil, reflectUseDecisionModel: Bool? = nil, mentalModelRefreshUseDecisionModel: Bool? = nil, mentalModelDeltaUseDecisionModel: Bool? = nil, dispositionSkepticism: Int? = nil, dispositionLiteralism: Int? = nil, dispositionEmpathy: Int? = nil, entityLabels: [LabelGroupOutput]? = nil, entitiesAllowFreeForm: Bool? = nil, retainDefaultStrategy: String? = nil, retainStrategies: [String: JSONValue]? = nil, retainChunkBatchSize: Int? = nil, retainMaxAttachmentsPerChunk: Int? = nil, mcpEnabledTools: [String]? = nil, mcpServerInstructions: String? = nil, knowledgeBanks: [String]? = nil, reflectKbSearchMediaTypes: [String]? = nil, reflectKbSearchApplyTags: Bool? = nil, consolidationLlmBatchSize: Int? = nil, consolidationSourceFactsMaxTokens: Int? = nil, consolidationSourceFactsMaxTokensPerObservation: Int? = nil, maxObservationsPerScope: Int? = nil, observationScopeLimits: [[String: JSONValue]]? = nil, defaultObservationScopes: JSONValue? = nil, consolidationStrategies: [ConsolidationStrategySpec]? = nil, reflectSourceFactsMaxTokens: Int? = nil, pageDefaultTrigger: [String: JSONValue]? = nil, knowledgePageDefaultTrigger: [String: JSONValue]? = nil, reflectDefaultOptions: [String: JSONValue]? = nil, mentalModelMinRefreshIntervalSeconds: Int? = nil, llmGeminiSafetySettings: [JSONValue]? = nil, recallBudgetFunction: String? = nil, recallBudgetFixedLow: Int? = nil, recallBudgetFixedMid: Int? = nil, recallBudgetFixedHigh: Int? = nil, recallBudgetAdaptiveLow: Double? = nil, recallBudgetAdaptiveMid: Double? = nil, recallBudgetAdaptiveHigh: Double? = nil, recallBudgetMin: Int? = nil, recallBudgetMax: Int? = nil, auditLogEnabled: Bool? = nil, sessionDocument: Bool? = nil, sessionThoughts: Bool? = nil, sessionDropSavedTurns: Bool? = nil, sessionIndexToolOutput: Bool? = nil, storeDocumentText: Bool? = nil, defaultTimezone: String? = nil, enableAutoConsolidation: Bool? = nil, consolidationUseDecisionModel: Bool? = nil, consolidationMaxMemoriesPerRound: Int? = nil, consolidationLlmParallelism: Int? = nil, recallIncludeChunks: Bool? = nil, recallPreferObservations: Bool? = nil, recallDecisionModelPrune: Bool? = nil, recallDecisionModelDedup: Bool? = nil, recallMaxTokens: Int? = nil, recallChunksMaxTokens: Int? = nil, memoryDefense: [String: JSONValue]? = nil) {
         self.reflectMission = reflectMission
         self.retainMission = retainMission
         self.retainExtractionMode = retainExtractionMode
+        self.retainChunking = retainChunking
         self.retainCustomInstructions = retainCustomInstructions
         self.retainChunkSize = retainChunkSize
         self.retainStructuredChunkSize = retainStructuredChunkSize
@@ -690,6 +747,10 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         self.recallBudgetMin = recallBudgetMin
         self.recallBudgetMax = recallBudgetMax
         self.auditLogEnabled = auditLogEnabled
+        self.sessionDocument = sessionDocument
+        self.sessionThoughts = sessionThoughts
+        self.sessionDropSavedTurns = sessionDropSavedTurns
+        self.sessionIndexToolOutput = sessionIndexToolOutput
         self.storeDocumentText = storeDocumentText
         self.defaultTimezone = defaultTimezone
         self.enableAutoConsolidation = enableAutoConsolidation
@@ -709,6 +770,7 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         case reflectMission = "reflect_mission"
         case retainMission = "retain_mission"
         case retainExtractionMode = "retain_extraction_mode"
+        case retainChunking = "retain_chunking"
         case retainCustomInstructions = "retain_custom_instructions"
         case retainChunkSize = "retain_chunk_size"
         case retainStructuredChunkSize = "retain_structured_chunk_size"
@@ -758,6 +820,10 @@ public struct BankTemplateConfig: Codable, Sendable, Hashable {
         case recallBudgetMin = "recall_budget_min"
         case recallBudgetMax = "recall_budget_max"
         case auditLogEnabled = "audit_log_enabled"
+        case sessionDocument = "session_document"
+        case sessionThoughts = "session_thoughts"
+        case sessionDropSavedTurns = "session_drop_saved_turns"
+        case sessionIndexToolOutput = "session_index_tool_output"
         case storeDocumentText = "store_document_text"
         case defaultTimezone = "default_timezone"
         case enableAutoConsolidation = "enable_auto_consolidation"
@@ -1314,6 +1380,22 @@ public struct ConsolidationStrategySpec: Codable, Sendable, Hashable {
     }
 }
 
+/// A part of a message's content, as in the OpenAI format. Only text parts are read.
+public struct ContentPart: Codable, Sendable, Hashable {
+    public var type: String
+    public var text: String?
+
+    public init(type: String, text: String? = nil) {
+        self.type = type
+        self.text = text
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case text
+    }
+}
+
 /// Request model for adding an alias to a bank.
 public struct CreateBankAliasRequest: Codable, Sendable, Hashable {
     /// The extra bank id. Same rules as a bank id (non-empty, at most 192 bytes of UTF-8, no '/', no control characters, no leading underscore), an
@@ -1686,6 +1768,71 @@ public struct DeleteDocumentResponse: Codable, Sendable, Hashable {
     }
 }
 
+/// Selects the documents a bulk delete removes. Every filter given must match (AND); at least
+public struct DeleteDocumentsRequest: Codable, Sendable, Hashable {
+    /// Delete only these document ids.
+    public var documentIds: [String]?
+    /// Delete documents whose id starts with this (case-sensitive).
+    public var idPrefix: String?
+    /// Delete documents matching these tags.
+    public var tags: [String]?
+    /// How to match tags: 'any', 'all', 'any_strict', 'all_strict', 'exact'.
+    public var tagsMatch: String
+    /// Delete documents whose retain metadata has every one of these key/value pairs.
+    public var metadata: [String: String]?
+    /// Only count what would be deleted; change nothing.
+    public var dryRun: Bool
+
+    public init(documentIds: [String]? = nil, idPrefix: String? = nil, tags: [String]? = nil, tagsMatch: String = "any_strict", metadata: [String: String]? = nil, dryRun: Bool = false) {
+        self.documentIds = documentIds
+        self.idPrefix = idPrefix
+        self.tags = tags
+        self.tagsMatch = tagsMatch
+        self.metadata = metadata
+        self.dryRun = dryRun
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentIds = "document_ids"
+        case idPrefix = "id_prefix"
+        case tags
+        case tagsMatch = "tags_match"
+        case metadata
+        case dryRun = "dry_run"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.documentIds = try c.decodeIfPresent([String].self, forKey: .documentIds)
+        self.idPrefix = try c.decodeIfPresent(String.self, forKey: .idPrefix)
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        self.tagsMatch = try c.decodeIfPresent(String.self, forKey: .tagsMatch) ?? "any_strict"
+        self.metadata = try c.decodeIfPresent([String: String].self, forKey: .metadata)
+        self.dryRun = try c.decodeIfPresent(Bool.self, forKey: .dryRun) ?? false
+    }
+}
+
+/// A bulk delete's dry-run counts, or the operation that runs it.
+public struct DeleteDocumentsResponse: Codable, Sendable, Hashable {
+    public var dryRun: Bool
+    /// What the delete would remove (dry run only).
+    public var counts: DocumentDeleteCounts?
+    /// The queued delete (not on a dry run). Its result_metadata carries the same counts as it runs.
+    public var operationId: String?
+
+    public init(dryRun: Bool, counts: DocumentDeleteCounts? = nil, operationId: String? = nil) {
+        self.dryRun = dryRun
+        self.counts = counts
+        self.operationId = operationId
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case dryRun = "dry_run"
+        case counts
+        case operationId = "operation_id"
+    }
+}
+
 /// Response model for delete operation endpoint.
 public struct DeleteOperationResponse: Codable, Sendable, Hashable {
     public var success: Bool
@@ -1818,6 +1965,40 @@ public struct DispositionTraits: Codable, Sendable, Hashable {
         case skepticism
         case literalism
         case empathy
+    }
+}
+
+/// What a bulk document delete removes, counted across the whole selection: an observation
+public struct DocumentDeleteCounts: Codable, Sendable, Hashable {
+    /// Documents deleted.
+    public var documents: Int
+    /// Memory units extracted from those documents.
+    public var memoryUnits: Int
+    /// Distinct observations removed because one of their sources is deleted.
+    public var observations: Int
+    /// Distinct surviving facts (from other documents) reset for re-consolidation because an observation they fed was removed.
+    public var sourcesRequeued: Int
+
+    public init(documents: Int = 0, memoryUnits: Int = 0, observations: Int = 0, sourcesRequeued: Int = 0) {
+        self.documents = documents
+        self.memoryUnits = memoryUnits
+        self.observations = observations
+        self.sourcesRequeued = sourcesRequeued
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documents
+        case memoryUnits = "memory_units"
+        case observations
+        case sourcesRequeued = "sources_requeued"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.documents = try c.decodeIfPresent(Int.self, forKey: .documents) ?? 0
+        self.memoryUnits = try c.decodeIfPresent(Int.self, forKey: .memoryUnits) ?? 0
+        self.observations = try c.decodeIfPresent(Int.self, forKey: .observations) ?? 0
+        self.sourcesRequeued = try c.decodeIfPresent(Int.self, forKey: .sourcesRequeued) ?? 0
     }
 }
 
@@ -2577,6 +2758,8 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
     public var documentImportApi: Bool
     /// Whether knowledge banks are enabled
     public var knowledgeBanks: Bool
+    /// Whether live sessions are enabled
+    public var sessions: Bool
     /// Whether audit logging is enabled by default (overridable per bank)
     public var auditLog: Bool
     /// Whether per-bank LLM request tracing is enabled
@@ -2584,7 +2767,7 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
     /// Whether raw source text is persisted. When false, document/chunk source text is not stored.
     public var storeDocumentText: Bool
 
-    public init(observations: Bool, mcp: Bool, worker: Bool, bankConfigApi: Bool, bankLlmHealth: Bool, fileUploadApi: Bool, documentExportApi: Bool, documentImportApi: Bool, knowledgeBanks: Bool = false, auditLog: Bool, llmTrace: Bool, storeDocumentText: Bool) {
+    public init(observations: Bool, mcp: Bool, worker: Bool, bankConfigApi: Bool, bankLlmHealth: Bool, fileUploadApi: Bool, documentExportApi: Bool, documentImportApi: Bool, knowledgeBanks: Bool = false, sessions: Bool = false, auditLog: Bool, llmTrace: Bool, storeDocumentText: Bool) {
         self.observations = observations
         self.mcp = mcp
         self.worker = worker
@@ -2594,6 +2777,7 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
         self.documentExportApi = documentExportApi
         self.documentImportApi = documentImportApi
         self.knowledgeBanks = knowledgeBanks
+        self.sessions = sessions
         self.auditLog = auditLog
         self.llmTrace = llmTrace
         self.storeDocumentText = storeDocumentText
@@ -2609,6 +2793,7 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
         case documentExportApi = "document_export_api"
         case documentImportApi = "document_import_api"
         case knowledgeBanks = "knowledge_banks"
+        case sessions
         case auditLog = "audit_log"
         case llmTrace = "llm_trace"
         case storeDocumentText = "store_document_text"
@@ -2625,9 +2810,38 @@ public struct FeaturesInfo: Codable, Sendable, Hashable {
         self.documentExportApi = try c.decode(Bool.self, forKey: .documentExportApi)
         self.documentImportApi = try c.decode(Bool.self, forKey: .documentImportApi)
         self.knowledgeBanks = try c.decodeIfPresent(Bool.self, forKey: .knowledgeBanks) ?? false
+        self.sessions = try c.decodeIfPresent(Bool.self, forKey: .sessions) ?? false
         self.auditLog = try c.decode(Bool.self, forKey: .auditLog)
         self.llmTrace = try c.decode(Bool.self, forKey: .llmTrace)
         self.storeDocumentText = try c.decode(Bool.self, forKey: .storeDocumentText)
+    }
+}
+
+/// One file the work changed, by name and size of change: never its code.
+public struct FileChange: Codable, Sendable, Hashable {
+    public var path: String
+    /// Lines added.
+    public var added: Int
+    /// Lines removed.
+    public var removed: Int
+
+    public init(path: String, added: Int = 0, removed: Int = 0) {
+        self.path = path
+        self.added = added
+        self.removed = removed
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path
+        case added
+        case removed
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.path = try c.decode(String.self, forKey: .path)
+        self.added = try c.decodeIfPresent(Int.self, forKey: .added) ?? 0
+        self.removed = try c.decodeIfPresent(Int.self, forKey: .removed) ?? 0
     }
 }
 
@@ -2769,6 +2983,37 @@ public struct IncludeOptions: Codable, Sendable, Hashable {
         case entities
         case chunks
         case sourceFacts = "source_facts"
+    }
+}
+
+/// Request body for invalidating several memories at once.
+public struct InvalidateMemoriesRequest: Codable, Sendable, Hashable {
+    /// World/experience memory IDs to invalidate, at most 1000. Duplicates count once.
+    public var memoryIds: [String]
+    /// Optional free-text reason recorded on every memory.
+    public var reason: String?
+
+    public init(memoryIds: [String], reason: String? = nil) {
+        self.memoryIds = memoryIds
+        self.reason = reason
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case memoryIds = "memory_ids"
+        case reason
+    }
+}
+
+/// One result per distinct requested ID, in request order.
+public struct InvalidateMemoriesResponse: Codable, Sendable, Hashable {
+    public var results: [MemoryInvalidateResult]
+
+    public init(results: [MemoryInvalidateResult]) {
+        self.results = results
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case results
     }
 }
 
@@ -3160,8 +3405,10 @@ public struct KnowledgePassageResponse: Codable, Sendable, Hashable {
     public var endMs: Int?
     /// API path that streams this passage's page image or audio/video clip.
     public var passageUrl: String?
+    /// The thing this picture or clip is one view of, as the ingest extension named it: pictures and clips of one document with the same view_of sh
+    public var viewOf: String?
 
-    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil) {
+    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil, viewOf: String? = nil) {
         self.index = index
         self.mediaType = mediaType
         self.text = text
@@ -3169,6 +3416,7 @@ public struct KnowledgePassageResponse: Codable, Sendable, Hashable {
         self.startMs = startMs
         self.endMs = endMs
         self.passageUrl = passageUrl
+        self.viewOf = viewOf
     }
 
     enum CodingKeys: String, CodingKey {
@@ -3179,6 +3427,7 @@ public struct KnowledgePassageResponse: Codable, Sendable, Hashable {
         case startMs = "start_ms"
         case endMs = "end_ms"
         case passageUrl = "passage_url"
+        case viewOf = "view_of"
     }
 }
 
@@ -3280,12 +3529,14 @@ public struct KnowledgeSearchResult: Codable, Sendable, Hashable {
     public var endMs: Int?
     /// API path that streams this passage's page image or audio/video clip.
     public var passageUrl: String?
+    /// The thing this picture or clip is one view of, as the ingest extension named it: pictures and clips of one document with the same view_of sh
+    public var viewOf: String?
     public var documentId: String
     public var filename: String?
     public var tags: [String]
     public var documentUrl: String
 
-    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil, documentId: String, filename: String? = nil, tags: [String], documentUrl: String) {
+    public init(index: Int, mediaType: String, text: String? = nil, page: Int? = nil, startMs: Int? = nil, endMs: Int? = nil, passageUrl: String? = nil, viewOf: String? = nil, documentId: String, filename: String? = nil, tags: [String], documentUrl: String) {
         self.index = index
         self.mediaType = mediaType
         self.text = text
@@ -3293,6 +3544,7 @@ public struct KnowledgeSearchResult: Codable, Sendable, Hashable {
         self.startMs = startMs
         self.endMs = endMs
         self.passageUrl = passageUrl
+        self.viewOf = viewOf
         self.documentId = documentId
         self.filename = filename
         self.tags = tags
@@ -3307,6 +3559,7 @@ public struct KnowledgeSearchResult: Codable, Sendable, Hashable {
         case startMs = "start_ms"
         case endMs = "end_ms"
         case passageUrl = "passage_url"
+        case viewOf = "view_of"
         case documentId = "document_id"
         case filename
         case tags
@@ -3369,11 +3622,11 @@ public struct KnowledgeSearchTrace: Codable, Sendable, Hashable {
 public struct KnowledgeSearchTraceHit: Codable, Sendable, Hashable {
     /// Its place among all scored candidates, from 1
     public var rank: Int
-    /// returned: a result of its own; merged: inside a better hit's text (merged_into_rank); over_budget: nothing of it fit in max_tokens; below_de
+    /// returned: a result of its own; merged: inside a better hit's text, or another view of what a better hit shows, left out (merged_into_rank);
     public var outcome: String
     /// Its place in `results`, from 1, when returned
     public var resultRank: Int?
-    /// The rank of the hit whose text holds it
+    /// The rank of the hit whose text holds it, or that shows what this view shows
     public var mergedIntoRank: Int?
     public var documentId: String
     public var filename: String?
@@ -3649,7 +3902,9 @@ public struct LLMRequestEntry: Codable, Sendable, Hashable, Identifiable {
     public var cachedTokens: Int?
     public var thoughtsTokens: Int?
     public var totalTokens: Int?
+    /// What was sent to the model (messages, texts or documents). In the list endpoint this is only a preview: a value longer than 2000 bytes of JS
     public var input: JSONValue?
+    /// What the model returned. In the list endpoint this is only a preview, cut the same way as `input`. GET /v1/default/banks/{bank_id}/llm-reque
     public var output: JSONValue?
     public var error: String?
     public var llmInfo: [String: JSONValue]
@@ -4407,6 +4662,23 @@ public struct MemoryGraphTableRow: Codable, Sendable, Hashable, Identifiable {
         self.tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         self.createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         self.proofCount = try c.decodeIfPresent(Int.self, forKey: .proofCount)
+    }
+}
+
+/// One id's outcome in a bulk invalidate.
+public struct MemoryInvalidateResult: Codable, Sendable, Hashable {
+    public var memoryId: String
+    /// 'invalidated': moved to the archive by this call. 'already_invalidated': it was archived before (its recorded reason is left as it was). 'no
+    public var status: String
+
+    public init(memoryId: String, status: String) {
+        self.memoryId = memoryId
+        self.status = status
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case memoryId = "memory_id"
+        case status
     }
 }
 
@@ -5259,16 +5531,16 @@ public struct MentalModelSearchResult: Codable, Sendable, Hashable, Identifiable
     public var sourceQuery: String?
     /// The mental model's opening text. One whose body is still empty says so in words — 'No content yet.' — rather than coming back blank.
     public var snippet: String
-    /// Rank-fusion score in 0..1, where 1.0 means every search arm placed this mental model first. It reflects where it ranked for this query, not
-    public var score: Double
+    /// Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm p
+    public var scores: PageSearchScores
     public var updatedAt: String?
 
-    public init(id: String, name: String, sourceQuery: String? = nil, snippet: String, score: Double, updatedAt: String? = nil) {
+    public init(id: String, name: String, sourceQuery: String? = nil, snippet: String, scores: PageSearchScores, updatedAt: String? = nil) {
         self.id = id
         self.name = name
         self.sourceQuery = sourceQuery
         self.snippet = snippet
-        self.score = score
+        self.scores = scores
         self.updatedAt = updatedAt
     }
 
@@ -5277,7 +5549,7 @@ public struct MentalModelSearchResult: Codable, Sendable, Hashable, Identifiable
         case name
         case sourceQuery = "source_query"
         case snippet
-        case score
+        case scores
         case updatedAt = "updated_at"
     }
 }
@@ -5572,6 +5844,116 @@ public struct MinScores: Codable, Sendable, Hashable {
         case keyword
         case reranker
         case `final`
+    }
+}
+
+/// The model call that wrote an assistant message, as the client's transcript records it. One call
+public struct ModelCall: Codable, Sendable, Hashable {
+    /// The call's id, shared by its messages.
+    public var id: String?
+    public var model: String?
+    /// Prompt tokens not read from the cache.
+    public var inputTokens: Int
+    public var outputTokens: Int
+    /// Prompt tokens read from the cache.
+    public var cacheReadTokens: Int
+    /// Prompt tokens written to the cache.
+    public var cacheWriteTokens: Int
+
+    public init(id: String? = nil, model: String? = nil, inputTokens: Int = 0, outputTokens: Int = 0, cacheReadTokens: Int = 0, cacheWriteTokens: Int = 0) {
+        self.id = id
+        self.model = model
+        self.inputTokens = inputTokens
+        self.outputTokens = outputTokens
+        self.cacheReadTokens = cacheReadTokens
+        self.cacheWriteTokens = cacheWriteTokens
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case model
+        case inputTokens = "input_tokens"
+        case outputTokens = "output_tokens"
+        case cacheReadTokens = "cache_read_tokens"
+        case cacheWriteTokens = "cache_write_tokens"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decodeIfPresent(String.self, forKey: .id)
+        self.model = try c.decodeIfPresent(String.self, forKey: .model)
+        self.inputTokens = try c.decodeIfPresent(Int.self, forKey: .inputTokens) ?? 0
+        self.outputTokens = try c.decodeIfPresent(Int.self, forKey: .outputTokens) ?? 0
+        self.cacheReadTokens = try c.decodeIfPresent(Int.self, forKey: .cacheReadTokens) ?? 0
+        self.cacheWriteTokens = try c.decodeIfPresent(Int.self, forKey: .cacheWriteTokens) ?? 0
+    }
+}
+
+/// One moment the watcher saw, as the session keeps its latest ones (``recent_moments``): checked or
+public struct MomentRecord: Codable, Sendable, Hashable {
+    /// When it ended: the check's answer, or when the moment was set aside.
+    public var at: String
+    /// When the watcher saw the moment.
+    public var seenAt: String?
+    /// When the check began (after the settle wait).
+    public var startedAt: String?
+    public var trigger: String
+    /// The moment in short: the request or command, or the file an edit touched.
+    public var moment: String
+    /// The `seq` of the turn that made the moment.
+    public var turnSeq: Int?
+    /// The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
+    public var fromSeq: Int?
+    /// thought, silent, repeat (already sent, or built from this session's own turns), error, `skipped: <why>` (taken but not checked), or `not che
+    public var outcome: String
+    /// How long the check took.
+    public var ms: Int?
+    public var thoughtNumber: Int?
+    /// Why a `repeat` was not sent: the same words, only memories an earlier thought used, a memory built only from this session's own turns, or th
+    public var repeatReason: String?
+    /// The number of the thought a `repeat` repeated.
+    public var repeatOf: Int?
+    /// What a `repeat` would have said: it is not in `thoughts`.
+    public var thought: String?
+    /// For a check that sent no thought (silent, a repeat, an error): what it asked, searched and answered. A sent thought keeps its trace with the
+    public var trace: ThoughtTrace?
+    /// How many steps the moment holds: 1 for a request.
+    public var steps: Int?
+
+    public init(at: String, seenAt: String? = nil, startedAt: String? = nil, trigger: String, moment: String, turnSeq: Int? = nil, fromSeq: Int? = nil, outcome: String, ms: Int? = nil, thoughtNumber: Int? = nil, repeatReason: String? = nil, repeatOf: Int? = nil, thought: String? = nil, trace: ThoughtTrace? = nil, steps: Int? = nil) {
+        self.at = at
+        self.seenAt = seenAt
+        self.startedAt = startedAt
+        self.trigger = trigger
+        self.moment = moment
+        self.turnSeq = turnSeq
+        self.fromSeq = fromSeq
+        self.outcome = outcome
+        self.ms = ms
+        self.thoughtNumber = thoughtNumber
+        self.repeatReason = repeatReason
+        self.repeatOf = repeatOf
+        self.thought = thought
+        self.trace = trace
+        self.steps = steps
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case at
+        case seenAt = "seen_at"
+        case startedAt = "started_at"
+        case trigger
+        case moment
+        case turnSeq = "turn_seq"
+        case fromSeq = "from_seq"
+        case outcome
+        case ms
+        case thoughtNumber = "thought_number"
+        case repeatReason = "repeat_reason"
+        case repeatOf = "repeat_of"
+        case thought
+        case trace
+        case steps
     }
 }
 
@@ -6133,17 +6515,17 @@ public struct PageSearchResult: Codable, Sendable, Hashable, Identifiable {
     public var sourceQuery: String?
     /// The page's opening text. A page whose body is still empty says so in words — 'No content yet.' — rather than coming back blank, so a caller
     public var snippet: String
-    /// Rank-fusion score in 0..1, where 1.0 means every search arm placed this page first. It reflects where the page ranked for this query, not ho
-    public var score: Double
+    /// Per-hit scores, named like recall's. `final` is the rank-fusion score in 0..1 the results are ordered by, where 1.0 means every search arm p
+    public var scores: PageSearchScores
     public var updatedAt: String?
 
-    public init(id: String, name: String, mentalModelId: String? = nil, sourceQuery: String? = nil, snippet: String, score: Double, updatedAt: String? = nil) {
+    public init(id: String, name: String, mentalModelId: String? = nil, sourceQuery: String? = nil, snippet: String, scores: PageSearchScores, updatedAt: String? = nil) {
         self.id = id
         self.name = name
         self.mentalModelId = mentalModelId
         self.sourceQuery = sourceQuery
         self.snippet = snippet
-        self.score = score
+        self.scores = scores
         self.updatedAt = updatedAt
     }
 
@@ -6153,8 +6535,30 @@ public struct PageSearchResult: Codable, Sendable, Hashable, Identifiable {
         case mentalModelId = "mental_model_id"
         case sourceQuery = "source_query"
         case snippet
-        case score
+        case scores
         case updatedAt = "updated_at"
+    }
+}
+
+/// Per-hit scores of page and mental-model search: recall's ``RecallScores`` without
+public struct PageSearchScores: Codable, Sendable, Hashable {
+    /// Final ranking score: rank fusion of the semantic and keyword arms, 0-1, where 1.0 means every arm placed this hit first. A rank, not a match
+    public var `final`: Double
+    /// Vector cosine similarity (0-1). None if this result was not surfaced semantically.
+    public var semantic: Double?
+    /// Keyword/full-text (BM25) score (>= 0, unbounded). None if this result was not surfaced by keyword search.
+    public var keyword: Double?
+
+    public init(`final`: Double, semantic: Double? = nil, keyword: Double? = nil) {
+        self.`final` = `final`
+        self.semantic = semantic
+        self.keyword = keyword
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case `final`
+        case semantic
+        case keyword
     }
 }
 
@@ -6719,8 +7123,10 @@ public struct ReflectRequest: Codable, Sendable, Hashable {
     public var excludeMentalModels: Bool
     /// Exclude specific mental models by ID from the reflect loop.
     public var excludeMentalModelIds: [String]?
+    /// Allow an empty answer. When memory holds nothing that answers the query, the response has an empty `text` and `abstained: true`, instead of
+    public var abstain: Bool
 
-    public init(reflectSearchObservationsMaxTokens: Int? = nil, reflectSearchObservationsIncludeEntities: Bool? = nil, reflectSearchMentalModelsMaxTokens: Int? = nil, query: String, budget: String = "low", context: String? = nil, maxTokens: Int = 4096, include: ReflectIncludeOptions? = nil, responseSchema: [String: JSONValue]? = nil, tags: [String]? = nil, tagsMatch: String = "any", tagGroups: [TagGroup]? = nil, applyAllDirectives: Bool = false, factTypes: [String]? = nil, excludeMentalModels: Bool = false, excludeMentalModelIds: [String]? = nil) {
+    public init(reflectSearchObservationsMaxTokens: Int? = nil, reflectSearchObservationsIncludeEntities: Bool? = nil, reflectSearchMentalModelsMaxTokens: Int? = nil, query: String, budget: String = "low", context: String? = nil, maxTokens: Int = 4096, include: ReflectIncludeOptions? = nil, responseSchema: [String: JSONValue]? = nil, tags: [String]? = nil, tagsMatch: String = "any", tagGroups: [TagGroup]? = nil, applyAllDirectives: Bool = false, factTypes: [String]? = nil, excludeMentalModels: Bool = false, excludeMentalModelIds: [String]? = nil, abstain: Bool = false) {
         self.reflectSearchObservationsMaxTokens = reflectSearchObservationsMaxTokens
         self.reflectSearchObservationsIncludeEntities = reflectSearchObservationsIncludeEntities
         self.reflectSearchMentalModelsMaxTokens = reflectSearchMentalModelsMaxTokens
@@ -6737,6 +7143,7 @@ public struct ReflectRequest: Codable, Sendable, Hashable {
         self.factTypes = factTypes
         self.excludeMentalModels = excludeMentalModels
         self.excludeMentalModelIds = excludeMentalModelIds
+        self.abstain = abstain
     }
 
     enum CodingKeys: String, CodingKey {
@@ -6756,6 +7163,7 @@ public struct ReflectRequest: Codable, Sendable, Hashable {
         case factTypes = "fact_types"
         case excludeMentalModels = "exclude_mental_models"
         case excludeMentalModelIds = "exclude_mental_model_ids"
+        case abstain
     }
 
     public init(from decoder: Decoder) throws {
@@ -6776,6 +7184,7 @@ public struct ReflectRequest: Codable, Sendable, Hashable {
         self.factTypes = try c.decodeIfPresent([String].self, forKey: .factTypes)
         self.excludeMentalModels = try c.decodeIfPresent(Bool.self, forKey: .excludeMentalModels) ?? false
         self.excludeMentalModelIds = try c.decodeIfPresent([String].self, forKey: .excludeMentalModelIds)
+        self.abstain = try c.decodeIfPresent(Bool.self, forKey: .abstain) ?? false
     }
 }
 
@@ -6783,6 +7192,8 @@ public struct ReflectRequest: Codable, Sendable, Hashable {
 public struct ReflectResponse: Codable, Sendable, Hashable {
     /// The reflect response as well-formatted markdown (headers, lists, bold/italic, code blocks, etc.)
     public var text: String
+    /// True when the request set `abstain` and memory held nothing that answers it: `text` is empty.
+    public var abstained: Bool
     /// Evidence used to generate the response. Only present when include.facts is set.
     public var basedOn: ReflectBasedOn?
     /// Structured output parsed according to the request's response_schema. Only present when response_schema was provided in the request.
@@ -6794,8 +7205,9 @@ public struct ReflectResponse: Codable, Sendable, Hashable {
     /// Execution trace of tool and LLM calls. Only present when include.tool_calls is set.
     public var trace: ReflectTrace?
 
-    public init(text: String, basedOn: ReflectBasedOn? = nil, structuredOutput: [String: JSONValue]? = nil, structuredOutputError: String? = nil, usage: TokenUsage? = nil, trace: ReflectTrace? = nil) {
+    public init(text: String, abstained: Bool = false, basedOn: ReflectBasedOn? = nil, structuredOutput: [String: JSONValue]? = nil, structuredOutputError: String? = nil, usage: TokenUsage? = nil, trace: ReflectTrace? = nil) {
         self.text = text
+        self.abstained = abstained
         self.basedOn = basedOn
         self.structuredOutput = structuredOutput
         self.structuredOutputError = structuredOutputError
@@ -6805,11 +7217,23 @@ public struct ReflectResponse: Codable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case text
+        case abstained
         case basedOn = "based_on"
         case structuredOutput = "structured_output"
         case structuredOutputError = "structured_output_error"
         case usage
         case trace
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.text = try c.decode(String.self, forKey: .text)
+        self.abstained = try c.decodeIfPresent(Bool.self, forKey: .abstained) ?? false
+        self.basedOn = try c.decodeIfPresent(ReflectBasedOn.self, forKey: .basedOn)
+        self.structuredOutput = try c.decodeIfPresent([String: JSONValue].self, forKey: .structuredOutput)
+        self.structuredOutputError = try c.decodeIfPresent(String.self, forKey: .structuredOutputError)
+        self.usage = try c.decodeIfPresent(TokenUsage.self, forKey: .usage)
+        self.trace = try c.decodeIfPresent(ReflectTrace.self, forKey: .trace)
     }
 }
 
@@ -7081,6 +7505,592 @@ public struct RunSettingModel: Codable, Sendable, Hashable {
     }
 }
 
+public struct SessionAppendRequest: Codable, Sendable, Hashable {
+    public var messages: [SessionMessage]?
+    /// What the work looks like after these messages, said by no one. Never saved into memory.
+    public var state: SessionState?
+    /// The assistant finished its turn after these messages: the turn is saved into memory (with `document` on). Sent again with nothing new in bet
+    public var turnEnd: Bool
+    /// The `seq` of the last thought this client delivered. The response carries the thoughts after it. Omit it to get every thought the session ha
+    public var ackedThought: Int?
+    public var session: SessionOptions?
+
+    public init(messages: [SessionMessage]? = nil, state: SessionState? = nil, turnEnd: Bool = false, ackedThought: Int? = nil, session: SessionOptions? = nil) {
+        self.messages = messages
+        self.state = state
+        self.turnEnd = turnEnd
+        self.ackedThought = ackedThought
+        self.session = session
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case messages
+        case state
+        case turnEnd = "turn_end"
+        case ackedThought = "acked_thought"
+        case session
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.messages = try c.decodeIfPresent([SessionMessage].self, forKey: .messages)
+        self.state = try c.decodeIfPresent(SessionState.self, forKey: .state)
+        self.turnEnd = try c.decodeIfPresent(Bool.self, forKey: .turnEnd) ?? false
+        self.ackedThought = try c.decodeIfPresent(Int.self, forKey: .ackedThought)
+        self.session = try c.decodeIfPresent(SessionOptions.self, forKey: .session)
+    }
+}
+
+public struct SessionAppendResponse: Codable, Sendable, Hashable {
+    /// Thoughts after `acked_thought`, oldest first.
+    public var thoughts: [SessionThought]
+    /// A check is queued or running: another thought may still come.
+    public var checking: Bool
+
+    public init(thoughts: [SessionThought], checking: Bool) {
+        self.thoughts = thoughts
+        self.checking = checking
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case thoughts
+        case checking
+    }
+}
+
+/// One session: its summary, what the agent is working on, and every thought with the agent's verdict.
+public struct SessionDetail: Codable, Sendable, Hashable {
+    public var sessionId: String
+    public var documentId: String
+    /// Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_to
+    public var settings: SessionSettings
+    /// Messages the client sent.
+    public var messageCount: Int
+    /// Moments the watcher checked against memory.
+    public var checkedCount: Int
+    /// Thoughts Hindsight sent the agent.
+    public var thoughtCount: Int
+    /// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_cl
+    public var verdicts: [String: Int]?
+    /// Turns the session has stored, by `seq`: the last turn's `seq`.
+    public var turnCount: Int
+    /// Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
+    public var savedTurnCount: Int
+    /// Turns after the last saved one, waiting for the next save.
+    public var unsavedTurnCount: Int
+    /// The `seq` of the last thought the client delivered.
+    public var ackedThought: Int
+    public var checking: Bool
+    public var createdAt: String
+    /// When the client last sent something.
+    public var lastEventAt: String?
+    public var metadata: [String: JSONValue]?
+    /// The user's latest request, as the watcher reads it.
+    public var request: String
+    /// The agent is mid-turn: messages came after the last turn end. A client that stopped mid-turn (crashed) leaves it open; read it with `last_ev
+    public var turnOpen: Bool
+    /// The files the work changed so far.
+    public var files: [FileChange]?
+    /// How the moments ended, by outcome: `thought` (sent), `silent` (memory had nothing), `repeat` (held back), `error`, `skipped: <why>` and `not
+    public var outcomes: [String: Int]?
+    /// Oldest first.
+    public var thoughts: [ThoughtLog]
+    /// The latest moments, oldest first.
+    public var recentMoments: [MomentRecord]
+    /// Turns ended since the last save.
+    public var turnsSinceSave: Int
+    /// The save comes once this many turns have ended (with `document`).
+    public var saveEveryTurns: Int
+
+    public init(sessionId: String, documentId: String, settings: SessionSettings, messageCount: Int, checkedCount: Int, thoughtCount: Int, verdicts: [String: Int]? = nil, turnCount: Int, savedTurnCount: Int, unsavedTurnCount: Int, ackedThought: Int, checking: Bool, createdAt: String, lastEventAt: String? = nil, metadata: [String: JSONValue]? = nil, request: String = "", turnOpen: Bool = false, files: [FileChange]? = nil, outcomes: [String: Int]? = nil, thoughts: [ThoughtLog], recentMoments: [MomentRecord], turnsSinceSave: Int, saveEveryTurns: Int) {
+        self.sessionId = sessionId
+        self.documentId = documentId
+        self.settings = settings
+        self.messageCount = messageCount
+        self.checkedCount = checkedCount
+        self.thoughtCount = thoughtCount
+        self.verdicts = verdicts
+        self.turnCount = turnCount
+        self.savedTurnCount = savedTurnCount
+        self.unsavedTurnCount = unsavedTurnCount
+        self.ackedThought = ackedThought
+        self.checking = checking
+        self.createdAt = createdAt
+        self.lastEventAt = lastEventAt
+        self.metadata = metadata
+        self.request = request
+        self.turnOpen = turnOpen
+        self.files = files
+        self.outcomes = outcomes
+        self.thoughts = thoughts
+        self.recentMoments = recentMoments
+        self.turnsSinceSave = turnsSinceSave
+        self.saveEveryTurns = saveEveryTurns
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId = "session_id"
+        case documentId = "document_id"
+        case settings
+        case messageCount = "message_count"
+        case checkedCount = "checked_count"
+        case thoughtCount = "thought_count"
+        case verdicts
+        case turnCount = "turn_count"
+        case savedTurnCount = "saved_turn_count"
+        case unsavedTurnCount = "unsaved_turn_count"
+        case ackedThought = "acked_thought"
+        case checking
+        case createdAt = "created_at"
+        case lastEventAt = "last_event_at"
+        case metadata
+        case request
+        case turnOpen = "turn_open"
+        case files
+        case outcomes
+        case thoughts
+        case recentMoments = "recent_moments"
+        case turnsSinceSave = "turns_since_save"
+        case saveEveryTurns = "save_every_turns"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessionId = try c.decode(String.self, forKey: .sessionId)
+        self.documentId = try c.decode(String.self, forKey: .documentId)
+        self.settings = try c.decode(SessionSettings.self, forKey: .settings)
+        self.messageCount = try c.decode(Int.self, forKey: .messageCount)
+        self.checkedCount = try c.decode(Int.self, forKey: .checkedCount)
+        self.thoughtCount = try c.decode(Int.self, forKey: .thoughtCount)
+        self.verdicts = try c.decodeIfPresent([String: Int].self, forKey: .verdicts)
+        self.turnCount = try c.decode(Int.self, forKey: .turnCount)
+        self.savedTurnCount = try c.decode(Int.self, forKey: .savedTurnCount)
+        self.unsavedTurnCount = try c.decode(Int.self, forKey: .unsavedTurnCount)
+        self.ackedThought = try c.decode(Int.self, forKey: .ackedThought)
+        self.checking = try c.decode(Bool.self, forKey: .checking)
+        self.createdAt = try c.decode(String.self, forKey: .createdAt)
+        self.lastEventAt = try c.decodeIfPresent(String.self, forKey: .lastEventAt)
+        self.metadata = try c.decodeIfPresent([String: JSONValue].self, forKey: .metadata)
+        self.request = try c.decodeIfPresent(String.self, forKey: .request) ?? ""
+        self.turnOpen = try c.decodeIfPresent(Bool.self, forKey: .turnOpen) ?? false
+        self.files = try c.decodeIfPresent([FileChange].self, forKey: .files)
+        self.outcomes = try c.decodeIfPresent([String: Int].self, forKey: .outcomes)
+        self.thoughts = try c.decode([ThoughtLog].self, forKey: .thoughts)
+        self.recentMoments = try c.decode([MomentRecord].self, forKey: .recentMoments)
+        self.turnsSinceSave = try c.decode(Int.self, forKey: .turnsSinceSave)
+        self.saveEveryTurns = try c.decode(Int.self, forKey: .saveEveryTurns)
+    }
+}
+
+public struct SessionListResponse: Codable, Sendable, Hashable {
+    public var items: [SessionSummary]
+    public var total: Int
+    public var limit: Int
+    public var offset: Int
+    public var totals: SessionTotals
+
+    public init(items: [SessionSummary], total: Int, limit: Int, offset: Int, totals: SessionTotals) {
+        self.items = items
+        self.total = total
+        self.limit = limit
+        self.offset = offset
+        self.totals = totals
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case total
+        case limit
+        case offset
+        case totals
+    }
+}
+
+/// One message of the conversation, in the OpenAI chat format most agents already keep, plus the
+public struct SessionMessage: Codable, Sendable, Hashable, Identifiable {
+    /// The client's id for this message, unique in the session. Sending it again is a no-op: an append that is retried after a lost response stores
+    public var id: String
+    public var role: String
+    /// What was said: a string, or a list of parts whose text parts are read.
+    public var content: JSONValue?
+    /// The tools an assistant message calls.
+    public var toolCalls: [ToolCall]?
+    /// On a `tool` message: the call it answers.
+    public var toolCallId: String?
+    /// On a `tool` message: the tool failed.
+    public var isError: Bool
+    /// On an `assistant` message: the model call that wrote it, with its token usage.
+    public var modelCall: ModelCall?
+    /// When it was said, by the client's clock. Without it the turn is stamped when the server received it: a client that sends a tool call and its
+    public var timestamp: String?
+
+    public init(id: String, role: String, content: JSONValue? = nil, toolCalls: [ToolCall]? = nil, toolCallId: String? = nil, isError: Bool = false, modelCall: ModelCall? = nil, timestamp: String? = nil) {
+        self.id = id
+        self.role = role
+        self.content = content
+        self.toolCalls = toolCalls
+        self.toolCallId = toolCallId
+        self.isError = isError
+        self.modelCall = modelCall
+        self.timestamp = timestamp
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case role
+        case content
+        case toolCalls = "tool_calls"
+        case toolCallId = "tool_call_id"
+        case isError = "is_error"
+        case modelCall = "model_call"
+        case timestamp
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.role = try c.decode(String.self, forKey: .role)
+        self.content = try c.decodeIfPresent(JSONValue.self, forKey: .content)
+        self.toolCalls = try c.decodeIfPresent([ToolCall].self, forKey: .toolCalls)
+        self.toolCallId = try c.decodeIfPresent(String.self, forKey: .toolCallId)
+        self.isError = try c.decodeIfPresent(Bool.self, forKey: .isError) ?? false
+        self.modelCall = try c.decodeIfPresent(ModelCall.self, forKey: .modelCall)
+        self.timestamp = try c.decodeIfPresent(String.self, forKey: .timestamp)
+    }
+}
+
+/// How the session is set up. Applied when an append creates the session; later appends that
+public struct SessionOptions: Codable, Sendable, Hashable {
+    /// The document the conversation is saved into. Defaults to `session:<session_id>`. Fixed once the session exists.
+    public var documentId: String?
+    /// Save the conversation into its document, where memories are extracted from it: every few turns (the server's `HINDSIGHT_API_SESSION_SAVE_EVE
+    public var document: Bool?
+    /// Hindsight follows the session live and may send thoughts back when memory records a decision the work goes against. Works without `document`
+    public var thoughts: Bool?
+    /// Delete the session's turns once they are saved into the document, for a client that only wants the memories. The bank's `session_drop_saved_
+    public var dropSavedTurns: Bool?
+    /// Make tool outputs searchable. Off, they are still stored and read back, only not searched. The bank's `session_index_tool_output` when unset
+    public var indexToolOutput: Bool?
+    /// Tags the saved document gets.
+    public var tags: [String]?
+    /// How extraction should read the saved conversation (who is speaking). A generic user/assistant description by default.
+    public var context: String?
+    /// The retain strategy saves use.
+    public var strategy: String?
+    /// How observations built from the saved conversation are scoped, as on retain. The bank's default when unset.
+    public var observationScopes: JSONValue?
+    /// Free-form labels, merged across appends and copied onto the saved document. `harness` names the client (e.g. `claude-code`): the UI shows it
+    public var metadata: [String: String]?
+
+    public init(documentId: String? = nil, document: Bool? = nil, thoughts: Bool? = nil, dropSavedTurns: Bool? = nil, indexToolOutput: Bool? = nil, tags: [String]? = nil, context: String? = nil, strategy: String? = nil, observationScopes: JSONValue? = nil, metadata: [String: String]? = nil) {
+        self.documentId = documentId
+        self.document = document
+        self.thoughts = thoughts
+        self.dropSavedTurns = dropSavedTurns
+        self.indexToolOutput = indexToolOutput
+        self.tags = tags
+        self.context = context
+        self.strategy = strategy
+        self.observationScopes = observationScopes
+        self.metadata = metadata
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentId = "document_id"
+        case document
+        case thoughts
+        case dropSavedTurns = "drop_saved_turns"
+        case indexToolOutput = "index_tool_output"
+        case tags
+        case context
+        case strategy
+        case observationScopes = "observation_scopes"
+        case metadata
+    }
+}
+
+public struct SessionSearchHit: Codable, Sendable, Hashable {
+    public var sessionId: String
+    /// The turn's `seq`: read the turns around it.
+    public var seq: Int
+    public var role: String
+    public var at: String
+    /// The words around the match.
+    public var snippet: String
+    /// Higher is better; comparable within one search only.
+    public var score: Double
+
+    public init(sessionId: String, seq: Int, role: String, at: String, snippet: String, score: Double) {
+        self.sessionId = sessionId
+        self.seq = seq
+        self.role = role
+        self.at = at
+        self.snippet = snippet
+        self.score = score
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId = "session_id"
+        case seq
+        case role
+        case at
+        case snippet
+        case score
+    }
+}
+
+public struct SessionSearchResponse: Codable, Sendable, Hashable {
+    /// Best first.
+    public var hits: [SessionSearchHit]
+    /// More turns matched than `limit`.
+    public var more: Bool
+
+    public init(hits: [SessionSearchHit], more: Bool) {
+        self.hits = hits
+        self.more = more
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case hits
+        case more
+    }
+}
+
+/// What a session keeps of its options (the `settings` column): the bank's defaults when it was
+public struct SessionSettings: Codable, Sendable, Hashable {
+    public var document: Bool
+    public var thoughts: Bool
+    public var dropSavedTurns: Bool
+    public var indexToolOutput: Bool
+    public var tags: [String]?
+    public var context: String?
+    public var strategy: String?
+    public var observationScopes: JSONValue?
+
+    public init(document: Bool = true, thoughts: Bool = false, dropSavedTurns: Bool = false, indexToolOutput: Bool = true, tags: [String]? = nil, context: String? = nil, strategy: String? = nil, observationScopes: JSONValue? = nil) {
+        self.document = document
+        self.thoughts = thoughts
+        self.dropSavedTurns = dropSavedTurns
+        self.indexToolOutput = indexToolOutput
+        self.tags = tags
+        self.context = context
+        self.strategy = strategy
+        self.observationScopes = observationScopes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case document
+        case thoughts
+        case dropSavedTurns = "drop_saved_turns"
+        case indexToolOutput = "index_tool_output"
+        case tags
+        case context
+        case strategy
+        case observationScopes = "observation_scopes"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.document = try c.decodeIfPresent(Bool.self, forKey: .document) ?? true
+        self.thoughts = try c.decodeIfPresent(Bool.self, forKey: .thoughts) ?? false
+        self.dropSavedTurns = try c.decodeIfPresent(Bool.self, forKey: .dropSavedTurns) ?? false
+        self.indexToolOutput = try c.decodeIfPresent(Bool.self, forKey: .indexToolOutput) ?? true
+        self.tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        self.context = try c.decodeIfPresent(String.self, forKey: .context)
+        self.strategy = try c.decodeIfPresent(String.self, forKey: .strategy)
+        self.observationScopes = try c.decodeIfPresent(JSONValue.self, forKey: .observationScopes)
+    }
+}
+
+public struct SessionState: Codable, Sendable, Hashable {
+    /// For a coding agent: the files it changed so far, with lines added and removed (as `git diff --numstat` prints them). Names and counts only,
+    public var files: [FileChange]?
+    /// What the client wants memory to look for, added to the watcher's own question at every check from now on (e.g. a harness's rules, or what th
+    public var thoughtQuery: String?
+
+    public init(files: [FileChange]? = nil, thoughtQuery: String? = nil) {
+        self.files = files
+        self.thoughtQuery = thoughtQuery
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case files
+        case thoughtQuery = "thought_query"
+    }
+}
+
+public struct SessionSummary: Codable, Sendable, Hashable {
+    public var sessionId: String
+    public var documentId: String
+    /// Its flags: `document` (saved into its document), `thoughts` (Hindsight follows it and may send thoughts back), `drop_saved_turns`, `index_to
+    public var settings: SessionSettings
+    /// Messages the client sent.
+    public var messageCount: Int
+    /// Moments the watcher checked against memory.
+    public var checkedCount: Int
+    /// Thoughts Hindsight sent the agent.
+    public var thoughtCount: Int
+    /// The agent's answer about each thought, counted once per thought, by verdict: `used` (`**Thanks to Hindsight thought #N**`), `known`, `all_cl
+    public var verdicts: [String: Int]?
+    /// Turns the session has stored, by `seq`: the last turn's `seq`.
+    public var turnCount: Int
+    /// Turns saved into its document so far: the last saved turn's `seq` (turns, not document lines).
+    public var savedTurnCount: Int
+    /// Turns after the last saved one, waiting for the next save.
+    public var unsavedTurnCount: Int
+    /// The `seq` of the last thought the client delivered.
+    public var ackedThought: Int
+    public var checking: Bool
+    public var createdAt: String
+    /// When the client last sent something.
+    public var lastEventAt: String?
+    public var metadata: [String: JSONValue]?
+
+    public init(sessionId: String, documentId: String, settings: SessionSettings, messageCount: Int, checkedCount: Int, thoughtCount: Int, verdicts: [String: Int]? = nil, turnCount: Int, savedTurnCount: Int, unsavedTurnCount: Int, ackedThought: Int, checking: Bool, createdAt: String, lastEventAt: String? = nil, metadata: [String: JSONValue]? = nil) {
+        self.sessionId = sessionId
+        self.documentId = documentId
+        self.settings = settings
+        self.messageCount = messageCount
+        self.checkedCount = checkedCount
+        self.thoughtCount = thoughtCount
+        self.verdicts = verdicts
+        self.turnCount = turnCount
+        self.savedTurnCount = savedTurnCount
+        self.unsavedTurnCount = unsavedTurnCount
+        self.ackedThought = ackedThought
+        self.checking = checking
+        self.createdAt = createdAt
+        self.lastEventAt = lastEventAt
+        self.metadata = metadata
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case sessionId = "session_id"
+        case documentId = "document_id"
+        case settings
+        case messageCount = "message_count"
+        case checkedCount = "checked_count"
+        case thoughtCount = "thought_count"
+        case verdicts
+        case turnCount = "turn_count"
+        case savedTurnCount = "saved_turn_count"
+        case unsavedTurnCount = "unsaved_turn_count"
+        case ackedThought = "acked_thought"
+        case checking
+        case createdAt = "created_at"
+        case lastEventAt = "last_event_at"
+        case metadata
+    }
+}
+
+/// A thought for the agent.
+public struct SessionThought: Codable, Sendable, Hashable {
+    /// Its position among the session's thoughts: acknowledge it by sending it back as `acked_thought`.
+    public var seq: Int
+    /// Its number in the bank: what the agent is shown and names in its reply, and what finds the session again.
+    public var number: Int
+    public var text: String
+    public var source: SessionThoughtSource?
+
+    public init(seq: Int, number: Int, text: String, source: SessionThoughtSource? = nil) {
+        self.seq = seq
+        self.number = number
+        self.text = text
+        self.source = source
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case seq
+        case number
+        case text
+        case source
+    }
+}
+
+/// Where a thought comes from, so the agent can check it before acting on it.
+public struct SessionThoughtSource: Codable, Sendable, Hashable {
+    public var documentId: String
+    /// The source's own sentence closest to the thought, verbatim.
+    public var quote: String
+    public var mentionedAt: String?
+
+    public init(documentId: String, quote: String = "", mentionedAt: String? = nil) {
+        self.documentId = documentId
+        self.quote = quote
+        self.mentionedAt = mentionedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case documentId = "document_id"
+        case quote
+        case mentionedAt = "mentioned_at"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.documentId = try c.decode(String.self, forKey: .documentId)
+        self.quote = try c.decodeIfPresent(String.self, forKey: .quote) ?? ""
+        self.mentionedAt = try c.decodeIfPresent(String.self, forKey: .mentionedAt)
+    }
+}
+
+/// What every session the list matches (not only this page) adds up to.
+public struct SessionTotals: Codable, Sendable, Hashable {
+    /// Thoughts sent to the agent.
+    public var thoughtCount: Int
+    /// How the agent answered them: `used`, `known` (already had it), `all_clear`, `outdated`.
+    public var verdicts: [String: Int]?
+
+    public init(thoughtCount: Int, verdicts: [String: Int]? = nil) {
+        self.thoughtCount = thoughtCount
+        self.verdicts = verdicts
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case thoughtCount = "thought_count"
+        case verdicts
+    }
+}
+
+/// A page of the session's turns, in `seq` order.
+public struct SessionTurnsResponse: Codable, Sendable, Hashable {
+    public var items: [JSONValue]
+    /// More turns follow in the range: read on from the last `seq` + 1.
+    public var more: Bool
+
+    public init(items: [JSONValue], more: Bool) {
+        self.items = items
+        self.more = more
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case more
+    }
+}
+
+/// The session's flags to change; the ones left out stay as they are.
+public struct SessionUpdateRequest: Codable, Sendable, Hashable {
+    public var document: Bool?
+    public var thoughts: Bool?
+    public var dropSavedTurns: Bool?
+    public var indexToolOutput: Bool?
+
+    public init(document: Bool? = nil, thoughts: Bool? = nil, dropSavedTurns: Bool? = nil, indexToolOutput: Bool? = nil) {
+        self.document = document
+        self.thoughts = thoughts
+        self.dropSavedTurns = dropSavedTurns
+        self.indexToolOutput = indexToolOutput
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case document
+        case thoughts
+        case dropSavedTurns = "drop_saved_turns"
+        case indexToolOutput = "index_tool_output"
+    }
+}
+
 /// Request model for showing (or no longer showing) an alias in place of the bank id.
 public struct SetBankAliasPrimaryRequest: Codable, Sendable, Hashable {
     /// True to present the bank under this alias; False to go back to its own id.
@@ -7347,6 +8357,140 @@ public struct TextContentBlock: Codable, Sendable, Hashable {
     }
 }
 
+/// What the agent said a thought did for its work, read from the line it writes about it.
+public struct ThoughtFeedback: Codable, Sendable, Hashable {
+    /// used: it changed the work; known: right and on the work, but the agent already had it; all_clear: it does not apply, or only repeats what th
+    public var verdict: String
+    /// The agent's own words: what it did, or why not
+    public var reason: String
+
+    public init(verdict: String, reason: String = "") {
+        self.verdict = verdict
+        self.reason = reason
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case verdict
+        case reason
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.verdict = try c.decode(String.self, forKey: .verdict)
+        self.reason = try c.decodeIfPresent(String.self, forKey: .reason) ?? ""
+    }
+}
+
+/// A thought as the session keeps it (the ``thought`` column of its moment's row).
+public struct ThoughtLog: Codable, Sendable, Hashable {
+    /// Its position among the session's thoughts, from 1.
+    public var seq: Int
+    /// Its number in the bank.
+    public var number: Int
+    public var text: String
+    /// What it answered: request (a user's request) or work (a batch of the agent's work).
+    public var trigger: String
+    /// The moment the check judged, in short (never code).
+    public var moment: String
+    /// The `seq` of the turn that made the moment it judged.
+    public var turnSeq: Int?
+    /// The `seq` of the moment's first turn: a batch of work spans `from_seq`..`turn_seq`.
+    public var fromSeq: Int?
+    public var memoryIds: [String]
+    public var source: SessionThoughtSource?
+    public var trace: ThoughtTrace?
+    public var createdAt: String
+    /// When it first went back to the client.
+    public var deliveredAt: String?
+    public var feedback: ThoughtFeedback?
+
+    public init(seq: Int, number: Int, text: String, trigger: String, moment: String = "", turnSeq: Int? = nil, fromSeq: Int? = nil, memoryIds: [String], source: SessionThoughtSource? = nil, trace: ThoughtTrace? = nil, createdAt: String, deliveredAt: String? = nil, feedback: ThoughtFeedback? = nil) {
+        self.seq = seq
+        self.number = number
+        self.text = text
+        self.trigger = trigger
+        self.moment = moment
+        self.turnSeq = turnSeq
+        self.fromSeq = fromSeq
+        self.memoryIds = memoryIds
+        self.source = source
+        self.trace = trace
+        self.createdAt = createdAt
+        self.deliveredAt = deliveredAt
+        self.feedback = feedback
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case seq
+        case number
+        case text
+        case trigger
+        case moment
+        case turnSeq = "turn_seq"
+        case fromSeq = "from_seq"
+        case memoryIds = "memory_ids"
+        case source
+        case trace
+        case createdAt = "created_at"
+        case deliveredAt = "delivered_at"
+        case feedback
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.seq = try c.decode(Int.self, forKey: .seq)
+        self.number = try c.decode(Int.self, forKey: .number)
+        self.text = try c.decode(String.self, forKey: .text)
+        self.trigger = try c.decode(String.self, forKey: .trigger)
+        self.moment = try c.decodeIfPresent(String.self, forKey: .moment) ?? ""
+        self.turnSeq = try c.decodeIfPresent(Int.self, forKey: .turnSeq)
+        self.fromSeq = try c.decodeIfPresent(Int.self, forKey: .fromSeq)
+        self.memoryIds = try c.decode([String].self, forKey: .memoryIds)
+        self.source = try c.decodeIfPresent(SessionThoughtSource.self, forKey: .source)
+        self.trace = try c.decodeIfPresent(ThoughtTrace.self, forKey: .trace)
+        self.createdAt = try c.decode(String.self, forKey: .createdAt)
+        self.deliveredAt = try c.decodeIfPresent(String.self, forKey: .deliveredAt)
+        self.feedback = try c.decodeIfPresent(ThoughtFeedback.self, forKey: .feedback)
+    }
+}
+
+/// How the server made a thought, step by step. Kept for thoughts only: they are few.
+public struct ThoughtTrace: Codable, Sendable, Hashable {
+    /// The question reflect was asked.
+    public var question: String
+    /// What reflect was told about the work, as sent (cut at 4000 characters).
+    public var context: String
+    /// Reflect's searches and model calls, in order.
+    public var steps: [TraceStep]
+    /// The memories the thought was written from.
+    public var memories: [TraceMemory]
+    /// What reflect wrote, before the thought went out.
+    public var answer: String
+    /// How well the source sentence matches the thought.
+    public var quoteScore: Double?
+    public var reflectMs: Int
+
+    public init(question: String, context: String, steps: [TraceStep], memories: [TraceMemory], answer: String, quoteScore: Double? = nil, reflectMs: Int) {
+        self.question = question
+        self.context = context
+        self.steps = steps
+        self.memories = memories
+        self.answer = answer
+        self.quoteScore = quoteScore
+        self.reflectMs = reflectMs
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case question
+        case context
+        case steps
+        case memories
+        case answer
+        case quoteScore = "quote_score"
+        case reflectMs = "reflect_ms"
+    }
+}
+
 /// Token usage metrics for LLM calls.
 public struct TokenUsage: Codable, Sendable, Hashable {
     /// Number of input/prompt tokens consumed
@@ -7386,6 +8530,48 @@ public struct TokenUsage: Codable, Sendable, Hashable {
     }
 }
 
+public struct ToolCall: Codable, Sendable, Hashable, Identifiable {
+    /// Matched by the `tool` message that answers it.
+    public var id: String
+    public var type: String
+    public var function: ToolCallFunction
+
+    public init(id: String, type: String = "function", function: ToolCallFunction) {
+        self.id = id
+        self.type = type
+        self.function = function
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case type
+        case function
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.type = try c.decodeIfPresent(String.self, forKey: .type) ?? "function"
+        self.function = try c.decode(ToolCallFunction.self, forKey: .function)
+    }
+}
+
+public struct ToolCallFunction: Codable, Sendable, Hashable {
+    public var name: String
+    /// The tool's arguments: a JSON object, or the JSON string OpenAI sends.
+    public var arguments: JSONValue
+
+    public init(name: String, arguments: JSONValue) {
+        self.name = name
+        self.arguments = arguments
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case arguments
+    }
+}
+
 /// Options for including tool calls in reflect results.
 public struct ToolCallsIncludeOptions: Codable, Sendable, Hashable {
     /// Include tool outputs in the trace. Set to false to only include inputs (smaller payload).
@@ -7402,6 +8588,95 @@ public struct ToolCallsIncludeOptions: Codable, Sendable, Hashable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.output = try c.decodeIfPresent(Bool.self, forKey: .output) ?? true
+    }
+}
+
+public struct ToolTurn: Codable, Sendable, Hashable, Identifiable {
+    /// Its position in the session, from 1.
+    public var seq: Int
+    /// The client's id for the message.
+    public var id: String
+    /// When the server received it.
+    public var at: String
+    /// What was said, or the tool's output.
+    public var content: String
+    public var role: String
+    /// The call it answers.
+    public var toolCallId: String
+    public var isError: Bool
+
+    public init(seq: Int, id: String, at: String, content: String = "", role: String, toolCallId: String = "", isError: Bool = false) {
+        self.seq = seq
+        self.id = id
+        self.at = at
+        self.content = content
+        self.role = role
+        self.toolCallId = toolCallId
+        self.isError = isError
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case seq
+        case id
+        case at
+        case content
+        case role
+        case toolCallId = "tool_call_id"
+        case isError = "is_error"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.seq = try c.decode(Int.self, forKey: .seq)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.at = try c.decode(String.self, forKey: .at)
+        self.content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        self.role = try c.decode(String.self, forKey: .role)
+        self.toolCallId = try c.decodeIfPresent(String.self, forKey: .toolCallId) ?? ""
+        self.isError = try c.decodeIfPresent(Bool.self, forKey: .isError) ?? false
+    }
+}
+
+public struct TraceMemory: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var text: String
+
+    public init(id: String, text: String) {
+        self.id = id
+        self.text = text
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case text
+    }
+}
+
+/// One step reflect took for the check: a search it ran, or a model call and what it decided.
+public struct TraceStep: Codable, Sendable, Hashable {
+    /// search, or the model call's scope (e.g. round_query, final).
+    public var kind: String
+    public var ms: Int
+    /// For a search: its query and how many memories it found.
+    public var detail: String
+
+    public init(kind: String, ms: Int, detail: String = "") {
+        self.kind = kind
+        self.ms = ms
+        self.detail = detail
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind
+        case ms
+        case detail
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.kind = try c.decode(String.self, forKey: .kind)
+        self.ms = try c.decode(Int.self, forKey: .ms)
+        self.detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
     }
 }
 
@@ -7643,6 +8918,43 @@ public struct UpdateWebhookRequest: Codable, Sendable, Hashable {
         case eventTypes = "event_types"
         case enabled
         case httpConfig = "http_config"
+    }
+}
+
+public struct UserTurn: Codable, Sendable, Hashable, Identifiable {
+    /// Its position in the session, from 1.
+    public var seq: Int
+    /// The client's id for the message.
+    public var id: String
+    /// When the server received it.
+    public var at: String
+    /// What was said, or the tool's output.
+    public var content: String
+    public var role: String
+
+    public init(seq: Int, id: String, at: String, content: String = "", role: String) {
+        self.seq = seq
+        self.id = id
+        self.at = at
+        self.content = content
+        self.role = role
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case seq
+        case id
+        case at
+        case content
+        case role
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.seq = try c.decode(Int.self, forKey: .seq)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.at = try c.decode(String.self, forKey: .at)
+        self.content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        self.role = try c.decode(String.self, forKey: .role)
     }
 }
 

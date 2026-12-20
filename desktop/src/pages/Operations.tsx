@@ -40,6 +40,7 @@ export default function Operations({
     batch_retain: t('Extraction par lot', 'Batch extraction'),
     consolidation: t('Consolidation', 'Consolidation'),
     refresh_mental_model: t('Régénération des connaissances', 'Knowledge regeneration'),
+    delete_documents: t('Suppression de documents', 'Document deletion'),
     reprocess_document: t('Retraitement', 'Reprocessing'),
     file_convert_retain: t('Conversion et extraction', 'Conversion and extraction'),
     webhook_delivery: t('Envoi de webhook', 'Webhook delivery'),
