@@ -9,16 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  FileText,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { AlertCircle, ArrowUpRight, FileText, X, type LucideIcon } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { nativeRequest } from './transport';
@@ -315,23 +306,21 @@ export function Empty({
   );
 }
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }) {
   return (
     <div className="page-header">
       <div>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
-      <div className="header-actions">{actions}</div>
+      {actions && <div className="header-actions">{actions}</div>}
     </div>
   );
 }
@@ -373,6 +362,7 @@ export function Metric({
     <>
       <div className="metric-top">
         <span>{label}</span>
+        <Icon size={17} strokeWidth={1.7} className={`metric-icon ${tone}`} aria-hidden="true" />
       </div>
       <strong>{value}</strong>
       {note && <p>{note}</p>}
@@ -386,23 +376,34 @@ export function Metric({
     <article className="metric">{content}</article>
   );
 }
-export function Tabs({
+export function Tabs<T extends string = string>({
   value,
   onChange,
   items,
+  label,
+  workspace = false,
 }: {
   value: string;
-  onChange: (s: string) => void;
-  items: { id: string; label: string; count?: number }[];
+  onChange: (s: T) => void;
+  items: { id: T; label: string; count?: number }[];
+  label?: string;
+  workspace?: boolean;
 }) {
   const list = useRef<HTMLDivElement>(null);
   useSlidingIndicator(list, 'button.active');
   return (
-    <div className="tabs" role="tablist" ref={list}>
+    <div
+      className={workspace ? 'tabs workspace-tabs' : 'tabs'}
+      role="tablist"
+      aria-label={label}
+      ref={list}
+    >
       {items.map((item, index) => (
         <button
           type="button"
           key={item.id}
+          id={workspace ? `view-tab-${item.id}` : undefined}
+          aria-controls={workspace && value === item.id ? `view-panel-${item.id}` : undefined}
           role="tab"
           aria-selected={value === item.id}
           tabIndex={value === item.id ? 0 : -1}
@@ -642,36 +643,6 @@ export function Loading() {
     <div className="loading-state" role="status">
       <Logo busy />
       <span>{tr('Chargement de votre mémoire…', 'Loading your memory…')}</span>
-    </div>
-  );
-}
-export function Success({ children }: { children: ReactNode }) {
-  return (
-    <div className="notice success">
-      <CheckCircle2 size={17} />
-      {children}
-    </div>
-  );
-}
-export function Step({
-  number: n,
-  title,
-  text,
-  active = false,
-}: {
-  number: number;
-  title: string;
-  text: string;
-  active?: boolean;
-}) {
-  return (
-    <div className={`pipeline-step ${active ? 'active' : ''}`}>
-      <span>{active ? <Check size={14} /> : n}</span>
-      <div>
-        <strong>{title}</strong>
-        <p>{text}</p>
-      </div>
-      <ChevronRight size={14} />
     </div>
   );
 }

@@ -12,15 +12,22 @@ public enum ServerSettingsCatalog {
         public var account: LLMAccount? { LLMAccount(rawValue: id) }
     }
 
-    /// Choix usuels, complétés par les fournisseurs déjà configurés.
+    /// Choix usuels, complétés par les fournisseurs déjà configurés. Ordre du menu : groupé par famille,
+    /// les comptes de ce Mac d'abord (session du client officiel, sans clé), puis la connexion ChatGPT
+    /// du serveur, les API cloud et les serveurs locaux. `openai-codex` (session Codex de ce Mac) et
+    /// `chatgpt` (connexion du serveur, 1.1.0) sont deux fournisseurs distincts : ne pas les fusionner.
     public static let suggestedProviders: [Provider] = [
+        // Comptes de ce Mac : la session du client officiel, sans clé d'API.
         Provider(id: "claude-code", title: "Claude Code"),
-        Provider(id: "anthropic", title: "Anthropic API"),
-        Provider(id: "openai-codex", title: "ChatGPT / Codex"),
-        Provider(id: "chatgpt", title: "ChatGPT (connexion du serveur, 1.1.0)"),
+        Provider(id: "openai-codex", title: "ChatGPT / Codex (ce Mac)"),
         Provider(id: "antigravity", title: "Antigravity"),
-        Provider(id: "gemini", title: "Gemini"),
+        // Connexion ChatGPT du serveur (1.1.0), distincte de la session Codex de ce Mac.
+        Provider(id: "chatgpt", title: "ChatGPT (connexion du serveur, 1.1.0)"),
+        // API cloud, avec clé d'API.
+        Provider(id: "anthropic", title: "Anthropic API"),
         Provider(id: "openai", title: "OpenAI API"),
+        Provider(id: "gemini", title: "Gemini"),
+        // Serveurs locaux, sans clé.
         Provider(id: "ollama", title: "Ollama"),
         Provider(id: "lmstudio", title: "LM Studio"),
     ]
@@ -105,9 +112,9 @@ public enum ServerSettingsCatalog {
                     name: "HINDSIGHT_API_CONSOLIDATION_MAX_OUTAGE_RETRIES", label: "Reprises après une panne du fournisseur",
                     help: "Passes qu'une panne du fournisseur (service indisponible, quota) peut interrompre sur un même fait avant qu'il soit marqué en échec ; défaut 5, minimum 1. Serveur 1.3.1"),
             ], fallback: "default", caution: nil),
-        Role(id: "reflect", title: "Réponses", help: "LLM qui rédige les réponses à partir de la mémoire.",
+        Role(id: "reflect", title: "Reflect", help: "LLM qui rédige les réponses à partir de la mémoire.",
             fields: llmFields("REFLECT_LLM_"), fallback: "default", caution: nil),
-        Role(id: "mental_model", title: "Connaissances", help: "LLM qui régénère les connaissances (pages de connaissance et modèles mentaux).",
+        Role(id: "mental_model", title: "Pages", help: "LLM qui régénère les connaissances (pages de connaissance et modèles mentaux).",
             fields: llmFields("MENTAL_MODEL_REFRESH_LLM_"), fallback: "reflect", caution: nil),
         Role(id: "vlm", title: "Vision (VLM)", help: "Modèle qui décrit les images des documents.",
             fields: llmFields("VLM_").filter { field in
@@ -129,27 +136,27 @@ public enum ServerSettingsCatalog {
                 Field(name: "HINDSIGHT_API_DECISION_MODEL_TIMEOUT", label: "Timeout (s)", help: "Défaut 60"),
                 Field(name: "HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS", label: "Jetons max par requête", help: "Défaut 26 000 (hindsight : 54 000)"),
                 Field(
-                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER", label: "Recherche : fournisseur",
+                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER", label: "Recall : fournisseur",
                     help: "Vide = fournisseur global (sauf hindsight avant 1.3.3). Choisissez none pour conserver le classement dédié."),
                 Field(
-                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PRUNE", label: "Recherche : écarter les faits inutiles",
+                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_PRUNE", label: "Recall : écarter les faits inutiles",
                     help: "true / false (défaut) ; sans requête de plus. Serveur 1.2.0"),
                 Field(
-                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_DEDUP", label: "Recherche : retirer les doublons",
+                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_DEDUP", label: "Recall : retirer les doublons",
                     help: "true / false (défaut) ; une requête de plus par recherche. Serveur 1.2.0"),
                 Field(
-                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK", label: "Recherche : se replier sur le reranker",
+                    name: "HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK", label: "Recall : se replier sur le reranker",
                     help: "false (défaut) : si le modèle de décision ne répond pas, la recherche qu'il classe échoue ; true : elle est classée par le reranker, avec une réponse moins bonne. Serveur 1.3.0"),
             ] + ["RECALL", "REFLECT", "CONSOLIDATION"].flatMap { operation in
-                // Noms des fonctions tels que l'app les affiche partout (Recherche, Réponses, Consolidation).
-                let name = ["RECALL": "Recherche", "REFLECT": "Réponses"][operation] ?? "Consolidation"
+                // Noms des fonctions tels que l'app les affiche partout (Recall, Reflect, Consolidation).
+                let name = ["RECALL": "Recall", "REFLECT": "Reflect"][operation] ?? "Consolidation"
                 return (operation == "RECALL" ? [] : [Field(name: "HINDSIGHT_API_\(operation)_DECISION_MODEL_PROVIDER", label: "\(name) : fournisseur", help: "Vide = héritage global ; none = désactivé")]) + [
                     Field(name: "HINDSIGHT_API_\(operation)_DECISION_MODEL_MODEL", label: "\(name) : modèle", help: "Modèle propre à cette opération"),
                     Field(name: "HINDSIGHT_API_\(operation)_DECISION_MODEL_BASE_URL", label: "\(name) : URL", help: "URL propre à cette opération"),
                     Field(name: "HINDSIGHT_API_\(operation)_DECISION_MODEL_API_KEY", label: "\(name) : clé", help: "Clé propre à cette opération, masquée"),
                 ]
             } + [
-                Field(name: "HINDSIGHT_API_REFLECT_USE_DECISION_MODEL", label: "Réponses : utiliser la décision", help: "true (défaut) / false ; une banque peut remplacer ce réglage"),
+                Field(name: "HINDSIGHT_API_REFLECT_USE_DECISION_MODEL", label: "Reflect : utiliser la décision", help: "true (défaut) / false ; une banque peut remplacer ce réglage"),
                 Field(name: "HINDSIGHT_API_CONSOLIDATION_USE_DECISION_MODEL", label: "Consolidation : utiliser la décision", help: "true (défaut) / false"),
                 Field(name: "HINDSIGHT_API_MENTAL_MODEL_REFRESH_USE_DECISION_MODEL", label: "Pages de connaissance : décision pendant la régénération", help: "true (défaut) / false ; parcours de repli"),
                 Field(name: "HINDSIGHT_API_MENTAL_MODEL_DELTA_USE_DECISION_MODEL", label: "Pages de connaissance : filtrage des nouveaux faits", help: "true (défaut) / false ; régénération incrémentale"),

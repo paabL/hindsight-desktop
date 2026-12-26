@@ -113,12 +113,12 @@ final class DesktopBridge {
     var decisionTask: Task<Void, Never>?
     var accountCheck: Task<Void, Never>?
     /// Réponse rédigée (reflect) : souvent plus d'une minute. Elle tourne hors du fil des commandes pour que la
-    /// confirmation se ferme aussitôt et que la fenêtre reste utilisable ; Recherche suit son avancement.
+    /// confirmation se ferme aussitôt et que la fenêtre reste utilisable ; Reflect suit son avancement.
     var reflectTask: Task<Void, Never>?
     var reflectRequestID: UUID?
     var reflectStartedAt: Date?
     weak var reflectSearch: SearchViewModel?
-    /// Une réponse est arrivée et n'a pas encore été vue dans Recherche : la fenêtre le signale ailleurs.
+    /// Une réponse est arrivée et n'a pas encore été vue dans Reflect : la fenêtre le signale ailleurs.
     var reflectReady = false
     var sourcesTask: Task<Void, Never>?
     var sourcesGeneration = UUID()
@@ -192,6 +192,7 @@ final class DesktopBridge {
             clearConfirmations()
             accountCheck?.cancel(); accountCheck = nil
             guard await app.applyServerURL(str("url")) else { throw BridgeFailure(app.serverURLNotice ?? "Adresse invalide.") }
+            reflectTask?.cancel(); reflectReady = false
             await connected()
         case "updates.check":
             if updater.isWorking || updateTask != nil { break }
@@ -306,10 +307,11 @@ final class DesktopBridge {
             NSWorkspace.shared.open(url)
         case "search":
             let s = try session()
-            let search = s.search
+            let mode = SearchViewModel.Mode(rawValue: str("mode", "recall")) ?? .recall
+            let search = mode == .reflect ? s.reflection : s.search
             if reflectTask != nil { throw BridgeFailure("Une réponse est en cours de rédaction ; annulez-la pour lancer une autre recherche.") }
             search.query = str("query")
-            search.mode = SearchViewModel.Mode(rawValue: str("mode", "recall")) ?? .recall
+            search.mode = mode
             search.budget = str("budget", "mid")
             search.prune = p["prune"] as? Bool
             search.dedup = p["dedup"] as? Bool
@@ -371,7 +373,10 @@ final class DesktopBridge {
             let admin = try session().admin
             await admin.loadMentalModel(str("id"))
             return ["model": wire(admin.mentalModelDetail.value), "error": wire(admin.mentalModelDetail.errorMessage)]
-        case "model.create": (try session()).admin.requestCreateMentalModel(name: str("name"), sourceQuery: str("query"), tags: strings("tags"))
+        case "model.create", "page.create":
+            let admin = try session().admin
+            guard command != "page.create" || admin.pagesAPI else { throw BridgeFailure("Hindsight 1.3.0 requis.") }
+            admin.requestCreateMentalModel(name: str("name"), sourceQuery: str("query"), tags: strings("tags"), page: command == "page.create")
         case "model.update":
             // La liste ne porte pas la question : la modification part de la page complète, relue au besoin.
             let admin = try session().admin
@@ -480,6 +485,13 @@ final class DesktopBridge {
         case "admin.deleteBank": (try session()).admin.requestDeleteBank()
         case "audit.enable": (try session()).audit.requestEnableAudit()
         case "audit.disable": (try session()).audit.requestDisableAudit()
+        case "entities.more": await (try session()).loadEntities(more: true)
+        case "entity.open":
+            let s = try session(), id = str("id")
+            guard s.entities.contains(where: { $0.id == id }) else { throw BridgeFailure("Entité inconnue ; rechargez les filtres.") }
+            let offset = max(0, p["offset"] as? Int ?? 0)
+            let page = try await s.client.listMemories(s.bank, MemoryListQuery(entityID: id, limit: 50, offset: offset))
+            return ["facts": wire(page.items.map(FactHit.init)), "total": page.total]
         case "graph.select":
             let graph = (try session()).graph
             guard graph.index(of: str("id")) != nil else { throw BridgeFailure("Ce nœud ne fait pas partie du graphe chargé.") }
@@ -598,12 +610,12 @@ final class DesktopBridge {
             if backgroundUpdate { updateTask = Task { @MainActor in await request.perform(); self.updateTask = nil } }
             else if backgroundDecision { decisionTask = Task { @MainActor in await request.perform(); self.decisionTask = nil } }
             else if backgroundReflect {
-                let search = app.session?.search
+                let search = app.session?.reflection
                 reflectSearch = search
                 reflectStartedAt = Date(); reflectReady = false
                 reflectTask = Task { @MainActor in
                     await request.perform()
-                    self.reflectReady = !Task.isCancelled && search?.answer != nil
+                    self.reflectReady = !Task.isCancelled && search === self.app.session?.reflection && search?.answer != nil
                     self.reflectTask = nil; self.reflectStartedAt = nil; self.reflectSearch = nil
                 }
             }
@@ -732,14 +744,14 @@ final class DesktopBridge {
             return
         }
         if name == "settings" { return }
-        // Réglages › Banque sans banque : la page ne propose que la création, rien à charger.
+        // Général sans banque : la page ne propose que la création, rien à charger.
         if name == "admin", app.session == nil { return }
         let s = try session()
         switch name {
         // « Actualiser la vue » demande au serveur de recalculer ses statistiques (liens, répartition).
         case "dashboard": await s.dashboard.reload(refreshStats: p["explicit"] as? Bool == true)
-        case "models": await s.admin.reload()
-        case "admin": await s.admin.reload(withTotals: true)
+        case "models": await s.admin.reloadPages()
+        case "admin": await s.admin.reloadGeneral()
         case "documents":
             s.documents.query = p["query"] as? String ?? ""
             s.documents.selectedTags = p["tags"] as? [String] ?? []
@@ -783,8 +795,9 @@ final class DesktopBridge {
             }
             await s.consolidation.reload(silently: p["polling"] as? Bool == true)
         case "memory": await s.memoryDesign.reload()
+        case "entities": await s.loadEntities()
+        case "reflect": reflectReady = false
         case "search":
-            reflectReady = false
             await s.catalog.loadIfNeeded()
             if searchStale, p["polling"] as? Bool != true {
                 searchStale = false
@@ -825,7 +838,7 @@ final class DesktopBridge {
             "app": ["connected": connected, "connectionError": wire(error), "serverURLNotice": wire(app.serverURLNotice), "serverURL": app.serverURL.absoluteString,
                     "version": wire(app.connection.version), "banks": wire(app.banks), "bank": wire(app.selectedBankID),
                     "folder": wire(openFolder?.catalog == true ? app.memoryFolder.repository?.path : nil), "pause": pauseSnapshot(),
-                    // Mode consultation (en-tête `X-Hindsight-Mode`) : lu avec la Vue d'ensemble ou Traitements, dit partout.
+                    // Mode consultation (en-tête `X-Hindsight-Mode`) : lu dans Accueil ou Opérations, dit partout.
                     "consultationOnly": app.session.map { $0.operations.consultationOnly || $0.consolidation.consultationOnly || $0.dashboard.snapshot?.consultationOnly == true } ?? false],
             "serviceBusy": serviceTask != nil || app.service.isBusy,
             "answering": reflectTask != nil, "answerReady": reflectReady,
@@ -950,9 +963,9 @@ final class DesktopBridge {
             return data
         case "dashboard":
             return ["snapshot": wire(s?.dashboard.snapshot), "insights": wire(s?.dashboard.insights ?? []), "error": wire(s?.dashboard.state.errorMessage), "partialErrors": wire(s?.dashboard.partialErrors ?? [])]
-        case "models", "admin":
+        case "models":
             return ["refreshBatch": wire(progress), "batchRunning": batch.isRunning,
-                    "models": wire(s?.admin.mentalModels.value ?? []), "directives": wire(s?.admin.directives.value ?? []),
+                    "models": wire(s?.admin.mentalModels.value ?? []), "pagesAPI": s?.admin.pagesAPI ?? false,
                     "refreshing": (s?.admin.refreshingIDs).map { Array($0).sorted() } ?? [],
                     "refreshSubmissionErrors": s?.admin.refreshSubmissionErrors.mapValues { SecretMasker.mask($0) } ?? [:],
                     "refreshBlocked": wire(batch.isRunning && progress == nil
@@ -960,19 +973,31 @@ final class DesktopBridge {
                         : s.flatMap { app.pause.blockReason($0.bank) }),
                     // Page ouverte, relue après une modification : la fenêtre affiche son nom et sa question à jour.
                     "openModel": wire(s?.admin.mentalModelDetail.value),
-                    "config": wire(s?.admin.config.value), "error": wire(s?.admin.config.errorMessage),
-                    "modelError": wire(s?.admin.mentalModels.errorMessage), "templateDryRun": wire(s?.admin.templateDryRun),
+                    "modelError": wire(s?.admin.mentalModels.errorMessage)]
+        case "admin":
+            return ["directives": wire(s?.admin.directives.value ?? []),
+                    "config": wire(s?.admin.config.value), "error": wire(s?.admin.config.errorMessage ?? s?.admin.directives.errorMessage),
+                    "templateDryRun": wire(s?.admin.templateDryRun),
                     "configWritable": s?.admin.configWritable ?? true,
                     "factTotal": wire(s?.admin.factTotal), "observationTotal": wire(s?.admin.observationTotal)]
-        case "search":
-            // Réponse en cours pour la banque affichée : la page montre l'attente, sa durée et un bouton Annuler.
-            let answering = reflectTask != nil && reflectSearch != nil && reflectSearch === s?.search
-            return ["hits": wire(s?.search.hits ?? []), "answer": wire(s?.search.answer), "total": s?.search.total ?? 0,
-                    "canLoadMore": s?.search.canLoadMore ?? false, "error": wire(s?.search.state.errorMessage),
+        case "entities":
+            return ["items": wire(s?.entities ?? []), "total": s?.entityTotal ?? 0,
+                    "canLoadMore": s?.hasMoreEntities ?? false, "error": wire(s?.entityError)]
+        case "search", "reflect":
+            let reflection = section == "reflect"
+            let search = reflection ? s?.reflection : s?.search
+            let answering = reflectTask != nil && reflectSearch != nil && reflectSearch === s?.reflection
+            let filter = search?.resultFilter
+            return ["hits": wire(search?.hits ?? []), "answer": wire(search?.answer), "total": search?.total ?? 0,
+                    "resultQuery": wire(search?.resultQuery), "resultMode": wire(search?.resultMode?.rawValue),
+                    "filter": ["tags": wire(filter?.tags), "task": wire(filter?.task), "type": wire(filter?.types.first),
+                               "entity": wire(filter?.entity?.id), "start": wire(filter?.start), "end": wire(filter?.end)],
+                    "budget": wire(search?.resultBudget), "prune": wire(search?.resultPrune), "dedup": wire(search?.resultDedup),
+                    "canLoadMore": search?.canLoadMore ?? false, "error": wire(search?.state.errorMessage),
                     "answering": answering, "answeringSince": wire(answering ? reflectStartedAt.map(HSDate.format) : nil),
-                    "answeringQuery": wire(answering ? s?.search.query : nil),
-                    "entities": wire(s?.catalog.entities ?? []), "tags": wire(s?.catalog.plainTags ?? []), "tasks": wire(s?.catalog.tasks ?? []),
-                    "serverIs120": s?.search.serverIs120 ?? false]
+                    "answeringQuery": wire(answering ? s?.reflection.query : nil),
+                    "entities": wire(reflection ? [] : s?.catalog.entities ?? []),
+                    "serverIs120": search?.serverIs120 ?? false]
         case "documents":
             return s.map(documentsData) ?? [:]
         case "operations":
@@ -983,7 +1008,7 @@ final class DesktopBridge {
                     "canLoadMore": s?.operations.canLoadMore ?? false, "error": wire(s?.operations.state.errorMessage),
                     "consultationOnly": s?.operations.consultationOnly ?? false,
                     // « Exécuter maintenant » n'est proposé que là où le moteur l'accepte (serveur 1.1, prochaine tentative à venir).
-                    // La consolidation (état, lancement, changements) a sa vue : Mémoire › Consolidation.
+                    // La consolidation (état, lancement, changements) a sa vue : Souvenirs › Consolidation.
                     "runNowIDs": s.map { s in s.operations.rows.filter { s.operations.canRunNow($0) }.map(\.id) } ?? []]
         case "consolidation":
             let c = s?.consolidation

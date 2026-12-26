@@ -8,18 +8,18 @@ public enum AppSection: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .sources: return "Dossier mémoire"
-        case .dashboard: return "Vue d'ensemble"
-        case .memory: return "Structure"
-        case .mentalModels: return "Connaissances"
-        case .documents: return "Documents en mémoire"
+        case .sources: return "Documents"
+        case .dashboard: return "Accueil"
+        case .memory: return "Configuration"
+        case .mentalModels: return "Pages"
+        case .documents: return "Documents"
         case .consumption: return "Consommation"
         case .operations: return "Opérations"
-        case .search: return "Recherche"
+        case .search: return "Recall"
         case .timeline: return "Chronologie"
         case .graph: return "Graphe"
-        case .audit: return "Activité"
-        case .admin: return "Administration"
+        case .audit: return "Journaux"
+        case .admin: return "Général"
         case .server: return "Serveur"
         }
     }

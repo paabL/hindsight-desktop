@@ -93,9 +93,9 @@ final class AccountCredentialsTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file) }
         vm.selectProvider("claude-code", forRole: "default")
         XCTAssertNil(vm.draft!.value(p + "LLM_API_KEY"))
-        // Connaissances suit Réponses (Gemini) : une seule clé perdue, un seul message pour les deux usages.
+        // Pages suit Reflect (Gemini) : une seule clé perdue, un seul message pour les deux usages.
         XCTAssertEqual(vm.configurationProblems, [
-            "Réponses et Connaissances n'auraient plus de clé d'API : elle venait de « LLM par défaut ». Donnez-leur une clé dans leurs réglages, ou choisissez un fournisseur à compte.",
+            "Reflect et Pages n'auraient plus de clé d'API : elle venait de « LLM par défaut ». Donnez-leur une clé dans leurs réglages, ou choisissez un fournisseur à compte.",
         ])
     }
 
@@ -122,7 +122,7 @@ final class AccountCredentialsTests: XCTestCase {
         """)
         defer { try? FileManager.default.removeItem(at: file) }
         XCTAssertEqual(vm.configurationProblems, [
-            "LLM par défaut utilise Claude Code avec sa propre clé d'API, que reçoivent aussi Extraction des faits, Consolidation, Réponses et Connaissances : Claude Code la prendrait pour un jeton de connexion et chaque appel échouerait (erreur 401). Retirez cette clé dans ses réglages ; sans clé, Claude Code utilise la session de ce Mac.",
+            "LLM par défaut utilise Claude Code avec sa propre clé d'API, que reçoivent aussi Extraction des faits, Consolidation, Reflect et Pages : Claude Code la prendrait pour un jeton de connexion et chaque appel échouerait (erreur 401). Retirez cette clé dans ses réglages ; sans clé, Claude Code utilise la session de ce Mac.",
         ])
         // Une référence à l'environnement peut désigner un jeton : ni blocage, ni avertissement.
         vm.setValue(p + "LLM_API_KEY", nil)

@@ -194,7 +194,7 @@ final class ConsolidationViewModelTests: XCTestCase {
         XCTAssertEqual(sources.first?.context, "notes")
     }
 
-    // MARK: Actions (déplacées de Traitements)
+    // MARK: Actions (déplacées des opérations)
 
     func testDecliningConfirmationSendsNothing() async {
         let t = MockTransport()

@@ -10,38 +10,39 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Activity,
-  History,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
-  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
-  Combine,
-  Command,
-  Cpu,
   Database,
   Eye,
-  FileText,
-  Gauge,
-  GitBranch,
-  Layers3,
-  LayoutDashboard,
-  ListTodo,
   LoaderCircle,
   Moon,
-  Network,
-  Plus,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Search,
-  Server,
   Settings2,
   Sun,
   X,
 } from 'lucide-react';
+import {
+  bankViews,
+  globalViews,
+  groupFor,
+  groupLabel,
+  ids,
+  matchesView,
+  navGroup,
+  normalize,
+  routeFromHash,
+  viewLabel,
+  views,
+  type NavigationGroup,
+  type View,
+} from './navigation';
+import { serverName } from './menu-model';
 import type { PageProps, Row, Section, Snapshot } from './types';
 import { version as appVersion } from '../package.json';
 import { useI18n, translate as tr, type Language } from './i18n';
@@ -50,7 +51,7 @@ import { nativeRequest, host } from './transport';
 import { exampleRequest } from './demo';
 import { startExampleContent } from './demo-en';
 import {
-  Badge,
+  Tabs,
   Button,
   CardHeader,
   Empty,
@@ -62,7 +63,6 @@ import {
   PageHeader,
   bankLabel,
   number,
-  shortName,
   useSlidingIndicator,
 } from './ui';
 import Sources from './pages/Sources';
@@ -87,94 +87,9 @@ const ServerSettings = lazy(() =>
 const ModelChoices = lazy(() => import('./pages/ModelChoices'));
 const Consolidation = lazy(() => import('./pages/Consolidation'));
 
-// Vues de la banque choisie, puis, sous un trait, ce qui vaut pour tout le serveur (⌘1…7 dans cet ordre).
-const basePrimary = [
-  { id: 'dashboard', label: 'Vue d’ensemble', english: 'Overview', icon: LayoutDashboard },
-  { id: 'facts', label: 'Mémoire', english: 'Memory', icon: Layers3 },
-  { id: 'models', label: 'Connaissances', english: 'Knowledge', icon: BookOpen },
-  { id: 'search', label: 'Recherche', icon: Search },
-  { id: 'sources', label: 'Documents', english: 'Documents', icon: FileText },
-  { id: 'operations', label: 'Activité', english: 'Activity', icon: Activity },
-  { id: 'model-settings', label: 'Modèles', english: 'Models', icon: Cpu },
-] as const;
-const generalViews: readonly Section[] = ['model-settings'];
-const baseSections = [
-  { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
-  { id: 'facts', label: 'Faits', icon: Layers3 },
-  { id: 'models', label: 'Connaissances', icon: BookOpen },
-  { id: 'search', label: 'Recherche', icon: Search },
-  { id: 'sources', label: 'Documents', icon: FileText },
-  { id: 'consolidation', label: 'Consolidation', icon: Combine },
-  { id: 'operations', label: 'Traitements', icon: ListTodo },
-  { id: 'impact', label: 'Impact', icon: History },
-  { id: 'consumption', label: 'Consommation', icon: BarChart3 },
-  { id: 'audit', label: 'Journaux', icon: Activity },
-  { id: 'timeline', label: 'Chronologie', icon: GitBranch },
-  { id: 'graph', label: 'Graphe', icon: Network },
-  { id: 'server', label: 'Serveur', icon: Server },
-  { id: 'model-settings', label: 'Modèles', icon: Cpu },
-  { id: 'admin', label: 'Banque', icon: Database },
-  { id: 'memory', label: 'Comportement de la mémoire', icon: Layers3 },
-  { id: 'settings', label: 'Application', icon: Settings2 },
-] as const;
-const englishLabels: Record<Section, string> = {
-  sources: 'Documents',
-  facts: 'Facts',
-  models: 'Knowledge',
-  'model-settings': 'Models',
-  search: 'Search',
-  impact: 'Impact',
-  consumption: 'Usage',
-  documents: 'Documents',
-  consolidation: 'Consolidation',
-  dashboard: 'Overview',
-  memory: 'Memory behavior',
-  operations: 'Processing',
-  audit: 'Logs',
-  timeline: 'Timeline',
-  graph: 'Graph',
-  server: 'Server',
-  admin: 'Memory bank',
-  settings: 'Application',
-};
-type NavigationGroup =
-  | 'overview'
-  | 'memory'
-  | 'knowledge'
-  | 'search'
-  | 'sources'
-  | 'activity'
-  | 'settings'
-  | 'model-settings';
-const viewGroups: Partial<
-  Record<NavigationGroup, { label: string; english: string; views: readonly Section[] }>
-> = {
-  memory: {
-    label: 'Vues de la mémoire',
-    english: 'Memory views',
-    views: ['facts', 'consolidation', 'timeline', 'graph'],
-  },
-  activity: {
-    label: 'Vues de l’activité',
-    english: 'Activity views',
-    views: ['operations', 'impact', 'consumption', 'audit'],
-  },
-  settings: {
-    label: 'Vues des réglages',
-    english: 'Settings views',
-    views: ['settings', 'admin', 'memory', 'server'],
-  },
-};
-function groupFor(section: Section): NavigationGroup {
-  if (['facts', 'consolidation', 'timeline', 'graph'].includes(section)) return 'memory';
-  if (section === 'sources' || section === 'documents') return 'sources';
-  if (['operations', 'impact', 'consumption', 'audit'].includes(section)) return 'activity';
-  if (['settings', 'admin', 'memory', 'server'].includes(section)) return 'settings';
-  if (section === 'models') return 'knowledge';
-  if (section === 'model-settings') return 'model-settings';
-  if (section === 'search') return 'search';
-  return 'overview';
-}
+const Entities = lazy(() => import('./pages/Entities'));
+const sidebarKey = 'hindsight-sidebar-collapsed';
+
 const initial: Snapshot = {
   app: { connected: false, serverURL: 'http://127.0.0.1:8888', banks: [], bank: null },
   section: 'dashboard',
@@ -182,15 +97,6 @@ const initial: Snapshot = {
   confirmations: [],
   messages: [],
 };
-function initialRoute(): Section {
-  const id = location.hash.slice(1);
-  // Ancien lien « Dossiers suivis » : les dossiers de la banque sont désormais dans Documents.
-  if (id === 'coverage') return 'sources';
-  // Les documents de la banque et les dossiers qui les fournissent ont une seule page : Documents.
-  if (id === 'documents') return 'sources';
-  return baseSections.some((s) => s.id === id) ? (id as Section) : 'dashboard';
-}
-
 class PageBoundary extends Component<{ children: ReactNode }, { error: boolean }> {
   state = { error: false };
   static getDerivedStateFromError() {
@@ -210,56 +116,6 @@ class PageBoundary extends Component<{ children: ReactNode }, { error: boolean }
       this.props.children
     );
   }
-}
-
-/** Onglets des vues d'un groupe : un sélecteur segmenté dont la pastille glisse d'une vue à l'autre. */
-function ViewTabs({
-  label,
-  views,
-  route,
-  names,
-  navigate,
-}: {
-  label: string;
-  views: readonly Section[];
-  route: Section;
-  names: (id: Section) => string | undefined;
-  navigate: (id: Section) => void;
-}) {
-  const list = useRef<HTMLDivElement>(null);
-  useSlidingIndicator(list, 'button.active');
-  return (
-    <div className="tabs workspace-tabs" role="tablist" aria-label={label} ref={list}>
-      {views.map((id, index, items) => (
-        <button
-          key={id}
-          id={`view-tab-${id}`}
-          type="button"
-          role="tab"
-          aria-selected={route === id}
-          aria-controls={`view-panel-${id}`}
-          tabIndex={route === id ? 0 : -1}
-          className={route === id ? 'active' : ''}
-          onClick={() => navigate(id)}
-          onKeyDown={(event) => {
-            let next = index;
-            if (event.key === 'ArrowRight') next = (index + 1) % items.length;
-            else if (event.key === 'ArrowLeft') next = (index - 1 + items.length) % items.length;
-            else if (event.key === 'Home') next = 0;
-            else if (event.key === 'End') next = items.length - 1;
-            else return;
-            event.preventDefault();
-            navigate(items[next]);
-            requestAnimationFrame(() =>
-              document.getElementById(`view-tab-${items[next]}`)?.focus(),
-            );
-          }}
-        >
-          {names(id)}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 const toastTime = 9500;
@@ -317,13 +173,11 @@ function turnOnce(button: HTMLElement) {
 
 export default function App() {
   const { t } = useI18n();
-  const localize = <T extends { id: Section; label: string; english?: string }>(item: T) => ({
-    ...item,
-    label: t(item.label, item.english || englishLabels[item.id]),
-  });
-  const primary = basePrimary.map(localize);
-  const sections = baseSections.map(localize);
-  const [route, setRoute] = useState<Section>(initialRoute);
+  const [route, setRoute] = useState<View>(routeFromHash);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(sidebarKey) === '1');
+  const bankButton = useRef<HTMLButtonElement>(null);
+  const bankPanel = useRef<HTMLDivElement>(null);
+  const pageScroll = useRef<HTMLDivElement>(null);
   const routeRef = useRef(route);
   routeRef.current = route;
   const [rawSnapshot, setSnapshot] = useState<Snapshot>(initial);
@@ -333,10 +187,9 @@ export default function App() {
   demoRef.current = demo;
   const [ready, setReady] = useState(false);
   const [busyCount, setBusyCount] = useState(0);
-  const [lastViews, setLastViews] = useState<Partial<Record<NavigationGroup, Section>>>(() => {
-    const section = initialRoute();
-    return { [groupFor(section)]: section };
-  });
+  const [lastViews, setLastViews] = useState<Partial<Record<NavigationGroup, View>>>(() => ({
+    [groupFor(route)]: route,
+  }));
   const lastViewsRef = useRef(lastViews);
   lastViewsRef.current = lastViews;
   const [command, setCommand] = useState(false);
@@ -543,13 +396,16 @@ export default function App() {
     },
     [run],
   );
-  function navigate(target: Section) {
-    // Une seule page Documents : l’ancien onglet Mémoire › Documents y mène.
-    const section: Section = target === 'documents' ? 'sources' : target;
+  const navigate = useCallback((target: Section) => {
+    const section = target === 'documents' ? 'sources' : target;
+    setCommand(false);
+    setBankMenu(false);
+    // Un second clic sur l'onglet actif garde ses données, ses filtres et sa position.
+    if (section === routeRef.current) return;
     viewArgs.current = {};
     routeRef.current = section;
     setRoute(section);
-    location.hash = section;
+    if (location.hash !== '#' + section) location.hash = section;
     setSnapshot((old) => ({
       ...old,
       section,
@@ -559,11 +415,29 @@ export default function App() {
           : {},
     }));
     setLastViews((old) => ({ ...old, [groupFor(section)]: section }));
-    setCommand(false);
-    setBankMenu(false);
-  }
+  }, []);
+  useEffect(() => {
+    pageScroll.current?.scrollTo(0, 0);
+    setScrolled(false);
+  }, [route, snapshot.app.bank, snapshot.app.serverURL, snapshot.app.folder, demo]);
+  useEffect(() => {
+    if (!bankMenu) return;
+    (
+      bankPanel.current?.querySelector<HTMLButtonElement>('button[aria-current]') ??
+      bankPanel.current?.querySelector('button')
+    )?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setBankMenu(false);
+      bankButton.current?.focus();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [bankMenu]);
   const changeDemo = useCallback((value: boolean) => {
     setReady(false);
+    viewArgs.current = {};
     contextGeneration.current++;
     contextTransition.current = null;
     foregroundRequests.current.clear();
@@ -625,9 +499,9 @@ export default function App() {
       snapshot.data?.hindsightModels?.localModels?.status?.job?.status === 'running');
   const sourcesWork =
     route === 'sources' && !!(snapshot.data?.refreshing || snapshot.data?.collecting);
-  // Réponse en cours : Recherche se relit souvent pour l’afficher dès qu’elle arrive ; ailleurs, l’état suffit.
+  // Réponse en cours : Reflect se relit souvent pour l’afficher dès qu’elle arrive ; ailleurs, l’état suffit.
   const answerWork = !!snapshot.answering;
-  // Connaissances : une régénération en file ou en cours se suit jusqu'à la fin, sans recharger à la main.
+  // Pages : une régénération en file ou en cours se suit jusqu'à la fin, sans recharger à la main.
   const knowledgeWork =
     route === 'models' &&
     (snapshot.data?.batchRunning ||
@@ -643,7 +517,7 @@ export default function App() {
     const seconds = sourcesWork
       ? 0.3
       : answerWork
-        ? route === 'search'
+        ? route === 'reflect'
           ? 1.5
           : 4
         : route === 'settings' || serverWork
@@ -665,7 +539,7 @@ export default function App() {
             route === 'settings' ||
             serverWork ||
             sourcesWork ||
-            (answerWork && route !== 'search')
+            (answerWork && route !== 'reflect')
           )
             await run('snapshot');
           else await refresh({ polling: true });
@@ -689,8 +563,8 @@ export default function App() {
   // Une réponse arrivée pendant qu’une autre page est ouverte : un message dit où la lire.
   const answerReady = !!snapshot.answerReady;
   useEffect(() => {
-    if (answerReady && routeRef.current !== 'search')
-      setToast(t('La réponse est prête dans Recherche.', 'The answer is ready in Search.'));
+    if (answerReady && routeRef.current !== 'reflect')
+      setToast(t('La réponse est prête dans Reflect.', 'The answer is ready in Reflect.'));
   }, [answerReady, t]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -715,9 +589,13 @@ export default function App() {
   }, [snapshot.confirmations[0]?.id]);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return;
+      if (!(event.metaKey || event.ctrlKey) || event.isComposing || event.altKey || event.shiftKey)
+        return;
+      // Une confirmation ou un lecteur ne doit jamais laisser naviguer la fenêtre derrière lui.
+      if (document.querySelector('.modal:not(.palette)')) return;
       if (event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setBankMenu(false);
         setCommandQuery('');
         setCommandIndex(0);
         setCommand((open) => !open);
@@ -726,12 +604,12 @@ export default function App() {
         navigate('settings');
       } else if (event.key.toLowerCase() === 'r') {
         event.preventDefault();
-        void refresh();
-      } else if (/^[1-9]$/.test(event.key) && primary[Number(event.key) - 1]) {
+        void refresh({ explicit: true });
+      } else if (/^[1-9]$/.test(event.key)) {
+        const id = ids.find((key) => views[key].shortcut === event.key);
+        if (!id) return;
         event.preventDefault();
-        // Comme un clic dans la barre latérale : retour au dernier onglet ouvert du groupe.
-        const id = primary[Number(event.key) - 1].id;
-        navigate(lastViewsRef.current[groupFor(id)] || id);
+        navigate(id === 'facts' ? lastViewsRef.current.facts || id : id);
       }
     };
     document.addEventListener('keydown', handler);
@@ -749,7 +627,7 @@ export default function App() {
       .then(({ listen }) =>
         listen<{ kind: string; section?: string; id?: string }>('menu-action', ({ payload }) => {
           const { navigate, run, app } = fromMenu.current;
-          if (payload.kind === 'open' && baseSections.some((s) => s.id === payload.section))
+          if (payload.kind === 'open' && ids.some((id) => id === payload.section))
             navigate(payload.section as Section);
           else if (
             payload.kind === 'bank' &&
@@ -769,74 +647,72 @@ export default function App() {
   }, []);
   useEffect(() => {
     const changed = () => {
-      const next = initialRoute();
-      if (location.hash.slice(1) !== next) history.replaceState(null, '', `#${next}`);
-      if (next !== routeRef.current) {
-        routeRef.current = next;
-        setRoute(next);
-        setSnapshot((old) => ({
-          ...old,
-          section: next,
-          data:
-            next === 'sources' && sourcesCache.current?.key === sourceKey(old.app)
-              ? sourcesCache.current.data
-              : {},
-        }));
-        setLastViews((old) => ({ ...old, [groupFor(next)]: next }));
-      }
+      const next = routeFromHash();
+      if (location.hash.slice(1) !== next) history.replaceState(null, '', '#' + next);
+      if (next !== routeRef.current) navigate(next);
     };
     changed();
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
-  }, []);
+  }, [navigate]);
 
   const props: PageProps = { data: snapshot.data, run, busy, navigate, refresh, notify, demo };
-  function navItem({ id, label, icon: Icon }: (typeof primary)[number]) {
-    const shortcut = primary.findIndex((item) => item.id === id) + 1;
+  const bank = snapshot.app.banks.find((b) => b.bank_id === snapshot.app.bank);
+  const bankName = bankLabel(bank) || t('Aucune banque', 'No memory bank');
+  const title = viewLabel(route);
+  const currentGroup = groupFor(route);
+  const groupTitle = groupLabel(currentGroup);
+  const tabs = navGroup(currentGroup);
+  function navItem(id: NavigationGroup) {
+    const label = groupLabel(id);
+    const Icon = (navGroup(id) ?? views[id]).icon;
+    const shortcut = views[id].shortcut;
+    const active = currentGroup === id;
+    const status =
+      id === 'reflect' &&
+      (snapshot.answering
+        ? t('En cours', 'In progress')
+        : answerReady && route !== id
+          ? t('Réponse prête', 'Answer ready')
+          : null);
     return (
       <button
         key={id}
-        className={`nav-item ${currentGroup === groupFor(id) ? 'active' : ''}`}
-        onClick={() => navigate(lastViews[groupFor(id)] || id)}
-        aria-current={currentGroup === groupFor(id) ? 'page' : undefined}
+        className={`nav-item ${active ? 'active' : ''}`}
+        onClick={() => navigate(id === 'settings' ? id : lastViews[id] || id)}
+        title={status ? label + ' · ' + status : collapsed ? label : undefined}
+        aria-label={status ? label + ' · ' + status : label}
+        aria-current={active ? 'page' : undefined}
       >
-        <Icon size={18} strokeWidth={1.6} />
+        <Icon size={18} strokeWidth={1.7} />
         <span>{label}</span>
-        <kbd>⌘{shortcut}</kbd>
+        {status ? (
+          snapshot.answering ? (
+            <LoaderCircle className="spin" />
+          ) : (
+            <i className="status-dot green" />
+          )
+        ) : (
+          shortcut && <kbd>⌘{shortcut}</kbd>
+        )}
       </button>
     );
   }
-  const bank = snapshot.app.banks.find((b) => b.bank_id === snapshot.app.bank);
-  const bankName = bankLabel(bank) || t('Aucune banque', 'No memory bank');
-  const title = sections.find((s) => s.id === route)?.label || 'Hindsight';
-  const currentGroup = groupFor(route);
-  const groupTitle =
-    currentGroup === 'settings'
-      ? t('Réglages', 'Settings')
-      : primary.find((item) => groupFor(item.id) === currentGroup)?.label || title;
-  const views = viewGroups[currentGroup];
-  function sectionName(section: { id: Section; label: string }) {
-    const group = groupFor(section.id);
-    if (!viewGroups[group]) return section.label;
-    const name =
-      group === 'settings'
-        ? t('Réglages', 'Settings')
-        : primary.find((item) => groupFor(item.id) === group)?.label;
-    return `${name} · ${section.label}`;
-  }
-  const searchText = (value: string) =>
-    value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-  // Navigation rapide : les vues, puis quelques actions (autre banque, thème, actualiser). ↑ ↓ parcourent
-  // l'ensemble, Entrée ouvre.
-  const commandViews = sections
-    .filter((s) => searchText(sectionName(s)).includes(searchText(commandQuery)))
-    .map(({ id, icon, label }) => {
-      const shortcut = primary.findIndex((item) => item.id === id) + 1;
+  const commandViews = ids
+    .filter((id) => matchesView(id, commandQuery))
+    .map((id) => {
+      const group = groupFor(id);
+      const shortcut =
+        id === 'facts' && lastViews.facts && lastViews.facts !== id
+          ? undefined
+          : group === 'facts' && lastViews.facts === id
+            ? '2'
+            : views[id].shortcut;
       return {
-        key: id as string,
-        icon,
-        label: sectionName({ id, label }),
-        hint: shortcut ? `⌘${shortcut}` : id === 'settings' ? '⌘ ,' : '',
+        key: id,
+        icon: views[id].icon,
+        label: navGroup(group) ? groupLabel(group) + ' · ' + viewLabel(id) : viewLabel(id),
+        hint: shortcut ? '⌘' + shortcut : '',
         run: () => navigate(id),
       };
     });
@@ -876,7 +752,7 @@ export default function App() {
         void refresh({ explicit: true });
       },
     },
-  ].filter((action) => searchText(action.label).includes(searchText(commandQuery)));
+  ].filter((action) => normalize(action.label).includes(normalize(commandQuery)));
   const commandItems = [...commandViews, ...commandActions];
   const commandActive = Math.min(commandIndex, commandItems.length - 1);
   useEffect(() => {
@@ -895,26 +771,13 @@ export default function App() {
     if (disconnected)
       return (
         <>
-          <PageHeader
-            title={title}
-            description={
-              snapshot.app.connected
-                ? t(
-                    'Créez une banque pour commencer à mémoriser.',
-                    'Create a memory bank to start remembering.',
-                  )
-                : t(
-                    'Connectez votre serveur Hindsight pour retrouver vos banques.',
-                    'Connect your Hindsight server to reach your memory banks.',
-                  )
-            }
-          />
+          <PageHeader title={title} />
           <Empty
             icon={Database}
             title={
               snapshot.app.connected
                 ? t('Votre première banque', 'Your first memory bank')
-                : t('Votre mémoire vous attend', 'Your memory is waiting')
+                : t('Connectez votre serveur Hindsight', 'Connect your Hindsight server')
             }
             description={
               snapshot.app.connected
@@ -923,8 +786,8 @@ export default function App() {
                     'Create a memory bank to start remembering your sources.',
                   )
                 : t(
-                    'Hindsight Desktop affiche les banques d’un serveur Hindsight, sur ce Mac ou à distance. L’exemple permet de découvrir l’application avec des données fictives.',
-                    'Hindsight Desktop shows the memory banks of a Hindsight server, on this Mac or remote. The example lets you discover the app with fictional data.',
+                    'Utilisez un serveur sur ce Mac ou à distance. Vous pouvez aussi explorer une banque fictive.',
+                    'Use a server on this Mac or a remote server. You can also explore a sample bank.',
                   )
             }
             action={
@@ -966,7 +829,10 @@ export default function App() {
       case 'facts':
         return <Facts {...props} />;
       case 'search':
-        return <SearchPage {...props} />;
+      case 'reflect':
+        return <SearchPage {...props} reflect={route === 'reflect'} />;
+      case 'entities':
+        return <Entities {...props} />;
       case 'consolidation':
         return <Consolidation {...props} />;
       case 'impact':
@@ -1019,19 +885,41 @@ export default function App() {
 
   return (
     <div className={`app-shell host-${host.toLowerCase()}`}>
-      <aside className="sidebar">
+      <aside className={`sidebar${collapsed ? ' collapsed' : ''}`}>
         <div className="window-drag" data-tauri-drag-region />
-        <div className="sidebar-scroll" ref={sidebarScroll}>
+        <div className="sidebar-scroll" id="sidebar-content" ref={sidebarScroll}>
           <div className="brand">
             <Logo busy={spinning} />
-            <div>
-              <strong>Hindsight</strong>
-            </div>
+            <strong>Hindsight</strong>
+            <IconButton
+              icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+              label={
+                collapsed
+                  ? t('Développer la barre latérale', 'Expand sidebar')
+                  : t('Réduire la barre latérale', 'Collapse sidebar')
+              }
+              aria-expanded={!collapsed}
+              aria-controls="sidebar-content"
+              onClick={() => {
+                setCollapsed(!collapsed);
+                localStorage.setItem(sidebarKey, collapsed ? '0' : '1');
+              }}
+            />
           </div>
-          <div className="workspace-wrapper">
+          <div
+            className="workspace-wrapper"
+            onBlur={(event) => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+                setBankMenu(false);
+            }}
+          >
             <button
+              ref={bankButton}
               className="workspace-switch"
+              disabled={!ready}
               aria-expanded={bankMenu}
+              aria-label={bankName}
+              title={bankName}
               onClick={() => setBankMenu(!bankMenu)}
             >
               <span className="workspace-avatar">
@@ -1052,8 +940,8 @@ export default function App() {
                 <small>
                   {bank
                     ? t(
-                        `${number(bank.fact_count)} fait${bank.fact_count > 1 ? 's' : ''} en mémoire`,
-                        `${number(bank.fact_count)} fact${bank.fact_count === 1 ? '' : 's'} in memory`,
+                        `${number(bank.fact_count)} fait${bank.fact_count > 1 ? 's' : ''}`,
+                        `${number(bank.fact_count)} fact${bank.fact_count === 1 ? '' : 's'}`,
                       )
                     : snapshot.app.connected
                       ? t('Choisissez une banque', 'Choose a memory bank')
@@ -1066,17 +954,21 @@ export default function App() {
               <>
                 <button
                   className="menu-dismiss"
+                  tabIndex={-1}
                   aria-label={t('Fermer le choix de banque', 'Close memory bank menu')}
                   onClick={() => setBankMenu(false)}
                 />
-                <div className="bank-menu">
+                <div className="bank-menu" ref={bankPanel}>
                   <span className="eyebrow">{t('Vos banques', 'Your memory banks')}</span>
                   {snapshot.app.banks.map((b) => (
                     <button
                       key={b.bank_id}
+                      aria-current={b.bank_id === snapshot.app.bank ? 'true' : undefined}
                       onClick={() => {
                         setBankMenu(false);
-                        void run('bank.select', { id: b.bank_id });
+                        bankButton.current?.focus();
+                        if (snapshot.app.bank !== b.bank_id)
+                          void run('bank.select', { id: b.bank_id });
                       }}
                     >
                       <Database size={15} />
@@ -1093,64 +985,51 @@ export default function App() {
                   )}
                   <button onClick={() => navigate('admin')}>
                     <Settings2 size={15} />
-                    {t('Réglages de la banque', 'Memory bank settings')}
-                  </button>
-                  <button onClick={() => navigate('memory')}>
-                    <Layers3 size={15} />
-                    {t('Comportement de la mémoire', 'Memory behavior')}
+                    {t('Gérer les banques', 'Manage banks')}
                   </button>
                 </div>
               </>
             )}
           </div>
-          <div className="sidebar-label">{t('Votre mémoire', 'Your memory')}</div>
           <nav aria-label={t('Navigation principale', 'Main navigation')}>
-            {primary.filter(({ id }) => !generalViews.includes(id)).map((item) => navItem(item))}
+            {bankViews.map(navItem)}
           </nav>
           <div className="sidebar-bottom">
             <nav
               className="sidebar-general"
               aria-label={t('Réglages du serveur et de l’application', 'Server and app settings')}
             >
-              {primary.filter(({ id }) => generalViews.includes(id)).map((item) => navItem(item))}
+              {globalViews.map(navItem)}
             </nav>
-            <button
-              className={`nav-item ${currentGroup === 'settings' ? 'active' : ''}`}
-              aria-current={currentGroup === 'settings' ? 'page' : undefined}
-              onClick={() => navigate('settings')}
-            >
-              <Settings2 size={17} />
-              <span>{t('Réglages', 'Settings')}</span>
-              <kbd>⌘ ,</kbd>
-            </button>
-            <div className="connection-footer">
-              <span className={`status-dot ${snapshot.app.connected ? 'green' : ''}`} />
-              <div>
-                <strong>
-                  {demo
-                    ? t('Espace de démonstration', 'Example workspace')
-                    : snapshot.app.connected
-                      ? t('Hindsight est connecté', 'Hindsight is connected')
-                      : t('Hindsight n’est pas connecté', 'Hindsight is not connected')}
-                </strong>
-                <span>
-                  {demo
-                    ? t('Toutes les données sont fictives', 'All data is fictional')
-                    : snapshot.app.connected
-                      ? t('Votre mémoire est à portée de main', 'Your memory is within reach')
+            {!demo && (
+              <div className="connection-footer">
+                <span className={`status-dot ${snapshot.app.connected ? 'green' : ''}`} />
+                <div>
+                  <strong>
+                    {snapshot.app.connected
+                      ? t('Connecté', 'Connected') +
+                        (snapshot.app.version?.api_version
+                          ? ' · v' + snapshot.app.version.api_version
+                          : '')
+                      : t('Déconnecté', 'Disconnected')}
+                  </strong>
+                  <span title={serverName(snapshot.app.serverURL)}>
+                    {snapshot.app.connected
+                      ? serverName(snapshot.app.serverURL)
                       : t(
                           'Réessayez ou vérifiez l’adresse du serveur',
                           'Retry or check the server address',
                         )}
-                </span>
+                  </span>
+                </div>
+                <IconButton
+                  icon={RefreshCw}
+                  label={t('Vérifier la connexion au serveur', 'Check the server connection')}
+                  disabled={busy}
+                  onClick={() => void run('connect')}
+                />
               </div>
-              <IconButton
-                icon={RefreshCw}
-                label={t('Vérifier la connexion au serveur', 'Check the server connection')}
-                disabled={busy}
-                onClick={() => void run('connect')}
-              />
-            </div>
+            )}
           </div>
         </div>
       </aside>
@@ -1164,9 +1043,9 @@ export default function App() {
                 <ChevronRight size={13} />
               </>
             )}
-            {views && (
+            {tabs && (
               <>
-                <span>{groupTitle}</span>
+                <span className="breadcrumb-group">{groupTitle}</span>
                 <ChevronRight size={13} />
               </>
             )}
@@ -1174,7 +1053,11 @@ export default function App() {
           </div>
           <div className="topbar-actions">
             {demo ? (
-              <button className="demo-badge" onClick={() => changeDemo(false)}>
+              <button
+                className="demo-badge"
+                title={t('Quitter l’exemple', 'Exit example')}
+                onClick={() => changeDemo(false)}
+              >
                 <span />
                 {t('Exemple · données fictives', 'Example · fictional data')}
                 <X size={12} />
@@ -1237,31 +1120,32 @@ export default function App() {
               </button>
             )}
             <button onClick={() => navigate('operations')}>
-              {t('Voir les traitements', 'View processing')}
+              {t('Voir les opérations', 'View operations')}
               <ArrowRight size={13} />
             </button>
           </div>
         ) : null}
         <div
+          ref={pageScroll}
           className="page-scroll"
           onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 2)}
         >
           <div className="page-content">
-            {views && (
-              <ViewTabs
-                label={t(views.label, views.english)}
-                views={views.views}
-                route={route}
-                names={(id) => sections.find((section) => section.id === id)?.label}
-                navigate={navigate}
+            {tabs && (
+              <Tabs<View>
+                workspace
+                label={groupTitle}
+                items={tabs.items.map((id) => ({ id, label: viewLabel(id) }))}
+                value={route}
+                onChange={navigate}
               />
             )}
             <div
               id={`view-panel-${route}`}
               className="page-view"
-              role={views ? 'tabpanel' : undefined}
-              aria-labelledby={views ? `view-tab-${route}` : undefined}
-              tabIndex={views ? 0 : undefined}
+              role={tabs ? 'tabpanel' : undefined}
+              aria-labelledby={tabs ? `view-tab-${route}` : undefined}
+              tabIndex={tabs ? 0 : undefined}
             >
               <PageBoundary
                 key={`${route}-${snapshot.app.serverURL}-${snapshot.app.bank}-${route === 'sources' ? snapshot.app.folder : ''}-${contextGeneration.current}-${demo}`}
@@ -1513,7 +1397,6 @@ function Settings({
   return (
     <>
       <PageHeader
-        eyebrow={t('À votre façon', 'Make it yours')}
         title={t('Application', 'Application')}
         description={t(
           'Langue, apparence, mises à jour et préférences de l’application.',
@@ -1521,10 +1404,7 @@ function Settings({
         )}
       />
       <section className="card settings-card">
-        <CardHeader
-          title={t('Langue', 'Language')}
-          subtitle={t('Enregistrée sur cet appareil.', 'Saved on this device.')}
-        />
+        <CardHeader title={t('Langue', 'Language')} />
         <label>
           {t('Langue de l’interface', 'Interface language')}
           <select
@@ -1543,7 +1423,6 @@ function Settings({
           )}
         </p>
       </section>
-      <Updates data={snapshot.updates || {}} run={run} demo={demo} busy={busy} />
       <section className="card settings-card">
         <div className="settings-section-heading">
           <div>
@@ -1563,6 +1442,7 @@ function Settings({
           ].map(([id, label, Icon]: any) => (
             <button
               key={id}
+              aria-pressed={theme === id}
               className={theme === id ? 'selected' : ''}
               onClick={(event) => setTheme(id, event.currentTarget)}
             >
@@ -1580,10 +1460,11 @@ function Settings({
           ))}
         </div>
       </section>
+      <Updates data={snapshot.updates || {}} run={run} demo={demo} busy={busy} />
       <section className="card settings-card">
         <div className="settings-section-heading">
           <div>
-            <h2>{t('Explorer à votre rythme', 'Explore at your own pace')}</h2>
+            <h2>{t('Démonstration', 'Example workspace')}</h2>
             <p>
               {t(
                 'Un exemple fictif pour découvrir les vues sans toucher à vos données.',
@@ -1614,14 +1495,18 @@ function Settings({
             <kbd>⌘ ,</kbd>
           </div>
           <div>
-            <span>{t('Parcourir les vues principales', 'Browse the main views')}</span>
+            <span>
+              {t(
+                'Accueil, Souvenirs, Pages, Recall, Documents, Opérations et Modèles',
+                'Home, Memories, Pages, Recall, Documents, Operations and Models',
+              )}
+            </span>
             <kbd>⌘ 1…7</kbd>
           </div>
         </div>
       </section>
       <p className="page-footnote">
-        Hindsight Desktop {appVersion} · {host} · HindsightCore ·{' '}
-        {t('macOS 15 et plus', 'macOS 15 or later')}
+        Hindsight Desktop {appVersion} · {t('macOS 15 et plus', 'macOS 15 or later')}
       </p>
       <p className="page-footnote">
         {t(

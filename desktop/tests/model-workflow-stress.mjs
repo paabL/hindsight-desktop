@@ -63,7 +63,7 @@ check(
     );
     await page.evaluate(() => {
       window.modelFixture.failure = '';
-      window.modelFixture.delay = 220;
+      window.modelFixture.delay = 800;
       const form = document.querySelector('.modal form');
       for (let i = 0; i < 25; i++) form.requestSubmit();
     });
@@ -229,12 +229,12 @@ check('decision tabs support arrows, Home and End without preparing changes', as
   const editor = await openRole(page, 'Modèle de décision');
   await editor.getByRole('tab', { name: 'Model', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
-  await expect(editor.getByRole('tab', { name: 'Search', exact: true })).toBeFocused();
+  await expect(editor.getByRole('tab', { name: 'Recall', exact: true })).toBeFocused();
   await expect(
-    editor.getByRole('combobox', { name: 'Recherche : fournisseur', exact: true }),
+    editor.getByRole('combobox', { name: 'Recall : fournisseur', exact: true }),
   ).toBeVisible();
   await page.keyboard.press('End');
-  await expect(editor.getByRole('tab', { name: 'Knowledge', exact: true })).toHaveAttribute(
+  await expect(editor.getByRole('tab', { name: 'Pages', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
   );
@@ -286,11 +286,11 @@ check(
   'cancelling role edits sends nothing and reopening uses the unchanged provider',
   async (page) => {
     await open(page);
-    let editor = await openRole(page, 'Réponses');
+    let editor = await openRole(page, 'Reflect');
     await editor.getByRole('combobox', { name: 'Fournisseur', exact: true }).selectOption('gemini');
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.deepEqual(await calls(page), []);
-    editor = await openRole(page, 'Réponses');
+    editor = await openRole(page, 'Reflect');
     await expect(editor.getByRole('combobox', { name: 'Fournisseur', exact: true })).toHaveValue(
       'claude-code',
     );
@@ -301,7 +301,7 @@ check(
   'a delayed rejected field stops the batch, retains the editor and accepts one retry',
   async (page) => {
     await open(page);
-    const editor = await openRole(page, 'Réponses');
+    const editor = await openRole(page, 'Reflect');
     await editor.getByRole('combobox', { name: 'Fournisseur', exact: true }).selectOption('gemini');
     await editor.locator('.model-advanced > summary').click();
     await editor
@@ -373,7 +373,7 @@ check(
   'changed script/revision blocks stale edits, including a context change during a delayed response',
   async (page) => {
     await open(page);
-    let editor = await openRole(page, 'Réponses');
+    let editor = await openRole(page, 'Reflect');
     await editor.getByRole('combobox', { name: 'Fournisseur', exact: true }).selectOption('gemini');
     await page.evaluate(() =>
       window.modelFixture.update({
@@ -383,7 +383,7 @@ check(
     await expect(prepare(editor)).toBeDisabled();
     await expect(editor.getByRole('alert')).toContainText('Settings changed');
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
-    editor = await openRole(page, 'Réponses');
+    editor = await openRole(page, 'Reflect');
     await editor.getByRole('combobox', { name: 'Fournisseur', exact: true }).selectOption('gemini');
     await page.evaluate(() => {
       window.modelFixture.delay = 200;
@@ -465,7 +465,7 @@ check(
       }));
       f.update({ modelsByProvider: { ...f.data.modelsByProvider, gemini: models } });
     });
-    const editor = await openRole(page, 'Réponses');
+    const editor = await openRole(page, 'Reflect');
     const start = performance.now();
     await editor.getByRole('combobox', { name: 'Fournisseur', exact: true }).selectOption('gemini');
     const models = editor.getByRole('combobox', { name: 'Modèle', exact: true });

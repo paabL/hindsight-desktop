@@ -388,10 +388,6 @@ export default function Graph({ data, run, refresh, busy }: PageProps) {
       [...links].map(([id, list]) => [id, [...new Set(list.map(edgeDescription))].join(' · ')]),
     );
   }, [graph, current]);
-  const isolated = useMemo(
-    () => graph.nodes.filter((n) => !graph.degree.get(n.id)).length,
-    [graph],
-  );
   const labelCandidates = useMemo(
     () =>
       [...visibleNodes].sort((a, b) => {
@@ -490,7 +486,6 @@ export default function Graph({ data, run, refresh, busy }: PageProps) {
   return (
     <div className="atlas">
       <PageHeader
-        eyebrow={t('EXPLORER · COMPRENDRE · RELIER', 'EXPLORE · UNDERSTAND · CONNECT')}
         title={t('Graphe', 'Graph')}
         description={t(
           'Repérez les sujets liés, explorez leurs liens et revenez aux sources.',

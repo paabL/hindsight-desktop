@@ -15,25 +15,25 @@ const errors = [];
 
 // Expected destinations are a product contract, independent of navigation metadata.
 const routes = [
-  { id: 'dashboard', group: 'Overview' },
-  { id: 'facts', group: 'Memory', list: 'Memory views', tab: 'Facts' },
-  // Mémoire › Documents a rejoint la page Documents : l’ancien lien y mène.
-  { id: 'documents', route: 'sources', group: 'Documents' },
-  { id: 'consolidation', group: 'Memory', list: 'Memory views', tab: 'Consolidation' },
-  { id: 'timeline', group: 'Memory', list: 'Memory views', tab: 'Timeline' },
-  { id: 'graph', group: 'Memory', list: 'Memory views', tab: 'Graph' },
-  { id: 'models', group: 'Knowledge' },
-  { id: 'search', group: 'Search' },
-  { id: 'model-settings', group: 'Models' },
+  { id: 'dashboard', group: 'Home' },
+  { id: 'facts', group: 'Memories', tab: 'Facts' },
+  { id: 'consolidation', group: 'Memories', tab: 'Consolidation' },
+  { id: 'timeline', group: 'Memories', tab: 'Timeline' },
+  { id: 'graph', group: 'Memories', tab: 'Graph' },
+  { id: 'models', group: 'Pages' },
+  { id: 'search', group: 'Recall' },
+  { id: 'reflect', group: 'Reflect' },
   { id: 'sources', group: 'Documents' },
-  { id: 'operations', group: 'Activity', list: 'Activity views', tab: 'Processing' },
-  { id: 'impact', group: 'Activity', list: 'Activity views', tab: 'Impact' },
-  { id: 'consumption', group: 'Activity', list: 'Activity views', tab: 'Usage' },
-  { id: 'audit', group: 'Activity', list: 'Activity views', tab: 'Logs' },
-  { id: 'settings', group: 'Settings', list: 'Settings views', tab: 'Application' },
-  { id: 'admin', group: 'Settings', list: 'Settings views', tab: 'Memory bank' },
-  { id: 'memory', group: 'Settings', list: 'Settings views', tab: 'Memory behavior' },
-  { id: 'server', group: 'Settings', list: 'Settings views', tab: 'Server' },
+  { id: 'entities', group: 'Entities' },
+  { id: 'admin', group: 'Bank Configuration', tab: 'General' },
+  { id: 'memory', group: 'Bank Configuration', tab: 'Configuration' },
+  { id: 'operations', group: 'Bank Configuration', tab: 'Operations' },
+  { id: 'audit', group: 'Bank Configuration', tab: 'Logs' },
+  { id: 'impact', group: 'Bank Configuration', tab: 'Impact' },
+  { id: 'model-settings', group: 'Models' },
+  { id: 'consumption', group: 'Usage' },
+  { id: 'settings', group: 'Settings', tab: 'Application' },
+  { id: 'server', group: 'Settings', tab: 'Server' },
 ];
 
 async function hasRoute(page, id) {
@@ -71,32 +71,36 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${base}/?demo=1`);
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   // Les vues de la banque choisie, puis, sous un trait, ce qui vaut pour tout le serveur.
-  await expect(nav.getByRole('button')).toHaveCount(6);
-  await expect(nav).toContainText('Overview');
-  await expect(nav).toContainText('Memory');
-  await expect(nav).toContainText('Knowledge');
-  await expect(nav).toContainText('Search');
-  await expect(nav).toContainText('Documents');
-  await expect(nav).not.toContainText('Sources');
-  await expect(nav).toContainText('Activity');
-  await expect(nav).not.toContainText('Models');
+  await expect(nav.getByRole('button').locator('span')).toHaveText([
+    'Home',
+    'Memories',
+    'Pages',
+    'Recall',
+    'Reflect',
+    'Documents',
+    'Entities',
+    'Bank Configuration',
+  ]);
   const general = page.getByRole('navigation', { name: 'Server and app settings' });
-  await expect(general.getByRole('button')).toHaveCount(1);
-  await expect(general).toContainText('Models');
+  await expect(general.getByRole('button').locator('span')).toHaveText([
+    'Models',
+    'Usage',
+    'Settings',
+  ]);
   await expect(general.getByRole('button', { name: /^Models/ })).toContainText('⌘7');
   await expect(page.getByRole('button', { name: 'Advanced', exact: true })).toHaveCount(0);
-  await selectedGroup(page, 'Overview');
+  await selectedGroup(page, 'Home');
 
   // Every existing deep link keeps its destination and reveals the owning group.
   for (const route of routes) {
     await page.goto(`${base}/?demo=1#${route.id}`);
-    await hasRoute(page, route.route || route.id);
+    await hasRoute(page, route.id);
     await selectedGroup(page, route.group);
-    if (route.list) {
-      const tabs = page.getByRole('tablist', { name: route.list, exact: true });
+    if (route.tab) {
+      const tabs = page.getByRole('tablist', { name: route.group, exact: true });
       await expect(tabs).toBeVisible();
       await expect(tabs.getByRole('tab', { name: route.tab, exact: true })).toHaveAttribute(
         'aria-selected',
@@ -105,12 +109,107 @@ try {
     }
   }
 
-  // Group clicks and numbered shortcuts both restore the group's last tab.
+  for (const [alias, destination] of Object.entries({
+    documents: 'sources',
+    home: 'dashboard',
+    data: 'facts',
+    memories: 'facts',
+    pages: 'models',
+    recall: 'search',
+    profile: 'admin',
+  })) {
+    await page.goto(`${base}/?demo=1#${alias}`);
+    await hasRoute(page, destination);
+  }
+
+  // The compact sidebar retains its accessible names and keyboard focus.
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+  await page.locator('.workspace-switch').click();
+  await expect(page.locator('.bank-menu button[aria-current]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.workspace-switch')).toBeFocused();
+  await nav.getByRole('button', { name: 'Entities' }).click();
+  await hasRoute(page, 'entities');
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  const names = page.getByRole('searchbox', { name: 'Filter loaded entities' });
+  await names.fill('horizon');
+  await expect(page.locator('button.entity-line')).toHaveCount(1);
+  // Reselecting a view must not discard its content or its filters.
+  await nav.getByRole('button', { name: 'Entities' }).click();
+  await expect(names).toHaveValue('horizon');
+  await page.locator('button.entity-line').click();
+  await page.getByRole('button', { name: 'View source document' }).first().click();
+  await expect(page.locator('.modal .markdown')).toBeVisible();
+  await page.keyboard.press('Meta+1');
+  await hasRoute(page, 'entities');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'View relations' }).click();
+  await hasRoute(page, 'graph');
+  await nav.getByRole('button', { name: 'Pages' }).click();
+  const kind = page.getByRole('combobox', { name: 'Content type' });
+  await kind.selectOption('models');
+  await expect(page.locator('.model-card')).toHaveCount(2);
+  await kind.selectOption('pages');
+  await expect(page.locator('.model-card .model-kind')).toHaveText([
+    'Knowledge page',
+    'Knowledge page',
+  ]);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const create = page.getByRole('dialog');
+  await expect(create.getByRole('tab', { name: 'Page' })).toHaveAttribute('aria-selected', 'true');
+  await create.getByRole('textbox', { name: 'Page name' }).fill('Planning');
+  await create.getByRole('textbox', { name: 'The question to explore' }).fill('Which deadline?');
+  await create.getByRole('button', { name: 'Continue' }).click();
+  await expect(create).toContainText('Create page “Planning”?');
+  await create.getByRole('button', { name: 'Cancel' }).click();
+  await expect(create).toHaveCount(0);
+  await kind.selectOption('all');
+  await expect(page.locator('.model-card')).toHaveCount(4);
+
+  await nav.getByRole('button', { name: 'Recall' }).click();
+  await page.getByRole('textbox', { name: 'Your search' }).fill('Decisions');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.locator('.fact-card')).toHaveCount(12);
+  await page.getByRole('tab', { name: 'Exact text' }).click();
+  await expect(page.locator('.fact-card')).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Reflect' }).click();
+  await expect(page.getByRole('textbox', { name: 'Your question' })).toHaveValue('');
+  await expect(page.locator('.fact-card')).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Your question' }).fill('Which deadline?');
+  await page.getByRole('button', { name: 'Get an answer' }).click();
+  await expect(page.locator('.answer-card')).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Get the answer' }).click();
+  await expect(page.locator('.answer-card')).toContainText('Which deadline?');
+  await nav.getByRole('button', { name: 'Recall' }).click();
+  await expect(page.getByRole('textbox', { name: 'Your search' })).toHaveValue('Decisions');
+  await expect(page.locator('.fact-card')).toHaveCount(12);
+  await page.getByRole('tab', { name: 'Exact text' }).click();
+  await page.getByRole('textbox', { name: 'Your search' }).clear();
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const submit = page.getByRole('button', { name: 'Search', exact: true });
+  await expect(submit).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Fact type' }).selectOption('world');
+  await expect(submit).toBeEnabled();
+  const dates = page.locator('.filter-form input[type=date]');
+  await dates.first().fill('2026-12-20');
+  await dates.last().fill('2026-12-18');
+  await expect(submit).toBeDisabled();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await page.getByRole('combobox', { name: 'Fact type' }).selectOption('world');
+  await submit.click();
+  await expect(page.locator('.fact-card')).toHaveCount(4);
+
+  // Group clicks and the Memories shortcut restore the group's last tab.
   await page.goto(`${base}/?demo=1#graph`);
   await hasRoute(page, 'graph');
-  await nav.getByRole('button', { name: /^Search/ }).click();
+  await nav.getByRole('button', { name: /^Recall/ }).click();
   await hasRoute(page, 'search');
-  await nav.getByRole('button', { name: /^Memory/ }).click();
+  await nav.getByRole('button', { name: /^Memories/ }).click();
   await hasRoute(page, 'graph');
   await page.keyboard.press('Meta+4');
   await hasRoute(page, 'search');
@@ -125,7 +224,7 @@ try {
   await selectedGroup(page, 'Documents');
   await page.goto(`${base}/?demo=1#graph`);
   await hasRoute(page, 'graph');
-  // Activity's last tab is Logs: the deep links above opened it after Processing and Usage.
+  // ⌘6 always leads to Operations, even after opening Logs.
   await page.goto(`${base}/?demo=1#audit`);
   await page.goto(`${base}/?demo=1#graph`);
   for (const [index, id] of [
@@ -134,7 +233,7 @@ try {
     'models',
     'search',
     'sources',
-    'audit',
+    'operations',
     'model-settings',
   ].entries()) {
     await page.keyboard.press(`Meta+${index + 1}`);
@@ -147,7 +246,7 @@ try {
   // and each fact leads back to its source text.
   await page.keyboard.press('Meta+2');
   await page
-    .getByRole('tablist', { name: 'Memory views' })
+    .getByRole('tablist', { name: 'Memories' })
     .getByRole('tab', { name: 'Facts', exact: true })
     .click();
   await hasRoute(page, 'facts');
@@ -165,13 +264,14 @@ try {
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Hash history must change the rendered view, selected tab and active group together.
-  // A reload forgets the last tabs opened above, so the Activity group opens on Processing.
+  // Test shortcut navigation after a reload.
   await page.goto(`${base}/?demo=1#graph`);
   await page.reload();
-  await nav.getByRole('button', { name: /^Activity/ }).click();
+  await hasRoute(page, 'graph');
+  await page.keyboard.press('Meta+6');
   await hasRoute(page, 'operations');
   await page
-    .getByRole('tablist', { name: 'Activity views' })
+    .getByRole('tablist', { name: 'Bank Configuration' })
     .getByRole('tab', { name: 'Logs', exact: true })
     .click();
   await hasRoute(page, 'audit');
@@ -179,29 +279,27 @@ try {
   await hasRoute(page, 'operations');
   await page.goBack();
   await hasRoute(page, 'graph');
-  await selectedGroup(page, 'Memory');
+  await selectedGroup(page, 'Memories');
   await page.goForward();
   await hasRoute(page, 'operations');
-  await selectedGroup(page, 'Activity');
+  await selectedGroup(page, 'Bank Configuration');
 
   await page.keyboard.press('Meta+k');
-  await expect(page.locator('.command-list button')).toHaveCount(
-    routes.filter((route) => !route.route).length,
-  );
+  await expect(page.locator('.command-list button')).toHaveCount(routes.length);
   await page.keyboard.press('Escape');
   await page.goto(`${base}/?demo=1#memory`);
   await page.reload();
   await hasRoute(page, 'memory');
-  await selectedGroup(page, 'Settings');
+  await selectedGroup(page, 'Bank Configuration');
   await page.keyboard.press('Meta+,');
   await page.getByRole('combobox', { name: 'Interface language' }).selectOption('fr');
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toContainText(
-    'Connaissances',
+    'Pages',
   );
   await page.keyboard.press('Meta+2');
   await hasRoute(page, 'facts');
-  await selectedGroup(page, 'Mémoire');
-  const memory = page.getByRole('tablist', { name: 'Vues de la mémoire', exact: true });
+  await selectedGroup(page, 'Souvenirs');
+  const memory = page.getByRole('tablist', { name: 'Souvenirs', exact: true });
   await expect(memory.getByRole('tab', { name: 'Faits', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -209,12 +307,12 @@ try {
   await memory.getByRole('tab', { name: 'Chronologie', exact: true }).click();
   await hasRoute(page, 'timeline');
   await page.keyboard.press('Meta+6');
-  await expect(page.getByRole('tablist', { name: 'Vues de l’activité' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Configuration de la banque' })).toBeVisible();
   await page.keyboard.press('Meta+,');
-  await expect(page.getByRole('tablist', { name: 'Vues des réglages' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Réglages' })).toBeVisible();
   await page.keyboard.press('Meta+k');
   await page.getByRole('textbox', { name: 'Rechercher une vue', exact: true }).fill('reglages');
-  await expect(page.locator('.command-list button')).toHaveCount(4);
+  await expect(page.locator('.command-list button')).toHaveCount(2);
   await page.keyboard.press('Escape');
 
   // The minimum supported size keeps all groups available without page overflow.
@@ -222,7 +320,7 @@ try {
     await page.setViewportSize({ width, height: 680 });
     await expect(
       page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button'),
-    ).toHaveCount(6);
+    ).toHaveCount(8);
     await expect(
       page.getByRole('navigation', { name: 'Réglages du serveur et de l’application' }),
     ).toBeVisible();
@@ -355,7 +453,7 @@ try {
   await factsPage.close();
   expect(errors).toEqual([]);
   console.log(
-    'Navigation verified: seven groups, deep links (Documents and the former Memory › Documents lead to one page) and the former Tracked folders link, contextual tabs, history, remembered tabs, shortcuts and both languages.',
+    'Navigation verified: 19 views, old and new deep links, contextual tabs, history, remembered tabs, shortcuts and both languages.',
   );
 } finally {
   await browser?.close();

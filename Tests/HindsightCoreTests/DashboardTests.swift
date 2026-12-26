@@ -288,7 +288,7 @@ final class DashboardTests: XCTestCase {
         await vm.reload()
         await vm.testLLM()
         XCTAssertNotNil(vm.llmTestedAt)
-        XCTAssertEqual(LLMHealthSummary.sentence(vm.llmHealth!), "Rôle LLM en échec : Réponses (clé refusée).")
+        XCTAssertEqual(LLMHealthSummary.sentence(vm.llmHealth!), "Rôle LLM en échec : Reflect (clé refusée).")
         t.on("POST", "\(bankPath)/health/llm", json: #"{"detail":"boom"}"#, status: 500)
         await vm.testLLM()
         XCTAssertNil(vm.llmHealth, "l'ancien résultat ne doit pas passer pour celui du test raté")

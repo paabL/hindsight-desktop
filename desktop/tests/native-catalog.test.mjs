@@ -19,10 +19,10 @@ test('le catalogue serveur traduit tous ses libellés français fixes', () => {
     if (/[àâçéèêëîïôùûüœ]/i.test(text))
       assert.notEqual(nativeCatalogText(text), text, `Traduction absente : ${text}`);
   }
-  // Libellés d'opération : les noms de fonctions de l'app (Recherche, Réponses, Consolidation).
+  // Libellés d'opération : les noms de fonctions de l'app (Recall, Reflect, Consolidation).
   for (const [fr, en] of [
-    ['Recherche', 'Search'],
-    ['Réponses', 'Answers'],
+    ['Recall', 'Recall'],
+    ['Reflect', 'Reflect'],
     ['Consolidation', 'Consolidation'],
   ]) {
     assert.equal(nativeCatalogText(`${fr} : modèle`), `${en}: model`);

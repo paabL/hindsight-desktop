@@ -1,16 +1,13 @@
 import { useBulkSelection } from '../components/BulkSelection';
 import { getLocale, useI18n } from '../i18n';
 import { translate as tr } from '../i18n-core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownToLine,
   ArrowRight,
   BookOpen,
   Check,
   CircleHelp,
   Clock3,
-  FolderPlus,
-  Layers3,
   Pencil,
   Plus,
   RotateCcw,
@@ -36,6 +33,7 @@ import {
   date,
   number,
 } from '../ui';
+import { normalize, viewLabel } from '../navigation';
 import { nativeSystemMessage } from '../native-messages';
 import { OBSERVATION_SCOPES, isListedScope } from '../observation-scopes';
 import { factTypeLabel, factTypePluralLabel } from '../fact-types';
@@ -93,6 +91,42 @@ function documentEventSummary(event: Row) {
       );
   }
   return parts.join(' · ');
+}
+
+/** Une seule ouverture en cours par vue. Un document indisponible laisse la liste à l’écran. */
+export function useDocumentReader(run: Request, busy: boolean, notify: PageProps['notify']) {
+  const [document, setDocument] = useState<Row>();
+  const sequence = useRef(0);
+  useEffect(
+    () => () => {
+      sequence.current++;
+    },
+    [],
+  );
+  async function openSource(id: string) {
+    const current = ++sequence.current;
+    const result = await run('document.open', { id });
+    if (current !== sequence.current) return;
+    if (result?.document && !result.error) setDocument(result);
+    else
+      notify(
+        result?.error
+          ? nativeSystemMessage(result.error)
+          : tr(
+              'Impossible d’ouvrir le document source.',
+              'The source document could not be opened.',
+            ),
+      );
+  }
+  const reader = document && (
+    <DocumentReader
+      reader={document}
+      run={run}
+      busy={busy}
+      onClose={() => setDocument(undefined)}
+    />
+  );
+  return { reader, openSource };
 }
 
 export function DocumentReader({
@@ -344,11 +378,14 @@ export function DocumentReader({
   );
 }
 
+// Le serveur 1.3 emploie is_page. L'ancien nom reste en lecture pour les banques précédentes.
+const isPage = (model: Row): boolean => model.is_page ?? model.is_knowledge_page ?? false;
+
 export function Models({ data, run, busy, notify }: PageProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [model, setModel] = useState<Row | null>(null);
-  const [create, setCreate] = useState(false);
+  const [create, setCreate] = useState<'page' | 'model' | null>(null);
   const [name, setName] = useState('');
   const [question, setQuestion] = useState('');
   // Nom et question modifiés depuis la page ouverte ; la fenêtre se referme quand la page relue les porte.
@@ -357,8 +394,14 @@ export function Models({ data, run, busy, notify }: PageProps) {
   const [draftQuery, setDraftQuery] = useState('');
   const [submitted, setSubmitted] = useState<{ name: string; query: string } | null>(null);
   const allModels: Row[] | undefined = Array.isArray(data.models) ? data.models : undefined;
-  const models: Row[] = (allModels || []).filter((m: Row) =>
-    `${m.name} ${m.source_query}`.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')),
+  const [kind, setKind] = useState('all');
+  const needle = normalize(query);
+  const filtered = !!needle || kind !== 'all';
+  const models = (allModels ?? []).filter(
+    (item) =>
+      (kind === 'all' || (kind === 'pages') === isPage(item)) &&
+      (!needle ||
+        normalize([item.name, item.source_query, ...(item.tags || [])].join(' ')).includes(needle)),
   );
   const modelError = data.modelError ? nativeSystemMessage(data.modelError) : null;
   // Après une suppression confirmée, la liste rechargée ne contient plus l’élément ouvert.
@@ -398,7 +441,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
       setSubmitted(null);
     }
   }, [shown, submitted]);
-  // Régénération en attente ou en cours (opérations de Traitements) : l'état prime sur « À régénérer ».
+  // Régénération en attente ou en cours : l'état prime sur « À régénérer ».
   const refreshing = new Set<string>(Array.isArray(data.refreshing) ? data.refreshing : []);
   if (data.refreshBatch?.currentID) refreshing.add(data.refreshBatch.currentID);
   const canRefresh = !data.batchRunning && allModels?.some((item) => !refreshing.has(item.id));
@@ -411,11 +454,10 @@ export function Models({ data, run, busy, notify }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Le savoir qui se construit', 'Knowledge that grows')}
-        title={t('Connaissances', 'Knowledge')}
+        title={viewLabel('models')}
         description={t(
-          'Ce que la banque sait d’un sujet, rédigé à partir de ses faits : les pages de connaissance, tenues par le serveur, et les modèles mentaux, des questions que vous suivez.',
-          'What the bank knows about a topic, written from its facts: knowledge pages, kept by the server, and mental models, questions you follow.',
+          'Les pages suivent un sujet. Les modèles mentaux répondent à une question enregistrée.',
+          'Pages track a topic. Mental models answer a saved question.',
         )}
         actions={
           <>
@@ -434,8 +476,13 @@ export function Models({ data, run, busy, notify }: PageProps) {
             >
               {t('Tout régénérer', 'Regenerate all')}
             </Button>
-            <Button kind="primary" icon={Plus} onClick={() => setCreate(true)}>
-              {t('Nouveau modèle mental', 'New mental model')}
+            <Button
+              kind="primary"
+              icon={Plus}
+              disabled={busy}
+              onClick={() => setCreate(data.pagesAPI && kind !== 'models' ? 'page' : 'model')}
+            >
+              {data.pagesAPI ? t('Nouveau', 'New') : t('Nouveau modèle mental', 'New mental model')}
             </Button>
           </>
         }
@@ -446,14 +493,23 @@ export function Models({ data, run, busy, notify }: PageProps) {
           <Search size={17} />
           <input
             aria-label={t('Filtrer les connaissances', 'Filter knowledge')}
-            placeholder={t('Retrouver une connaissance…', 'Find knowledge…')}
+            placeholder={t('Nom, question ou étiquette…', 'Name, question or tag…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        <select
+          value={kind}
+          aria-label={t('Type de contenu', 'Content type')}
+          onChange={(event) => setKind(event.target.value)}
+        >
+          <option value="all">{t('Tous les types', 'All types')}</option>
+          <option value="pages">Pages</option>
+          <option value="models">{t('Modèles mentaux', 'Mental models')}</option>
+        </select>
         {allModels && (
           <span className="toolbar-count" role="status">
-            {query.trim() && models.length !== allModels.length
+            {filtered && models.length !== allModels.length
               ? t(
                   `${number(models.length)} sur ${number(allModels.length)}`,
                   `${number(models.length)} of ${number(allModels.length)}`,
@@ -478,9 +534,10 @@ export function Models({ data, run, busy, notify }: PageProps) {
         <Loading />
       ) : models.length ? (
         <div className="model-grid">
-          {models.map((m, i) => (
+          {models.map((m) => (
             <button
               key={m.id}
+              disabled={busy}
               className="model-card"
               onClick={() =>
                 void open(m.id).catch((error: unknown) =>
@@ -494,7 +551,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
             >
               <div className="model-card-top">
                 <span className="model-kind">
-                  {m.is_knowledge_page
+                  {isPage(m)
                     ? t('Page de connaissance', 'Knowledge page')
                     : t('Modèle mental', 'Mental model')}
                 </span>
@@ -544,19 +601,29 @@ export function Models({ data, run, busy, notify }: PageProps) {
         <Empty
           icon={BookOpen}
           title={
-            query
-              ? t('Aucune connaissance ne correspond', 'No matching knowledge')
-              : t('Faites émerger le savoir', 'Bring knowledge together')
+            filtered
+              ? t('Aucun résultat', 'No results')
+              : t('Aucune page ni modèle mental', 'No pages or mental models')
           }
-          description={t(
-            'Posez une question durable, comme les décisions d’architecture ou les priorités d’un projet.',
-            'Ask a lasting question, such as architecture decisions or project priorities.',
-          )}
+          description={
+            !filtered
+              ? t(
+                  'Créez un modèle mental pour suivre une question dans le temps.',
+                  'Create a mental model to track a question over time.',
+                )
+              : undefined
+          }
           action={
-            <Button icon={Plus} onClick={() => setCreate(true)}>
-              {' '}
-              {t('Créer un modèle mental', 'Create a mental model')}
-            </Button>
+            filtered ? (
+              <Button
+                onClick={() => {
+                  setQuery('');
+                  setKind('all');
+                }}
+              >
+                {t('Effacer les filtres', 'Clear filters')}
+              </Button>
+            ) : undefined
           }
         />
       )}
@@ -575,7 +642,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
           )}
           <div className="reader-meta">
             <Badge>
-              {shown.is_knowledge_page
+              {isPage(shown)
                 ? t('Page de connaissance', 'Knowledge page')
                 : t('Modèle mental', 'Mental model')}
             </Badge>
@@ -599,8 +666,8 @@ export function Models({ data, run, busy, notify }: PageProps) {
                   title={
                     refreshing.has(shown.id)
                       ? t(
-                          'Une régénération est déjà en cours ou en file (Activité › Traitements).',
-                          'A regeneration is already running or queued (Activity › Processing).',
+                          'Une régénération est déjà en cours ou en file (Configuration de la banque › Opérations).',
+                          'A regeneration is already running or queued (Bank Configuration › Operations).',
                         )
                       : t(
                           'Fait réécrire cette connaissance par le LLM à partir des faits actuels (appel LLM).',
@@ -641,7 +708,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
               }}
             >
               <label>
-                {shown.is_knowledge_page
+                {isPage(shown)
                   ? t('Nom de la page de connaissance', 'Knowledge page name')
                   : t('Nom du modèle mental', 'Mental model name')}
                 <input required value={draftName} onChange={(e) => setDraftName(e.target.value)} />
@@ -700,23 +767,52 @@ export function Models({ data, run, busy, notify }: PageProps) {
       )}
       {create && (
         <Modal
-          title={t('Un nouveau modèle mental', 'A new mental model')}
-          subtitle={t(
-            'Une question durable pour relier vos connaissances.',
-            'A lasting question to connect your knowledge.',
-          )}
-          onClose={() => setCreate(false)}
+          title={
+            create === 'page'
+              ? t('Nouvelle page', 'New page')
+              : t('Nouveau modèle mental', 'New mental model')
+          }
+          onClose={() => setCreate(null)}
         >
           <form
             className="form-stack"
             onSubmit={(e) => {
               e.preventDefault();
-              void run('model.create', { name, query: question }).then(() => setCreate(false));
+              if (busy || !name.trim() || !question.trim()) return;
+              void run(create === 'page' ? 'page.create' : 'model.create', {
+                name: name.trim(),
+                query: question.trim(),
+              }).then((result) => {
+                if (result?.confirmations?.length) setCreate(null);
+              });
             }}
           >
+            {data.pagesAPI && (
+              <Tabs<'page' | 'model'>
+                label={t('Type de contenu', 'Content type')}
+                items={[
+                  { id: 'page', label: 'Page' },
+                  { id: 'model', label: t('Modèle mental', 'Mental model') },
+                ]}
+                value={create}
+                onChange={setCreate}
+              />
+            )}
+            <p className="form-hint">
+              {create === 'page'
+                ? t(
+                    'La page est créée à la racine. Le serveur définit quand la mettre à jour.',
+                    'The page is created at the root. The server sets its refresh schedule.',
+                  )
+                : t(
+                    'Le modèle mental conserve une question et la réponse générée à partir de la banque.',
+                    'A mental model saves a question and the answer generated from this bank.',
+                  )}
+            </p>
             <label>
-              {' '}
-              {t('Nom du modèle mental', 'Mental model name')}
+              {create === 'page'
+                ? t('Nom de la page', 'Page name')
+                : t('Nom du modèle mental', 'Mental model name')}
               <input
                 required
                 value={name}
@@ -741,12 +837,12 @@ export function Models({ data, run, busy, notify }: PageProps) {
             <p className="form-hint">
               {' '}
               {t(
-                'La génération utilise le modèle des Connaissances (Modèles). L’estimation sera présentée avant confirmation.',
-                'Generation uses the Knowledge model (Models). An estimate will be shown before you confirm.',
+                'Vous confirmerez la génération avant tout appel au modèle.',
+                'You’ll confirm generation before the model runs.',
               )}
             </p>
             <div className="modal-actions">
-              <Button onClick={() => setCreate(false)} type="button">
+              <Button onClick={() => setCreate(null)} type="button">
                 {' '}
                 {t('Annuler', 'Cancel')}
               </Button>
@@ -756,7 +852,7 @@ export function Models({ data, run, busy, notify }: PageProps) {
                 disabled={!name.trim() || !question.trim() || busy}
               >
                 {' '}
-                {t('Créer le modèle mental', 'Create mental model')}
+                {t('Continuer', 'Continue')}
               </Button>
             </div>
           </form>
@@ -812,13 +908,14 @@ function AnswerPending({
   );
 }
 
-/** Pertinence affichée : le score final porte des bonus (date, récence, preuves) et peut dépasser 1. */
-const relevance = (score: number) => Math.min(100, Math.round(score * 100));
+// Le score de classement peut dépasser 1. Il ne représente pas une probabilité.
+const formatScore = (score: number) =>
+  score.toLocaleString(getLocale(), { maximumFractionDigits: 3 });
 /** Détail d’un score de recherche, au survol : chaque étape présente, puis le score final. */
 function scoreDetail(hit: Row, t: (fr: string, en: string) => string): string | undefined {
   const s = hit.scores;
   if (!s || typeof s.final !== 'number') return undefined;
-  const f = (n: number) => n.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
+  const f = formatScore;
   return [
     s.reranker != null && t(`Classement : ${f(s.reranker)}`, `Ranking: ${f(s.reranker)}`),
     s.semantic != null && t(`Sens : ${f(s.semantic)}`, `Meaning: ${f(s.semantic)}`),
@@ -832,75 +929,144 @@ function scoreDetail(hit: Row, t: (fr: string, en: string) => string): string | 
     .join('\n');
 }
 
-export function SearchPage({ data, run, busy, notify }: PageProps) {
+// Les dates du formulaire sont des jours locaux. Le serveur reçoit une borne de fin exclusive.
+function localDay(value?: string, shift = 0) {
+  if (!value) return '';
+  const day = new Date(value);
+  if (!Number.isFinite(day.getTime())) return '';
+  day.setDate(day.getDate() + shift);
+  return [
+    day.getFullYear(),
+    String(day.getMonth() + 1).padStart(2, '0'),
+    String(day.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+type SearchProps = PageProps & { reflect: boolean };
+export function SearchPage(props: SearchProps) {
   const { t } = useI18n();
-  const [mode, setMode] = useState('recall');
-  const [query, setQuery] = useState('');
-  const [tags, setTags] = useState('');
-  const [budget, setBudget] = useState('mid');
-  const [prune, setPrune] = useState('');
-  const [dedup, setDedup] = useState('');
+  const { reflect, data } = props;
+  return (
+    <>
+      <PageHeader
+        title={viewLabel(reflect ? 'reflect' : 'search')}
+        description={
+          reflect
+            ? t(
+                'Posez une question à la banque. Reflect rédige une réponse et indique les souvenirs utilisés.',
+                'Ask your bank a question. Reflect writes an answer and shows the memories it used.',
+              )
+            : t(
+                'Retrouvez les souvenirs pertinents par le sens ou cherchez les mots exacts.',
+                'Find relevant memories by meaning or look up the exact words.',
+              )
+        }
+      />
+      {data.hits || data.error || data.answering ? <SearchForm {...props} /> : <Loading />}
+    </>
+  );
+}
+
+function SearchForm({ data, run, busy, navigate, reflect, notify }: SearchProps) {
+  const { t } = useI18n();
+  const [mode, setMode] = useState(
+    reflect ? 'reflect' : data.resultMode === 'text' ? 'text' : 'recall',
+  );
+  const [query, setQuery] = useState<string>(
+    data.answering && reflect ? data.answeringQuery || '' : data.resultQuery || '',
+  );
+  const filter = data.filter;
+  const [tags, setTags] = useState<string>(filter?.tags?.join(', ') || '');
+  const [budget, setBudget] = useState<string>(data.budget || 'mid');
+  const [prune, setPrune] = useState(String(data.prune ?? ''));
+  const [dedup, setDedup] = useState(String(data.dedup ?? ''));
   const [filters, setFilters] = useState(false);
-  const [type, setType] = useState('');
-  const [entity, setEntity] = useState('');
-  const [task, setTask] = useState('');
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [searched, setSearched] = useState(false);
-  const [reader, setReader] = useState<Row | null>(null);
-  const suggestions = [
-    t('Les dernières décisions', 'Recent decisions'),
-    t('Les problèmes déjà résolus', 'Problems already solved'),
-    t('Les prochaines étapes', 'Next steps'),
-  ];
-  const hits: Row[] = data.hits || [];
-  // Réponses (reflect) n’applique ni l’entité ni la période : ces filtres sont masqués.
-  const reflect = mode === 'reflect';
-  // Une réponse en cours de rédaction occupe la recherche jusqu’à sa fin ou son annulation.
+  const [type, setType] = useState<string>(filter?.type || '');
+  const [entity, setEntity] = useState<string>(filter?.entity || '');
+  const [task, setTask] = useState<string>(filter?.task || '');
+  const [start, setStart] = useState(localDay(filter?.start));
+  const [end, setEnd] = useState(localDay(filter?.end, -1));
+  const { reader, openSource } = useDocumentReader(run, busy, notify);
+  const matching = !data.resultMode || data.resultMode === mode;
+  const searched = matching && data.resultQuery != null;
+  const textOnly = mode === 'text';
+  const invalidRange = !!start && !!end && start > end;
+  const activeFilters = [
+    tags.trim(),
+    type,
+    task.trim(),
+    entity,
+    start,
+    end,
+    !textOnly && budget !== 'mid',
+    mode === 'recall' && prune,
+    mode === 'recall' && dedup,
+  ].filter(Boolean).length;
+  function reset() {
+    setTags('');
+    setType('');
+    setTask('');
+    setEntity('');
+    setStart('');
+    setEnd('');
+    setBudget('mid');
+    setPrune('');
+    setDedup('');
+  }
+  const suggestions = reflect
+    ? [
+        t('Quelles décisions avons-nous prises ?', 'What have we decided?'),
+        t('Quels problèmes restent à résoudre ?', 'Which issues are still open?'),
+        t('Quelles sont nos priorités ?', 'What are our priorities?'),
+      ]
+    : [
+        t('Les dernières décisions', 'Recent decisions'),
+        t('Les problèmes déjà résolus', 'Problems already solved'),
+        t('Les prochaines étapes', 'Next steps'),
+      ];
   const answering = !!data.answering;
+  const hits: Row[] = matching && !(answering && reflect) ? data.hits || [] : [];
+  function canSearch(text: string) {
+    return (
+      !busy && !answering && !invalidRange && (!!text.trim() || (textOnly && activeFilters > 0))
+    );
+  }
   async function search(text = query) {
+    if (!canSearch(text)) return;
     setQuery(text);
-    setSearched(true);
+    const until = new Date(end + 'T00:00:00');
+    until.setDate(until.getDate() + 1);
     await run('search', {
-      query: text,
+      query: text.trim(),
       mode,
       budget,
-      prune: prune === '' ? null : prune === 'true',
-      dedup: dedup === '' ? null : dedup === 'true',
+      prune: mode !== 'recall' || prune === '' ? null : prune === 'true',
+      dedup: mode !== 'recall' || dedup === '' ? null : dedup === 'true',
       tags: tags
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean),
       types: type ? [type] : [],
       entity: reflect ? '' : entity,
-      task,
+      task: task.trim(),
       start: !reflect && start ? new Date(start + 'T00:00:00').toISOString() : null,
-      end:
-        !reflect && end
-          ? new Date(new Date(end + 'T00:00:00').getTime() + 86400000).toISOString()
-          : null,
+      end: !reflect && end ? until.toISOString() : null,
     });
   }
   return (
     <>
-      <PageHeader
-        eyebrow={t('Retrouvez le fil', 'Pick up the thread')}
-        title={t('Recherche', 'Search')}
-        description={t(
-          'Recherche sémantique, texte exact ou réponse générée à partir des faits.',
-          'Semantic search, exact text, or an answer generated from facts.',
-        )}
-      />
       <div className="search-workspace card">
-        <Tabs
-          value={mode}
-          onChange={setMode}
-          items={[
-            { id: 'recall', label: t('Recherche par le sens', 'Search by meaning') },
-            { id: 'text', label: t('Texte exact', 'Exact text') },
-            { id: 'reflect', label: t('Réponses', 'Answers') },
-          ]}
-        />
+        {!reflect && (
+          <Tabs
+            label={t('Mode de recherche', 'Search mode')}
+            value={mode}
+            onChange={setMode}
+            items={[
+              { id: 'recall', label: t('Recherche par le sens', 'Search by meaning') },
+              { id: 'text', label: t('Texte exact', 'Exact text') },
+            ]}
+          />
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -908,9 +1074,11 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
           }}
         >
           <div className="search-large">
-            <Search size={24} strokeWidth={1.4} />
+            {reflect ? <Sparkles size={22} /> : <Search size={22} />}
             <input
-              aria-label={t('Votre recherche', 'Your search')}
+              aria-label={
+                reflect ? t('Votre question', 'Your question') : t('Votre recherche', 'Your search')
+              }
               placeholder={
                 mode === 'reflect'
                   ? t('Que souhaitez-vous comprendre ?', 'What would you like to understand?')
@@ -925,7 +1093,7 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
             <Button
               kind="primary"
               icon={mode === 'reflect' ? Sparkles : ArrowRight}
-              disabled={busy || answering || !query.trim()}
+              disabled={!canSearch(query)}
             >
               {mode === 'reflect'
                 ? t('Obtenir une réponse', 'Get an answer')
@@ -937,19 +1105,25 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
               <CircleHelp size={14} />
               {mode === 'reflect'
                 ? t(
-                    'Une réponse rédigée à partir des faits · utilise le modèle des Réponses (Modèles)',
-                    'An answer based on facts · uses the Answers model (Models)',
+                    'Vous confirmez chaque appel au modèle avant l’envoi.',
+                    'You confirm each request before it is sent to the model.',
                   )
                 : mode === 'text'
-                  ? t('Recherche les mots exacts dans les faits', 'Search for exact words in facts')
-                  : t(
-                      'Recherche sémantique · sans génération de réponse',
-                      'Semantic search · no answer generation',
-                    )}
+                  ? t(
+                      'Vous pouvez utiliser les filtres seuls.',
+                      'You can search with filters alone.',
+                    )
+                  : t('Résultats classés par pertinence', 'Results ranked by relevance')}
             </span>
-            <button className="text-button" type="button" onClick={() => setFilters(!filters)}>
+            <button
+              className="text-button"
+              type="button"
+              aria-expanded={filters}
+              onClick={() => setFilters(!filters)}
+            >
               <Tag size={14} />
               {t('Filtres', 'Filters')}
+              {activeFilters ? ' · ' + activeFilters : ''}
             </button>
           </div>
           {filters && (
@@ -963,17 +1137,17 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
                   placeholder={t('projet:horizon, décision', 'project:horizon, decision')}
                 />
               </label>
+              {!textOnly && (
+                <label>
+                  {t('Profondeur', 'Depth')}
+                  <select value={budget} onChange={(e) => setBudget(e.target.value)}>
+                    <option value="low">{t('Rapide', 'Quick')}</option>
+                    <option value="mid">{t('Équilibrée', 'Balanced')}</option>
+                    <option value="high">{t('Approfondie', 'Thorough')}</option>
+                  </select>
+                </label>
+              )}
               <label>
-                {' '}
-                {t('Profondeur', 'Depth')}
-                <select value={budget} onChange={(e) => setBudget(e.target.value)}>
-                  <option value="low">{t('Rapide', 'Quick')}</option>
-                  <option value="mid">{t('Équilibrée', 'Balanced')}</option>
-                  <option value="high">{t('Approfondie', 'Thorough')}</option>
-                </select>
-              </label>
-              <label>
-                {' '}
                 {t('Type de fait', 'Fact type')}
                 <select value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="">{t('Tous les types', 'All types')}</option>
@@ -1060,31 +1234,49 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
                   </p>
                 </>
               )}
+              {!!activeFilters && (
+                <Button kind="ghost" type="button" onClick={reset}>
+                  {t('Réinitialiser les filtres', 'Reset filters')}
+                </Button>
+              )}
             </div>
+          )}
+          {invalidRange && (
+            <ErrorNotice
+              message={t(
+                'La date de fin précède la date de début.',
+                'The end date is before the start date.',
+              )}
+            />
           )}
         </form>
       </div>
-      <ErrorNotice message={data.error} />
-      {answering && (
-        <AnswerPending
-          since={data.answeringSince}
-          query={data.answeringQuery}
-          onCancel={() => void run('search.cancel')}
-        />
-      )}
-      {!searched && !hits.length && !answering && (
+      {matching && <ErrorNotice message={data.error} />}
+      {answering &&
+        (reflect ? (
+          <AnswerPending
+            since={data.answeringSince}
+            query={data.answeringQuery}
+            onCancel={() => void run('search.cancel')}
+          />
+        ) : (
+          <div className="notice" role="status">
+            {t('Une réponse est en cours de rédaction.', 'An answer is being written.')}
+            <Button kind="ghost" onClick={() => navigate('reflect')}>
+              {t('Ouvrir Reflect', 'Open Reflect')}
+            </Button>
+          </div>
+        ))}
+      {!searched && !hits.length && !answering && !(matching && data.error) && !data.answer && (
         <div className="search-welcome">
-          <h2>{t('Rechercher dans la mémoire', 'Search memory')}</h2>
-          <p>
-            {' '}
-            {t(
-              'Saisissez une requête ou sélectionnez une recherche suggérée.',
-              'Enter a query or choose a suggested search.',
-            )}
-          </p>
+          <h2>
+            {reflect
+              ? t('Exemples de questions', 'Example questions')
+              : t('Recherches suggérées', 'Suggested searches')}
+          </h2>
           <div className="suggestion-chips">
             {suggestions.map((s) => (
-              <button onClick={() => void search(s)} key={s}>
+              <button onClick={() => void search(s)} key={s} disabled={!canSearch(s)}>
                 {s}
                 <ArrowRight size={14} />
               </button>
@@ -1092,10 +1284,10 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
           </div>
         </div>
       )}
-      {data.answer && (
+      {data.answer && !answering && (
         <section className="card answer-card">
           <CardHeader
-            title={t('Ce que votre mémoire en dit', 'What your memory says')}
+            title={data.resultQuery || t('Réponse', 'Answer')}
             action={
               <Badge tone="accent">
                 <Sparkles size={12} />
@@ -1112,10 +1304,13 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
             <h2>
               {data.answer
                 ? t('Les faits à l’origine de la réponse', 'Facts behind the answer')
-                : t('Dans votre mémoire', 'In your memory')}
+                : data.resultQuery || t('Souvenirs', 'Memories')}
             </h2>
             <span>
-              {number(data.total ?? hits.length)} {t('résultats', 'results')}
+              {number(data.total ?? hits.length)}{' '}
+              {(data.total ?? hits.length) === 1
+                ? t('résultat', 'result')
+                : t('résultats', 'results')}
             </span>
           </div>
           <div className="fact-list">
@@ -1138,10 +1333,7 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
                   )}
                   {hit.score != null && (
                     <span className="match-score" title={scoreDetail(hit, t)}>
-                      {t(
-                        `${relevance(hit.score)} % de pertinence`,
-                        `${relevance(hit.score)}% relevance`,
-                      )}
+                      Score {formatScore(hit.score)}
                     </span>
                   )}
                 </div>
@@ -1155,11 +1347,7 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
                   {(hit.documentID || hit.document_id) && (
                     <button
                       className="text-button"
-                      onClick={() =>
-                        void run('document.open', { id: hit.documentID || hit.document_id })
-                          .then(setReader)
-                          .catch(() => {})
-                      }
+                      onClick={() => void openSource(hit.documentID || hit.document_id)}
                     >
                       {' '}
                       {t('Voir le document source', 'View source document')}
@@ -1181,16 +1369,14 @@ export function SearchPage({ data, run, busy, notify }: PageProps) {
       {searched && !hits.length && !busy && !answering && !data.error && !data.answer && (
         <Empty
           icon={Search}
-          title={t('Pas encore de résultat', 'No results yet')}
+          title={t('Aucun résultat', 'No results')}
           description={t(
             'Essayez une autre formulation ou élargissez les filtres.',
             'Try different wording or broaden the filters.',
           )}
         />
       )}
-      {reader && (
-        <DocumentReader reader={reader} run={run} busy={busy} onClose={() => setReader(null)} />
-      )}
+      {reader}
     </>
   );
 }
@@ -1207,10 +1393,11 @@ export function BankDocuments({
   run,
   busy,
   refresh,
-}: Pick<PageProps, 'data' | 'run' | 'busy' | 'refresh'>) {
+  notify,
+}: Pick<PageProps, 'data' | 'run' | 'busy' | 'refresh' | 'notify'>) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
-  const [reader, setReader] = useState<Row | null>(null);
+  const { reader, openSource } = useDocumentReader(run, busy, notify);
   const [sort, setSort] = useState('recent');
   const documentName = (item: Row): string =>
     item.document_metadata?.title || item.title || item.id;
@@ -1308,7 +1495,6 @@ export function BankDocuments({
                   <th>{t('Faits extraits', 'Extracted facts')}</th>
                   <th>{t('Longueur', 'Length')}</th>
                   <th>{t('Mis à jour', 'Updated')}</th>
-                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -1318,11 +1504,9 @@ export function BankDocuments({
                     <td>
                       <button
                         className="document-cell"
-                        onClick={() =>
-                          void run('document.open', { id: item.id })
-                            .then(setReader)
-                            .catch(() => {})
-                        }
+                        title={documentName(item)}
+                        disabled={busy}
+                        onClick={() => void openSource(item.id)}
                       >
                         <span>
                           <strong>{documentName(item)}</strong>
@@ -1348,17 +1532,6 @@ export function BankDocuments({
                       )}
                     </td>
                     <td className="muted">{date(item.updated_at || item.created_at)}</td>
-                    <td>
-                      <IconButton
-                        icon={ArrowRight}
-                        label={`${t('Lire', 'Read')} ${documentName(item)}`}
-                        onClick={() =>
-                          void run('document.open', { id: item.id })
-                            .then(setReader)
-                            .catch(() => {})
-                        }
-                      />
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1394,9 +1567,7 @@ export function BankDocuments({
           </div>
         )}
       </section>
-      {reader && (
-        <DocumentReader reader={reader} run={run} busy={busy} onClose={() => setReader(null)} />
-      )}
+      {reader}
     </>
   );
 }

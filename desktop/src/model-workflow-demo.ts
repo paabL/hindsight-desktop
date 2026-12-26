@@ -5,8 +5,8 @@ const definitions = [
   ['default', 'LLM par défaut', 'LLM_', 'openai-codex', 'gpt-6-luna'],
   ['retain', 'Extraction des faits', 'RETAIN_LLM_', 'openai-codex', 'gpt-6-luna'],
   ['consolidation', 'Consolidation', 'CONSOLIDATION_LLM_', 'openai-codex', 'gpt-6-luna'],
-  ['reflect', 'Réponses', 'REFLECT_LLM_', 'claude-code', 'claude-sonnet-5-5'],
-  ['mental_model', 'Connaissances', 'MENTAL_MODEL_REFRESH_LLM_', 'openai-codex', 'gpt-6-luna'],
+  ['reflect', 'Reflect', 'REFLECT_LLM_', 'claude-code', 'claude-sonnet-5-5'],
+  ['mental_model', 'Pages', 'MENTAL_MODEL_REFRESH_LLM_', 'openai-codex', 'gpt-6-luna'],
   ['vlm', 'Vision', 'VLM_', 'gemini', 'gemini-3.5-flash'],
 ];
 const flags = [
@@ -17,7 +17,7 @@ const flags = [
 ];
 const providerChoices = [
   { id: 'claude-code', title: 'Claude Code' },
-  { id: 'openai-codex', title: 'ChatGPT / Codex' },
+  { id: 'openai-codex', title: 'ChatGPT / Codex (ce Mac)' },
   { id: 'antigravity', title: 'Antigravity' },
   { id: 'gemini', title: 'Gemini' },
 ];
@@ -114,7 +114,7 @@ export function modelWorkflowDemo() {
       { name: P + 'DECISION_MODEL_MODEL', label: 'Modèle', value: 'hs-decide-1-flash' },
       {
         name: P + 'REFLECT_USE_DECISION_MODEL',
-        label: 'Réponses : utiliser la décision',
+        label: 'Reflect : utiliser la décision',
         value: 'true',
       },
     ],
@@ -143,15 +143,15 @@ export function modelWorkflowDemo() {
   });
   const decisionRole = roles.find((role) => role.id === 'decision')!;
   decisionRole.fields.push(
-    { name: P + 'RECALL_DECISION_MODEL_PROVIDER', label: 'Recherche : fournisseur', value: '' },
+    { name: P + 'RECALL_DECISION_MODEL_PROVIDER', label: 'Recall : fournisseur', value: '' },
     {
       name: P + 'RECALL_DECISION_MODEL_PRUNE',
-      label: 'Recherche : écarter les faits inutiles',
+      label: 'Recall : écarter les faits inutiles',
       value: 'false',
     },
     {
       name: P + 'RECALL_DECISION_MODEL_DEDUP',
-      label: 'Recherche : retirer les doublons',
+      label: 'Recall : retirer les doublons',
       value: 'false',
     },
     {

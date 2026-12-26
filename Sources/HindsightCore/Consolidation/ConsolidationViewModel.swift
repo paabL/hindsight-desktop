@@ -2,7 +2,7 @@ import Foundation
 import HindsightAPI
 import Observation
 
-/// Mémoire › Consolidation : où en est la consolidation de la banque, à quel rythme, dans quelles portées,
+/// Souvenirs › Consolidation : où en est la consolidation de la banque, à quel rythme, dans quelles portées,
 /// et ce qu'elle a changé dans les observations. C'est aussi le seul endroit qui la lance.
 @MainActor
 @Observable

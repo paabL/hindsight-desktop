@@ -1,7 +1,7 @@
 import { translate as t } from './i18n-core.ts';
 
 // États d'un fichier ou d'une source par rapport à la banque : mêmes mots dans un dossier ordinaire et dans
-// un catalogue. « En file » attend l'extraction (« En attente » dans Traitements), jamais « En cours ».
+// un catalogue. « En file » attend l'extraction (« En attente » dans Opérations), jamais « En cours ».
 export const sharedFileStates = {
   get toUpload() {
     return t('À envoyer', 'To upload');

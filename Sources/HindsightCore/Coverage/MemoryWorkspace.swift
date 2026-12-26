@@ -685,7 +685,7 @@ public final class MemoryWorkspace {
         return document.originalText ?? ""
     }
     private func checkQueue(_ bank: String, client currentClient: HindsightClient) async throws {
-        if try await hasActiveWork(bank, client: currentClient) { throw failure("Des opérations sont encore en cours. Consultez « Activité › Traitements » puis actualisez.") }
+        if try await hasActiveWork(bank, client: currentClient) { throw failure("Des opérations sont encore en cours. Consultez « Configuration de la banque › Opérations » puis actualisez.") }
     }
     /// Refreshes only the local archive. It does not require or contact Hindsight.
     public func refreshSources(scope: MemoryFolderViewModel.CollectionScope? = nil) async {

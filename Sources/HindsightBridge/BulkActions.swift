@@ -30,9 +30,9 @@ extension DesktopBridge {
                     guard check.dryRun, check.counts == counts, self.app.session === s else { throw BridgeFailure(stale) }
                     let result = try await client.deleteDocuments(bank, ids: ids, dryRun: false)
                     guard !result.dryRun, let operation = result.operationId, !operation.isEmpty else {
-                        throw BridgeFailure("Vérifiez la suppression dans Traitements avant de réessayer.")
+                        throw BridgeFailure("Vérifiez la suppression dans Opérations avant de réessayer.")
                     }
-                    self.note = "Suppression en attente dans Traitements · \(operation)"
+                    self.note = "Suppression en attente dans Opérations · \(operation)"
                 } catch { self.note = error.userMessage }
             }
         } else {

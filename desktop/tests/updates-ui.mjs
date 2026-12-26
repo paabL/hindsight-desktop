@@ -152,7 +152,7 @@ try {
 
   // An active request, even one started from another settings tab, disables both update and
   // restart until it has completed.
-  const settingsTabs = page.getByRole('tablist', { name: 'Settings views' });
+  const settingsTabs = page.getByRole('tablist', { name: 'Settings' });
   await settingsTabs.getByRole('tab', { name: 'Server', exact: true }).click();
   await page.getByRole('button', { name: 'Apply and reconnect', exact: true }).click();
   await settingsTabs.getByRole('tab', { name: 'Application', exact: true }).click();

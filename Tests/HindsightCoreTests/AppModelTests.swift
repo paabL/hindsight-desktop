@@ -138,7 +138,7 @@ final class AppModelTests: XCTestCase {
         t.installStandardRoutes()
         let (app, _) = makeApp(t)
         await app.connect()
-        // La consolidation se lance et se reprend depuis sa vue (Mémoire › Consolidation), toujours après confirmation.
+        // La consolidation se lance et se reprend depuis sa vue (Souvenirs › Consolidation), toujours après confirmation.
         app.handle(.runConsolidation)
         XCTAssertEqual(app.selectedSection, .operations)
         XCTAssertNotNil(app.session?.consolidation.confirmation)

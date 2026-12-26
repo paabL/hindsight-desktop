@@ -51,7 +51,7 @@ public final class DashboardViewModel {
             }
             async let configReq = Self.capture { try await client.bankConfig(bank) }
             async let activeConsolidationsReq = ConsolidationStatus.activeOperations(client, bank)
-            // Mêmes compteurs que Traitements (une ligne lue par statut), pas ceux mis en cache par `/stats`.
+            // Mêmes compteurs que dans Opérations (une ligne lue par statut), pas ceux mis en cache par `/stats`.
             async let pendingReq = Self.capture { try await client.listOperations(bank, status: "pending", limit: 1, excludeParents: true).total }
             async let processingReq = Self.capture { try await client.listOperations(bank, status: "processing", limit: 1, excludeParents: true).total }
             async let modeReq = try? client.isConsultationOnly()

@@ -12,7 +12,7 @@ public struct DashboardSnapshot: Sendable {
     public var recentFailures: [OperationResponse] = []
     /// Consolidations en cours ou en file : on ne propose pas d'en lancer une autre.
     public var activeConsolidations = 0
-    /// Totaux vivants des opérations (en attente, en cours, en échec), lus comme dans Traitements :
+    /// Totaux vivants des opérations (en attente, en cours, en échec), lus comme dans Opérations :
     /// `/stats` met ses compteurs d'opérations en cache avec ses agrégats coûteux.
     public var operationCounts: [String: Int]?
     /// Même état de consolidation que la vue Consolidation.
@@ -123,7 +123,7 @@ public enum DashboardInsights {
                     id: "pending-consolidation", severity: running ? .info : stale ? .warning : .info,
                     title: st.pendingConsolidation == 1 ? "1 fait attend la consolidation" : "\(Format.number(st.pendingConsolidation)) faits attendent la consolidation",
                     detail: running
-                        ? "Une consolidation est en cours : elle les traite. Suivi dans « Activité › Traitements »."
+                        ? "Une consolidation est en cours : elle les traite. Suivi dans « Configuration de la banque › Opérations »."
                         : s.lastConsolidation.map { "Dernière consolidation : \(Self.relative($0, now: now))." } ?? "Aucune consolidation enregistrée.",
                     action: running ? .openOperations(status: "processing") : .runConsolidation,
                     actionTitle: running ? "Voir l'avancement" : "Lancer la consolidation"))

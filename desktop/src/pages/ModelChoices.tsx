@@ -27,8 +27,8 @@ export default function ModelChoices(props: PageProps) {
       <PageHeader
         title={t('Modèles', 'Models')}
         description={t(
-          'Quel modèle fait quoi, et où il tourne. Vos choix préparent le script du serveur : enregistrez-les, puis redémarrez.',
-          'Which model does what, and where it runs. Your choices prepare the server script: save them, then restart.',
+          'Choisissez les modèles du serveur. Enregistrez vos changements, puis redémarrez le serveur pour les appliquer.',
+          'Choose models for this server. Save your changes, then restart the server to apply them.',
         )}
       />
       <ErrorNotice message={data.error} />

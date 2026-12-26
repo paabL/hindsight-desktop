@@ -99,7 +99,7 @@ public final class PauseController {
 
     /// Refus d'un envoi depuis l'app pendant une pause.
     public func blockReason(_ bank: String) -> String? {
-        if globalPause { return "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Activité › Traitements »." }
+        if globalPause { return "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Configuration de la banque › Opérations »." }
         if pausedBanks.contains(bank) { return "La banque « \(bank) » est en pause : rien n'y est envoyé. Reprenez-la pour continuer." }
         return nil
     }
@@ -288,7 +288,7 @@ public final class PauseController {
                 : "Les consolidations reprennent là où la pause les avait arrêtées : " + r.restarted.joined(separator: ", ") + ".")
         }
         if !r.failures.isEmpty {
-            parts.append("Consolidation à relancer depuis Mémoire › Consolidation : " + r.failures.joined(separator: " ; ") + ".")
+            parts.append("Consolidation à relancer depuis Souvenirs › Consolidation : " + r.failures.joined(separator: " ; ") + ".")
         }
         return parts.map { " " + $0 }.joined()
     }

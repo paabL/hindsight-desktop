@@ -84,7 +84,16 @@ before(async () => {
       data = { items: [{ id: 'a' }, { id: 'b' }], total: 2, limit: 100, offset: 0 };
     else if (url.pathname.endsWith('/memories/invalidate'))
       data = { results: [{ memory_id: 'retained-fact', status: 'invalidated' }] };
-    else if (url.pathname.endsWith('/entities/graph'))
+    else if (url.pathname.endsWith('/pages') && request.method === 'POST')
+      data = { page_id: 'p-1', mental_model_id: 'm-1', operation_id: 'op-p' };
+    else if (url.pathname.endsWith('/entities')) {
+      const offset = Number(url.searchParams.get('offset'));
+      const items = [
+        { id: 'alice', canonical_name: 'Alice', mention_count: 7 },
+        { id: 'bob', canonical_name: 'Bob', mention_count: 1 },
+      ];
+      data = { items: items.slice(offset, offset + 1), total: items.length, limit: 1, offset };
+    } else if (url.pathname.endsWith('/entities/graph'))
       data = JSON.parse(
         await readFile(
           path.join(root, '../Tests/HindsightCoreTests/Fixtures/entity_graph.json'),
@@ -101,6 +110,13 @@ before(async () => {
       // Une réponse lente laisse le temps de suivre son attente et de l’annuler.
       if (slowReflect) await new Promise((resolve) => setTimeout(resolve, 3000));
       data = { text: 'Réponse du faux serveur, sans appel de modèle.' };
+    } else if (
+      url.pathname.endsWith('/recall') &&
+      JSON.parse(calls.at(-1).body).query === 'échec'
+    ) {
+      response.writeHead(500, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ detail: 'Erreur de test' }));
+      return;
     } else if (url.pathname.endsWith('/recall'))
       data = { results: [{ id: 'fact-1', text: 'Un fait synthétique.', type: 'world' }] };
     else if (url.pathname.endsWith('/memories/list')) {
@@ -148,7 +164,9 @@ after(async () => {
 });
 
 test('une lecture de banque ne déclenche aucune écriture', async () => {
+  const before = calls.length;
   await bridge.request('section', { section: 'admin' });
+  assert.ok(!calls.slice(before).some((c) => c.path.endsWith('/mental-models')));
   assert.equal(calls.filter((c) => c.method !== 'GET').length, 0);
   const result = await bridge.request('snapshot');
   assert.equal(result.app.connected, true);
@@ -225,8 +243,49 @@ test('les actions du lecteur refusent un document qui n’est plus ouvert', asyn
   assert.equal(calls.length, before);
 });
 
+test('une recherche en échec ne conserve pas les anciens résultats', async () => {
+  await bridge.request('section', { section: 'search' });
+  const first = await bridge.request('search', { query: 'un fait', mode: 'recall' });
+  assert.equal(first.data.hits.length, 1);
+  const failed = await bridge.request('search', { query: 'échec', mode: 'recall' });
+  assert.ok(failed.data.error);
+  assert.equal(failed.data.total, 0);
+  assert.deepEqual(failed.data.hits, []);
+});
+
+test('Entités suit la pagination réelle et ouvre uniquement les entités de la liste', async () => {
+  const first = await bridge.request('section', { section: 'entities' });
+  assert.equal(first.data.total, 2);
+  assert.equal(first.data.canLoadMore, true);
+  assert.equal(first.data.items[0].canonical_name, 'Alice');
+  await assert.rejects(bridge.request('entity.open', { id: 'bob' }), /Entité inconnue/);
+  const next = await bridge.request('entities.more');
+  assert.deepEqual(
+    next.data.items.map((row) => row.id),
+    ['alice', 'bob'],
+  );
+  assert.equal(next.data.canLoadMore, false);
+  assert.equal(calls.filter((c) => c.path.endsWith('/entities')).at(-1).query.offset, '1');
+  const detail = await bridge.request('entity.open', { id: 'bob' });
+  assert.equal(calls.at(-1).query.entity_id, 'bob');
+  assert.equal(detail.facts[0].documentID, 'source-document');
+  await bridge.request('entity.open', { id: 'alice', offset: 50 });
+  assert.equal(calls.at(-1).query.offset, '50');
+});
+
+test('suivre Pages ne recharge ni les réglages ni les directives', async () => {
+  const before = calls.length;
+  const pages = await bridge.request('section', { section: 'models' });
+  assert.equal(pages.data.pagesAPI, false);
+  await assert.rejects(bridge.request('page.create', { name: 'Plan', query: 'Quand ?' }), /1.3.0/);
+  assert.ok(calls.slice(before).some((c) => c.path.endsWith('/mental-models')));
+  assert.ok(!calls.slice(before).some((c) => /\/(config|directives)$/.test(c.path)));
+});
+
 test('reflect attend une confirmation et ne peut pas la rejouer', async () => {
   await bridge.request('section', { section: 'search' });
+  await bridge.request('search', { query: 'Faits mémorisés', mode: 'recall' });
+  await bridge.request('section', { section: 'reflect' });
   const before = calls.filter((c) => c.path.endsWith('/reflect')).length;
   const prepared = await bridge.request('search', { query: 'Question de test', mode: 'reflect' });
   assert.equal(calls.filter((c) => c.path.endsWith('/reflect')).length, before);
@@ -243,7 +302,13 @@ test('reflect attend une confirmation et ne peut pas la rejouer', async () => {
   }
   assert.equal(state.answering, false);
   assert.equal(state.answerReady, true);
-  const result = await bridge.request('section', { section: 'search', polling: true });
+  const previous = await bridge.request('section', { section: 'search' });
+  assert.equal(previous.answerReady, true);
+  assert.equal(previous.data.resultQuery, 'Faits mémorisés');
+  assert.equal(previous.data.hits[0].id, 'fact-1');
+  assert.equal(previous.data.answer, null);
+  const result = await bridge.request('section', { section: 'reflect', polling: true });
+  assert.equal(result.data.resultQuery, 'Question de test');
   assert.equal(result.answerReady, false);
   assert.equal(result.data.answering, false);
   assert.match(result.data.answer.text, /faux serveur/);
@@ -252,7 +317,7 @@ test('reflect attend une confirmation et ne peut pas la rejouer', async () => {
 });
 
 test('une réponse en cours se suit, refuse une autre recherche et s’annule', async () => {
-  await bridge.request('section', { section: 'search' });
+  await bridge.request('section', { section: 'reflect' });
   slowReflect = true;
   try {
     const prepared = await bridge.request('search', { query: 'Question lente', mode: 'reflect' });
@@ -272,12 +337,13 @@ test('une réponse en cours se suit, refuse une autre recherche et s’annule', 
     let result = started;
     for (let i = 0; i < 100 && result.answering; i++) {
       await new Promise((resolve) => setTimeout(resolve, 20));
-      result = await bridge.request('section', { section: 'search', polling: true });
+      result = await bridge.request('section', { section: 'reflect', polling: true });
     }
     assert.equal(result.answering, false);
     assert.equal(result.answerReady, false);
     assert.equal(result.data.answer, null);
     assert.equal(result.data.error, null);
+    assert.equal(result.data.resultQuery, null);
   } finally {
     slowReflect = false;
   }
@@ -583,4 +649,18 @@ test('1.3.3 invalidates only selected source facts after approval', async () => 
     memory_ids: args.ids,
     reason: 'duplicate',
   });
+});
+
+test('1.3.3 activates Pages on reconnect and creates only after confirmation', async () => {
+  apiVersion = '1.3.3';
+  await bridge.request('connect');
+  const pages = await bridge.request('section', { section: 'models' });
+  assert.equal(pages.data.pagesAPI, true);
+  const writes = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith('/pages'));
+  const prepared = await bridge.request('page.create', { name: 'Plan', query: 'Quand ?' });
+  assert.equal(writes().length, 0);
+  assert.equal(prepared.confirmations[0].title, 'Créer la page « Plan » ?');
+  await bridge.request('confirm', { id: prepared.confirmations[0].id, typed: '' });
+  assert.equal(writes().length, 1);
+  assert.deepEqual(JSON.parse(writes()[0].body), { name: 'Plan', source_query: 'Quand ?' });
 });

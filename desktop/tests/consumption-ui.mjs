@@ -229,7 +229,7 @@ try {
       args: { prices: { models: [], fixture: true } },
     });
     assert.ok(requests.every((request) => request.command !== 'subscription.refresh'));
-    // La pause se règle dans Traitements, à un seul endroit.
+    // La pause se règle dans Opérations, à un seul endroit.
     await expect(
       page.getByRole('button', { name: fr ? 'Mettre en pause' : 'Pause', exact: true }),
     ).toHaveCount(0);

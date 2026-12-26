@@ -98,7 +98,7 @@ try {
             }),
           );
         }
-        if (route === 'server') {
+        if (route === 'model-settings') {
           snapshot.data.accounts.find((account) => account.id === 'hindsight').status =
             'Connecté à Example';
         }
@@ -124,11 +124,11 @@ try {
     return page;
   };
 
-  // README: Overview in both themes, at 2x so it stays sharp on high-density displays.
+  // README: Home in both themes, at 2x so it stays sharp on high-density displays.
   for (const theme of ['light', 'dark']) {
     const overview = await open(theme, { width: 1440, height: 900 }, 2);
     await overview.goto(`${origin}/#dashboard`);
-    await expect(overview.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    await expect(overview.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
     await expect(overview.locator('.metrics-grid strong').first()).toHaveText('2,648');
     await overview.mouse.move(1420, 20);
     await overview.screenshot({
@@ -182,13 +182,13 @@ try {
     .getByRole('button', { name: /^Models/ })
     .click();
   // Accounts sit on the Models page, under the diagram.
-  await expect(page.locator('.account-status-dot')).toHaveCount(3);
+  await expect(page.locator('.account-status-dot')).toHaveCount(4);
   await page
     .locator('.account-card')
     .screenshot({ path: path.join(output, 'hindsight-accounts.png'), animations: 'disabled' });
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(
-    'Documentation screenshots updated: Overview, Models, Documents, a catalog, account status. Fictional data only.',
+    'Documentation screenshots updated: Home, Models, Documents, a catalog, account status. Fictional data only.',
   );
 } finally {
   await browser?.close();

@@ -4,17 +4,14 @@ import {
   Activity,
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
   ChevronRight,
   FileText,
   FolderPlus,
   GitBranch,
   Layers3,
-  Network,
-  RefreshCw,
   Search,
-  Sparkles,
-  TrendingUp,
+  Database,
+  Users,
 } from 'lucide-react';
 import type { PageProps, Row } from '../types';
 import {
@@ -26,7 +23,6 @@ import {
   ErrorNotice,
   IconButton,
   Loading,
-  Markdown,
   Metric,
   Modal,
   PageHeader,
@@ -36,16 +32,17 @@ import {
 } from '../ui';
 import { factTypeLabel, factTypePluralLabel } from '../fact-types';
 import { useBulkSelection } from '../components/BulkSelection';
-import { DocumentReader } from './Library';
+import { useDocumentReader } from './Library';
+import { viewLabel } from '../navigation';
 import { requestGraphMode } from '../graph-mode';
 import { nativeSystemMessage } from '../native-messages';
 import { serverFunctionLabel } from '../server-functions';
 import { axisMax, harnessName, summaryDays, type SummaryDay } from '../period-summary';
 
-export function Dashboard({ data, navigate, run, busy }: PageProps) {
+export function Dashboard({ data, navigate, run, busy, notify }: PageProps) {
   useI18n();
   const stats = data.snapshot?.stats || {};
-  const [reader, setReader] = useState<Row | null>(null);
+  const { reader, openSource } = useDocumentReader(run, busy, notify);
   // Totaux lus en direct quand le moteur les a (mêmes que Faits et Documents) ; sinon les statistiques du serveur.
   const liveTypes: Record<string, number> | undefined = data.snapshot?.liveFactTypes;
   const types = (
@@ -54,19 +51,19 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
       : Object.entries(stats.nodes_by_fact_type || {})
   ) as [string, number][];
   const factTotal = data.snapshot?.liveFactTotal ?? stats.total_nodes;
-  const observationTotal = liveTypes?.observation ?? stats.total_observations ?? 0;
+  const observationTotal =
+    liveTypes?.observation ??
+    stats.nodes_by_fact_type?.observation ??
+    stats.total_observations ??
+    0;
   const documentTotal = data.snapshot?.liveDocumentTotal ?? stats.total_documents;
   const operationCounts: Row | undefined = data.snapshot?.operationCounts;
   const recent: Row[] = data.snapshot?.recentDocuments || [];
-  const empty = Boolean(data.snapshot) && !Number(documentTotal);
+  const empty = documentTotal === 0;
+  const entityTotal = data.snapshot?.entityTotal;
   const header = (
     <PageHeader
-      eyebrow={t('Un regard d’ensemble', 'At a glance')}
-      title={t('Vue d’ensemble', 'Overview')}
-      description={t(
-        'L’état de votre banque, en quelques repères utiles.',
-        'Your memory bank at a glance.',
-      )}
+      title={viewLabel('dashboard')}
       actions={
         empty ? (
           <Button kind="primary" icon={FolderPlus} onClick={() => navigate('sources')}>
@@ -87,16 +84,16 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
     <>
       {header}
       <ErrorNotice message={data.error} />
-      <div className="metrics-grid three">
+      <div className={entityTotal == null ? 'metrics-grid three' : 'metrics-grid'}>
         <Metric
-          label={t('Faits en mémoire', 'Facts in memory')}
+          label={t('Souvenirs', 'Memories')}
           // Même total que la page Faits (lu en direct) : observations comprises.
           value={<AnimatedNumber value={factTotal} />}
           note={t(
             `Dont ${number(observationTotal)} ${observationTotal > 1 ? 'observations' : 'observation'}`,
             `Including ${number(observationTotal)} ${observationTotal === 1 ? 'observation' : 'observations'}`,
           )}
-          icon={Sparkles}
+          icon={Database}
           onClick={() => navigate('facts')}
         />
         <Metric
@@ -106,8 +103,8 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
             // La liste est triée par dernière modification (retag, retraitement compris), comme « Mis à jour » dans Documents.
             recent[0]?.updated_at
               ? t(
-                  `Dernière mise à jour le ${date(recent[0].updated_at)}`,
-                  `Last updated on ${date(recent[0].updated_at)}`,
+                  `Mis à jour le ${date(recent[0].updated_at)}`,
+                  `Updated ${date(recent[0].updated_at)}`,
                 )
               : undefined
           }
@@ -115,10 +112,20 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
           tone="sage"
           onClick={() => navigate('documents')}
         />
+        {entityTotal != null && (
+          <Metric
+            label={viewLabel('entities')}
+            value={<AnimatedNumber value={entityTotal} />}
+            note={t('Personnes, lieux, sujets', 'People, places, topics')}
+            icon={Users}
+            tone="lavender"
+            onClick={() => navigate('entities')}
+          />
+        )}
         <Metric
           label={t('Liens', 'Links')}
           value={<AnimatedNumber value={stats.total_links} />}
-          note={t('Entre les faits (statistiques du serveur)', 'Between facts (server statistics)')}
+          note={t('Entre les faits', 'Between facts')}
           icon={GitBranch}
           tone="blue"
           onClick={() => {
@@ -130,10 +137,10 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
       </div>
       <div className="two-columns">
         <section className="card">
-          <CardHeader title={t('De quoi se compose votre mémoire ?', 'What is in your memory?')} />
+          <CardHeader title={t('Répartition des souvenirs', 'Memory composition')} />
           {types.length ? (
             <div className="memory-breakdown">
-              {types.map(([key, count], i) => (
+              {types.map(([key, count]) => (
                 <div key={key}>
                   <div>
                     <strong>
@@ -141,14 +148,13 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
                         ? factTypePluralLabel(key)
                         : key}
                     </strong>
-                    <p>
-                      {number(count)} {t('faits', 'facts')}
-                    </p>
+                    <p>{number(count)}</p>
                   </div>
                   <div className="progress-track">
                     <span
+                      data-kind={key}
                       style={{
-                        width: `${Math.min(100, (count / (stats.total_nodes || 1)) * 100)}%`,
+                        width: `${Math.min(100, (count / (factTotal || 1)) * 100)}%`,
                         // Une part infime reste visible : quelques faits ne sont pas « aucun fait ».
                         minWidth: count ? 4 : 0,
                       }}
@@ -163,14 +169,14 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
         </section>
         <section className="card">
           <CardHeader
-            title={t('Traitements', 'Processing')}
+            title={viewLabel('operations')}
             action={
               <Button kind="ghost" icon={ArrowRight} onClick={() => navigate('operations')}>
-                {t('Voir l’activité', 'View activity')}
+                {t('Tout voir', 'View all')}
               </Button>
             }
           />
-          {/* Mêmes compteurs que Traitements (lus en direct), même état de consolidation que sa vue. */}
+          {/* Mêmes compteurs que dans Opérations (lus en direct), même état de consolidation que sa vue. */}
           <div className="queue-overview">
             <div>
               <span className="status-dot warning" />
@@ -222,7 +228,8 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
           <button
             key={doc.id}
             className="source-row"
-            onClick={() => void run('document.open', { id: doc.id }).then(setReader)}
+            disabled={busy}
+            onClick={() => void openSource(doc.id)}
           >
             <span className="source-row-main">
               <strong>{doc.document_metadata?.title || doc.title || doc.id}</strong>
@@ -239,9 +246,7 @@ export function Dashboard({ data, navigate, run, busy }: PageProps) {
       {data.partialErrors?.map((e: string) => (
         <ErrorNotice message={e} key={e} />
       ))}
-      {reader && (
-        <DocumentReader reader={reader} busy={busy} run={run} onClose={() => setReader(null)} />
-      )}
+      {reader}
     </>
   );
 }
@@ -422,7 +427,7 @@ function PeriodSummary({ summary, onTimeline }: { summary: Row; onTimeline: () =
   );
 }
 
-/** État de la consolidation, le même que dans sa vue (Mémoire › Consolidation) : désactivée, en cours, faits à consolider
+/** État de la consolidation, le même que dans sa vue (Souvenirs › Consolidation) : désactivée, en cours, faits à consolider
  * ou à jour, avec la date de la dernière consolidation qui a réellement traité des faits. */
 export function consolidationSummary(status: Row | undefined): {
   value: string;
@@ -469,7 +474,7 @@ function ConsolidationLine({
       </div>
     );
   const { value, tone } = consolidationSummary(status);
-  // La consolidation a sa vue (Mémoire › Consolidation) : la ligne y mène.
+  // La consolidation a sa vue (Souvenirs › Consolidation) : la ligne y mène.
   return (
     <button
       type="button"
@@ -563,7 +568,7 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
   const [query, setQuery] = useState(typeof data.query === 'string' ? data.query : '');
   const [type, setType] = useState(typeof data.type === 'string' ? data.type : 'all');
   const [limit, setLimit] = useState(80);
-  const [reader, setReader] = useState<Row | null>(null);
+  const { reader, openSource } = useDocumentReader(run, busy, notify);
   const loaded = Array.isArray(data.facts);
   const facts = (data.facts || []) as Row[];
   const bulk = useBulkSelection('facts', data, facts.slice(0, limit), busy, run);
@@ -575,15 +580,6 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
   async function searchBank(value = query, selectedType = type) {
     setLimit(80);
     await refresh({ query: value.trim(), type: selectedType });
-  }
-  async function openSource(id: string) {
-    const result = await run('document.open', { id });
-    if (result && !result.error) setReader(result);
-    else
-      notify(
-        result?.error ||
-          t('Impossible d’ouvrir le document source.', 'The source document could not be opened.'),
-      );
   }
   const summary = !loaded
     ? '—'
@@ -602,9 +598,8 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Ce que la banque retient', 'What the bank remembers')}
         actions={bulk.toolbar}
-        title={t('Faits', 'Facts')}
+        title={viewLabel('facts')}
         description={t(
           'Les faits extraits de vos documents et les observations qui les relient.',
           'The facts extracted from your documents and the observations that connect them.',
@@ -678,7 +673,7 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
               selection={bulk.checkbox(fact, fact.text)}
               fact={fact}
               busy={busy}
-              onSource={(id) => void openSource(id)}
+              onSource={openSource}
             />
           ))}
         </section>
@@ -705,19 +700,17 @@ export function Facts({ data, run, busy, refresh, notify }: PageProps) {
       {facts.length > limit && (
         <Button onClick={() => setLimit(limit + 80)}>{t('Afficher la suite', 'Show more')}</Button>
       )}
-      {reader && (
-        <DocumentReader reader={reader} busy={busy} run={run} onClose={() => setReader(null)} />
-      )}
+      {reader}
     </>
   );
 }
 
-export function Timeline({ data, run, busy, refresh }: PageProps) {
+export function Timeline({ data, run, busy, refresh, notify }: PageProps) {
   useI18n();
   const [query, setQuery] = useState('');
   const [axis, setAxis] = useState('event');
   const [limit, setLimit] = useState(80);
-  const [reader, setReader] = useState<Row | null>(null);
+  const { reader, openSource } = useDocumentReader(run, busy, notify);
   const groups = useMemo(() => {
     const map = new Map<string, Row[]>();
     for (const fact of (data.facts || []) as Row[]) {
@@ -756,7 +749,6 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Les idées dans le temps', 'Ideas over time')}
         title={t('Chronologie', 'Timeline')}
         description={t(
           'Reconstituez le fil des événements et des décisions.',
@@ -835,7 +827,7 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
                     fact={fact}
                     busy={busy}
                     showDate={false}
-                    onSource={(id) => void run('document.open', { id }).then(setReader)}
+                    onSource={openSource}
                   />
                 ))}
               </div>
@@ -857,9 +849,7 @@ export function Timeline({ data, run, busy, refresh }: PageProps) {
       {groups.reduce((n, [, f]) => n + f.length, 0) > limit && (
         <Button onClick={() => setLimit(limit + 80)}>{t('Afficher la suite', 'Show more')}</Button>
       )}
-      {reader && (
-        <DocumentReader reader={reader} run={run} busy={busy} onClose={() => setReader(null)} />
-      )}
+      {reader}
     </>
   );
 }
@@ -884,8 +874,7 @@ export function Audit({ data, run, busy }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Une mémoire qui s’explique', 'Understand your memory')}
-        title={t('Journaux', 'Logs')}
+        title={viewLabel('audit')}
         description={t(
           'Comprenez qui consulte votre mémoire et quels appels aux modèles ont été faits.',
           'See who reads your memory and which model calls were made.',

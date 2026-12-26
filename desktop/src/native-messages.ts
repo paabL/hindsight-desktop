@@ -20,8 +20,8 @@ const exact: Record<string, string> = {
     'Identical conversation already in the catalog.',
   'Réponse illisible dans le dialogue. Vérifiez l’archive.':
     'Unreadable response in this dialogue. Check the archive.',
-  "Le moteur Hindsight s'est interrompu. Vérifiez « Activité › Traitements » avant de réessayer, puis reconnectez le serveur.":
-    'The Hindsight engine stopped. Check Activity › Processing before trying again, then reconnect the server.',
+  "Le moteur Hindsight s'est interrompu. Vérifiez « Configuration de la banque › Opérations » avant de réessayer, puis reconnectez le serveur.":
+    'The Hindsight engine stopped. Check Bank Configuration › Operations before trying again, then reconnect the server.',
   'Actualisez la liste des sources.': 'Refresh the source list.',
   'Catalogue de sources incomplet ; actualisez la liste.':
     'The source catalog is incomplete. Refresh the list.',
@@ -82,8 +82,8 @@ const exact: Record<string, string> = {
   'Supprimer définitivement la sélection ?': 'Permanently delete the selection?',
   'Invalider les faits sélectionnés ?': 'Invalidate selected facts?',
   'La sélection a changé. Actualisez la liste.': 'The selection changed. Refresh the list.',
-  'Vérifiez la suppression dans Traitements avant de réessayer.':
-    'Check the deletion in Processing before trying again.',
+  'Vérifiez la suppression dans Opérations avant de réessayer.':
+    'Check the deletion in Operations before trying again.',
   'Découpage des conversations inconnu.': 'Unknown conversation splitting mode.',
   'Hindsight 1.3.3 requis.': 'Hindsight 1.3.3 required.',
   'Enregistrez le découpage avant l’essai.': 'Save the splitting mode before testing.',
@@ -111,8 +111,8 @@ const exact: Record<string, string> = {
   'Documents sélectionnés :': 'Selected documents:',
   '1 document existant sera REMPLACÉ : ses faits sont supprimés puis réextraits.':
     '1 existing document will be REPLACED: its facts are deleted and extracted again.',
-  "Les images intégrées aux HTML sont retirées. L'extraction se fait en tâche de fond ; suivez-la dans « Activité › Traitements ».":
-    'Images embedded in HTML are removed. Extraction runs in the background. Follow it in Activity › Processing.',
+  "Les images intégrées aux HTML sont retirées. L'extraction se fait en tâche de fond ; suivez-la dans « Configuration de la banque › Opérations ».":
+    'Images embedded in HTML are removed. Extraction runs in the background. Follow it in Bank Configuration › Operations.',
   "Ils s'appliquent aux PROCHAINES extractions, consolidations et réponses : les faits déjà extraits ne changent pas (retraitez un document pour lui appliquer la nouvelle extraction).":
     'They apply to FUTURE extractions, consolidations and answers. Facts already extracted do not change (reprocess a document to apply the new extraction to it).',
   "Conseil : testez d'abord l'extraction avec l'essai à blanc.":
@@ -190,8 +190,8 @@ const exact: Record<string, string> = {
   Consolider: 'Consolidate',
   'Reconsolider les faits en échec ?': 'Reconsolidate failed facts?',
   Reconsolider: 'Reconsolidate',
-  "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Réglages › Comportement de la mémoire › Consolidation ».":
-    'Consolidation is turned off for this memory bank: the server does not create observations. Turn on “Create observations” in Settings › Memory behavior › Consolidation.',
+  "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Configuration de la banque › Configuration › Consolidation ».":
+    'Consolidation is turned off for this memory bank: the server does not create observations. Turn on “Create observations” in Bank Configuration › Configuration › Consolidation.',
   'Une consolidation est déjà en cours pour cette banque.':
     'A consolidation is already running for this memory bank.',
   'Rien à consolider : tous les faits de cette banque sont déjà consolidés.':
@@ -208,12 +208,15 @@ const exact: Record<string, string> = {
   'Mettre toutes les banques en pause ?': 'Pause all memory banks?',
   'Reprendre toutes les banques ?': 'Resume all memory banks?',
   'Toutes les banques sont déjà en pause.': 'All memory banks are already paused.',
-  'Modèle mental créé ; sa génération est en file : suivi dans « Activité › Traitements ».':
-    'Mental model created. Its generation is queued: follow it in Activity › Processing.',
-  'Retraitement en file : suivez-le dans « Activité › Traitements ».':
-    'Reprocessing queued: follow it in Activity › Processing.',
-  "L'opération n'est pas encore terminée ; suivez-la dans « Activité › Traitements ».":
-    'The operation has not finished yet. Follow it in Activity › Processing.',
+  'Hindsight 1.3.0 requis.': 'Hindsight 1.3.0 is required.',
+  'Page créée. Suivi dans « Configuration de la banque › Opérations ».':
+    'Page created. Follow progress in Bank Configuration › Operations.',
+  'Modèle mental créé ; sa génération est en file : suivi dans « Configuration de la banque › Opérations ».':
+    'Mental model created. Its generation is queued: follow it in Bank Configuration › Operations.',
+  'Retraitement en file : suivez-le dans « Configuration de la banque › Opérations ».':
+    'Reprocessing queued: follow it in Bank Configuration › Operations.',
+  "L'opération n'est pas encore terminée ; suivez-la dans « Configuration de la banque › Opérations ».":
+    'The operation has not finished yet. Follow it in Bank Configuration › Operations.',
   'Consolidation automatique mise en accord avec la pause.':
     'Automatic consolidation now matches the pause.',
   "Aucune banque n'est en pause.": 'No memory bank is paused.',
@@ -362,8 +365,8 @@ const exact: Record<string, string> = {
   "Filtre d'opérations inconnu.": 'Unknown operations filter.',
   'Le test des LLM est désactivé sur ce serveur. La relance des opérations reste disponible. Pour activer ce diagnostic, ajoutez HINDSIGHT_API_ENABLE_BANK_LLM_HEALTH=true au script de lancement, puis redémarrez le serveur.':
     'LLM testing is disabled on this server. Retrying operations is still available. To enable this check, add HINDSIGHT_API_ENABLE_BANK_LLM_HEALTH=true to the launch script, then restart the server.',
-  "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Activité › Traitements ».":
-    'All memory banks are paused: nothing is sent. Resume from Activity › Processing.',
+  "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Configuration de la banque › Opérations ».":
+    'All memory banks are paused: nothing is sent. Resume from Bank Configuration › Operations.',
   'Toutes les banques sont en pause.': 'All memory banks are paused.',
   'Aucune opération en attente.': 'No pending operations.',
   "Le modèle installé sur ce Mac nécessite un serveur Hindsight local. Sélectionnez d'abord son adresse locale.":
@@ -567,8 +570,8 @@ const exact: Record<string, string> = {
     'Choose an unlinked source and an available document.',
   'Actualisez les sources de cette banque.': 'Refresh the sources for this memory bank.',
   'Document inconnu.': 'Unknown document.',
-  'Des opérations sont encore en cours. Consultez « Activité › Traitements » puis actualisez.':
-    'Operations are still running. Check Activity › Processing, then refresh.',
+  'Des opérations sont encore en cours. Consultez « Configuration de la banque › Opérations » puis actualisez.':
+    'Operations are still running. Check Bank Configuration › Operations, then refresh.',
   'Le serveur n’a pas accepté l’envoi. Vérifiez son état avant toute reprise.':
     'The server did not accept the upload. Check its state before retrying.',
   'Le lot initial ne correspond plus à la file locale.':
@@ -628,7 +631,7 @@ function mergeCounts(counts: string): string {
 }
 const toRestore = (banks?: string) => (banks ? ` To restore as soon as possible: ${banks}.` : '');
 // Consolidations relancées à la reprise (ou à relancer à la main), insérées avant « À rétablir… ».
-const RESTARTED = String.raw`( La consolidation de « .*? » reprend là où la pause l'avait arrêtée\.| Les consolidations reprennent là où la pause les avait arrêtées : .*?\.)?( Consolidation à relancer depuis Mémoire › Consolidation : .*?\.)?`;
+const RESTARTED = String.raw`( La consolidation de « .*? » reprend là où la pause l'avait arrêtée\.| Les consolidations reprennent là où la pause les avait arrêtées : .*?\.)?( Consolidation à relancer depuis Souvenirs › Consolidation : .*?\.)?`;
 const restartedText = (restarted?: string, unrestarted?: string) => {
   let text = '';
   const one = restarted?.match(/^ La consolidation de « (.*) » reprend/);
@@ -636,7 +639,7 @@ const restartedText = (restarted?: string, unrestarted?: string) => {
   if (one) text += ` Consolidation of “${one[1]}” picks up where the pause stopped it.`;
   else if (many) text += ` Consolidations pick up where the pause stopped them: ${many[1]}.`;
   const failed = unrestarted?.match(/: (.*)\.$/);
-  if (failed) text += ` Consolidation to restart from Memory › Consolidation: ${failed[1]}.`;
+  if (failed) text += ` Consolidation to restart from Memories › Consolidation: ${failed[1]}.`;
   return text;
 };
 const dashboardParts: Record<string, string> = {
@@ -665,7 +668,7 @@ const llmStatus: Record<string, string> = {
   'clé refusée': 'key rejected',
   'aucun fournisseur configuré': 'no provider configured',
 };
-/** « Extraction des faits (injoignable), Réponses (clé refusée) » : rôles et états traduits un à un. */
+/** « Extraction des faits (injoignable), Reflect (clé refusée) » : rôles et états traduits un à un. */
 function llmFailures(list: string) {
   return list
     .split(/(?<=\)), /)
@@ -880,9 +883,9 @@ const engineRules: Rule[] = [
     (detail) => `Failed: ${detail}. Check both memory banks before trying again.`,
   ],
   [
-    /^Fusion terminée(?: \(([^)]*)\))?(?: ; « (.*?) » (?:mène désormais à « (.*?) »|supprimée))?\.(?: ([\d\s,.]+) faits? (?:attend|attendent) la consolidation de « (.*) » : lancez-la depuis « Mémoire › Consolidation »\.)?$/,
+    /^Fusion terminée(?: \(([^)]*)\))?(?: ; « (.*?) » (?:mène désormais à « (.*?) »|supprimée))?\.(?: ([\d\s,.]+) faits? (?:attend|attendent) la consolidation de « (.*) » : lancez-la depuis « Souvenirs › Consolidation »\.)?$/,
     (counts, source, aliasTarget, waiting, target) =>
-      `Merge complete${counts ? ` (${mergeCounts(counts)})` : ''}${source ? (aliasTarget ? `; “${source}” now leads to “${aliasTarget}”` : `; “${source}” deleted`) : ''}.${waiting ? ` ${count(waiting, 'fact')} ${waiting.replace(/\D/g, '') === '1' ? 'is' : 'are'} waiting for consolidation in “${target}”. Run it from Memory › Consolidation.` : ''}`,
+      `Merge complete${counts ? ` (${mergeCounts(counts)})` : ''}${source ? (aliasTarget ? `; “${source}” now leads to “${aliasTarget}”` : `; “${source}” deleted`) : ''}.${waiting ? ` ${count(waiting, 'fact')} ${waiting.replace(/\D/g, '') === '1' ? 'is' : 'are'} waiting for consolidation in “${target}”. Run it from Memories › Consolidation.` : ''}`,
   ],
   [
     /^Fusion terminée(?: \(([^)]*)\))?\. « (.*) » est CONSERVÉE : (?:([\d\s,.]+) documents ignorés n'existent|(1) document ignoré n'existe) que dans la source\. Vérifiez, puis supprimez-la depuis « Réglages › Banque »\.$/,
@@ -957,22 +960,22 @@ const engineRules: Rule[] = [
   [/^Mettre « (.*) » en pause \?$/, (bank) => `Pause “${bank}”?`],
   [/^Tout régénérer dans « (.*) » \?$/, (bank) => `Regenerate all knowledge in “${bank}”?`],
   [
-    /^([\d\s,.]+) régénérations? mises? en file\. Suivi dans « Activité › Traitements »\.$/,
+    /^([\d\s,.]+) régénérations? mises? en file\. Suivi dans « Configuration de la banque › Opérations »\.$/,
     (n) =>
-      `${n} regeneration${n === '1' ? '' : 's'} queued. Follow progress in Activity › Processing.`,
+      `${n} regeneration${n === '1' ? '' : 's'} queued. Follow progress in Bank Configuration › Operations.`,
   ],
   [
     /^Une régénération de « (.*) » est déjà en cours ou en file\.$/,
     (name) => `A regeneration of “${name}” is already running or queued.`,
   ],
   [
-    /^Régénération de « (.*) » mise en file : suivi dans « Activité › Traitements »\.$/,
-    (name) => `Regeneration of “${name}” queued. Follow it in Activity › Processing.`,
+    /^Régénération de « (.*) » mise en file : suivi dans « Configuration de la banque › Opérations »\.$/,
+    (name) => `Regeneration of “${name}” queued. Follow it in Bank Configuration › Operations.`,
   ],
   [
-    /^Question de « (.*) » modifiée ; régénération mise en file : suivi dans « Activité › Traitements »\.$/,
+    /^Question de « (.*) » modifiée ; régénération mise en file : suivi dans « Configuration de la banque › Opérations »\.$/,
     (name) =>
-      `Question of “${name}” changed. Its regeneration is queued: follow it in Activity › Processing.`,
+      `Question of “${name}” changed. Its regeneration is queued: follow it in Bank Configuration › Operations.`,
   ],
   [
     /^Question enregistrée, mais la régénération n'a pas pu partir : ([\s\S]*) Utilisez « Régénérer »\.$/,
@@ -1110,9 +1113,9 @@ const engineRules: Rule[] = [
       `Nothing to send: the memory bank is up to date${orphans ? `; ${count(orphans, 'document')} without a source in memory, nothing is deleted.` : '.'}`,
   ],
   [
-    /^([\s\S]*) La banque les traite maintenant \(voir « Activité › Traitements »\)\.$/,
+    /^([\s\S]*) La banque les traite maintenant \(voir « Configuration de la banque › Opérations »\)\.$/,
     (sent) =>
-      `${sent === 'Envoi terminé.' ? 'Upload complete.' : sent} The memory bank is processing them now (see Activity › Processing).`,
+      `${sent === 'Envoi terminé.' ? 'Upload complete.' : sent} The memory bank is processing them now (see Bank Configuration › Operations).`,
   ],
   [
     /^Échec de l'envoi( \(délai dépassé\))? :\n([\s\S]*)$/,
@@ -1205,8 +1208,8 @@ const engineRules: Rule[] = [
 
 const rules: Rule[] = [
   [
-    /^Suppression en attente dans Traitements · (.+)$/,
-    (id) => `Deletion queued in Processing · ${id}`,
+    /^Suppression en attente dans Opérations · (.+)$/,
+    (id) => `Deletion queued in Operations · ${id}`,
   ],
   [
     /^Faits invalidés · (\d+) \/ Déjà invalidés · (\d+) \/ Non traités · (\d+)$/,
@@ -1410,6 +1413,7 @@ const rules: Rule[] = [
   [/^Créer la directive « (.*) » \?$/, (name) => `Create directive “${name}”?`],
   [/^Modifier la directive « (.*) » \?$/, (name) => `Edit directive “${name}”?`],
   [/^Supprimer la directive « (.*) » \?$/, (name) => `Delete directive “${name}”?`],
+  [/^Créer la page « (.*) » \?$/, (name) => `Create page “${name}”?`],
   [/^Créer le modèle mental « (.*) » \?$/, (name) => `Create mental model “${name}”?`],
   [/^Régénérer « (.*) » \?$/, (name) => `Regenerate “${name}”?`],
   [/^Modifier la question de « (.*) » \?$/, (name) => `Change the question of “${name}”?`],
@@ -1828,7 +1832,7 @@ const messageRules: Array<[RegExp, Rule]> = [
     ],
   ],
   [
-    /^Créer le modèle mental « .* » \?$/,
+    /^Créer (?:le modèle mental|la page) « .* » \?$/,
     [
       /^Question source : ([\s\S]*)\n\nSon contenu est généré par le LLM \(opération asynchrone\)\.(?:\n\n([^\n]+))?$/,
       (query, cost) =>

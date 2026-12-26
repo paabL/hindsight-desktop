@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect as baseExpect } from '@playwright/test';
 import { createServer } from 'vite';
 
-// Consolidation has one place, Memory › Consolidation: its state, the action that launches it, its scopes
+// Consolidation has one place, Memories › Consolidation: its state, the action that launches it, its scopes
 // and what it changed in the observations. The Overview links to it and agrees with it; Processing no
 // longer launches it. Renders the three pages with fictional data; no native bridge or Hindsight server.
 const fixture = `

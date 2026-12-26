@@ -77,27 +77,33 @@ Every view follows the same rules. Check a new screen or setting against them:
 
 ## Navigation and language
 
-The sidebar has seven primary groups. The first six show the selected bank:
-**Overview**, **Memory**, **Knowledge**, **Search**, **Documents** and **Activity**.
-**Models** concerns the server rather than one bank, so it sits below a thin line
-at the bottom of the sidebar, next to Settings. Overview is the initial view. All
-views are visible through these groups; there is no Advanced navigation section.
+The first eight entries follow the order and names in the Hindsight
+[Control Plane sidebar](https://github.com/hindsightai/hindsight/blob/v1.3.3/hindsight-control-plane/src/components/sidebar.tsx).
+The lower group applies to the server or this Mac. The sidebar can collapse to icons.
+Its buttons keep accessible names and tooltips.
 
-| Group | Views |
-| --- | --- |
-| Overview | Bank statistics, processing status and recent documents |
-| Memory | Facts, Consolidation, Timeline, Graph |
-| Knowledge | Knowledge pages and mental models |
-| Search | Recall, exact text and confirmed reflect |
-| Models | The model behind each memory function: who does what, specialized models, accounts, fine tuning |
-| Documents | The bank's documents, under the folders on this Mac that provide them |
-| Activity | Processing, Usage, Logs |
-| Settings | Application, Memory bank, Memory behavior, Server |
+| English | Français | Contents |
+| --- | --- | --- |
+| Home | Accueil | Bank counts, queue, consolidation, timeline and recent documents |
+| Memories | Souvenirs | Facts, Consolidation, Timeline, Graph |
+| Pages | Pages | Knowledge pages and mental models, with text and type filters |
+| Recall | Recall | Ranked retrieval and exact text, including filter-only searches |
+| Reflect | Reflect | Confirmed generation, cancellation and supporting memories |
+| Documents | Documents | Local folders and the bank's documents |
+| Entities | Entités | Paginated list, linked memories, source documents and relations |
+| Bank Configuration | Configuration de la banque | General, Configuration, Operations, Logs, Impact |
+| Models | Modèles | Workflow, specialized models, accounts, fine tuning |
+| Usage | Consommation | Server-wide usage and estimates |
+| Settings | Réglages | Application, Server |
 
-Groups with several views show a named tab bar above the page heading. A group
-click returns to its last selected tab. The Settings shortcut opens Application. Existing hash links remain valid; in
-particular, `#memory` still opens Memory behavior, while `#facts` opens the
-bank's facts; `#sources` and `#documents` both open Documents. `#model-settings` opens Models without requiring a bank; `#models` still opens Knowledge. Browser back and forward update the view and active group together.
+The initial view is Home. Memories and Bank Configuration remember their last
+selected tab during the session. Settings opens Application. The navigation
+table in `desktop/src/navigation.ts` defines names, groups, shortcuts and aliases.
+Old links remain valid. `#memory` opens bank configuration and `#facts` opens Facts.
+`#sources` and `#documents` both open Documents. `#model-settings` opens Models
+without requiring a bank. `#models` and `#pages` open Pages. Browser back and
+forward update the view, selected tab and active group together.
+
 The command palette lists every view and searches group and view names without
 requiring accents. Below the views it offers actions: open another bank, switch
 the theme and refresh the current view. `↑`/`↓` move through the results and
@@ -110,7 +116,7 @@ The public interface defaults to English. French is an explicit choice in
 Settings → Application → Language. Documents, source text, and content returned
 by the server keep their original language.
 
-**Memory** presents what the selected Hindsight bank derived from its documents:
+**Memories** presents what the selected Hindsight bank derived from its documents:
 facts, consolidation, timeline and graph. **Documents** is the one place for the
 documents themselves: the folders on this Mac that provide them, each with a
 one-line summary, then the documents the bank keeps (search, sort and reader),
@@ -152,15 +158,19 @@ keyboard shortcuts.
 the type applies at once, and the line under the search says what is shown, with
 **Clear search**. The Timeline searches the bank the same way.
 
-**Knowledge** lists knowledge pages, kept up to date by the server, and mental
-models, which follow a question you ask. Each card names its kind. An item's
+**Pages** lists knowledge pages, kept up to date by the server, and mental
+models, which follow a question you ask. Each card names its kind. Filters match
+the name, question or tags and distinguish the two kinds. On Hindsight 1.3 or
+later, **New** offers both kinds. A new page starts at the root and inherits the
+server’s refresh policy. Generation requires confirmation. The server field
+`is_page` takes precedence over the legacy `is_knowledge_page`. An item's
 name and question are edited from its own page (✎): a new name alone leaves the
 content as it is (**Save**); a new question goes with its regeneration, under one
 confirmation that shows the estimate (**Save and regenerate**). A knowledge page
-changes through its knowledge-base node, so its name in the tree follows, and the
+changes through its page node, so its name in the tree follows, and the
 server regenerates it itself.
 
-**Processing** carries the pause: **Pause** or **Resume processing** for the
+**Operations** carries the pause: **Pause** or **Resume processing** for the
 selected bank. A pause stops uploads from the app, automatic consolidation,
 consolidations and knowledge regenerations. A running consolidation finishes its
 current batch and stops, and nothing is lost. **Resume** restarts the consolidation
@@ -170,27 +180,27 @@ pause to all banks or clears pending operations. Each pending or running operati
 has its own **Cancel** (×); a running one stops after its current batch. **Retry
 failed operations** appears only when there is something to retry.
 
-**Consolidation** has its own view, Memory › Consolidation, the only place that
-starts it; the Overview's consolidation line leads there. It has one state,
+**Consolidation** has its own view, Memories › Consolidation, the only place that
+starts it; Home's consolidation line leads there. It has one state,
 computed by the engine and shown the same way in both places: turned off,
 running, *n* facts to consolidate, or up to date, with the date of the last
 consolidation that actually processed facts. **Consolidate** appears only when
 facts are waiting and no consolidation is running, **Reconsolidate** only when
 facts failed to consolidate. A bank that does not create observations cannot
 consolidate (the server would accept the request and finish it without doing
-anything), so the view says so and opens **Create observations** in Memory
-behavior instead. The view also shows progress over the whole bank, the pace of
+anything), so the view says so and opens **Create observations** in **Bank Configuration →
+Configuration**. The view also shows progress over the whole bank, the pace of
 the last hour with the time left at that pace, the observation scopes (one scope
 consolidates batch after batch; separate scopes progress in parallel) and **What
 consolidation changed**: observations created or updated in the last hour,
 24 hours or 7 days, with their source facts, a word-by-word comparison when the
 text changed, and the **values removed** (numbers, dates or identifiers present
 before and missing from the new text). The observation's history and its source
-facts still hold them; the badge marks what to check. The Overview's queue
-counters are the live counts shown in Processing, not the server's cached
+facts still hold them; the badge marks what to check. Home's queue
+counters are the live counts shown in Operations, not the server's cached
 statistics.
 
-Processing keeps its selected status during automatic refreshes and preserves
+Operations keeps its selected status during automatic refreshes and preserves
 opened pages. Large lists render in groups of 100 with **Show more**; this does
 not impose a total-operation limit. Global status counts are distinguished from
 counts based only on loaded rows. They use current operation-list totals rather
@@ -206,8 +216,8 @@ only while changes are prepared or a restart is due; it names the first change i
 the page's words, lists them all under **See details**, and offers **Cancel** and
 **Save**, then **Restart the server…**. Save and restart stay separate actions.
 
-**Who does what** comes next: its Answers, Extraction & consolidation, Knowledge
-and Search tabs show colored steps connected by arrows, including the return path
+**Who does what** comes next: its Reflect, Extraction & consolidation, Pages
+and Recall tabs show colored steps connected by arrows, including the return path
 when more evidence is needed. Each step explains itself on hover, focus or tap.
 Writing models are chosen in their step. The decision and ranking steps show their
 model and where it runs, and lead to their row below instead of repeating its
@@ -233,18 +243,18 @@ the role names of this page: responds, key refused, unreachable or no provider
 configured. The button stays visible but is disabled, with the reason, when the
 server is in consultation mode or does not offer the check.
 
-**Memory behavior** (Settings) shows the essentials of each tab. The rest is in
+**Bank Configuration → Configuration** shows the essentials of each tab. The rest is in
 **Advanced options**, which opens by itself when it holds unsaved changes and
 otherwise shows how many values are specific to the bank. **Save (n)** counts the
 changes, **Discard changes** drops them, and **Reset to server settings** removes
 every value specific to the bank. The **Expert** tab keeps the raw JSON.
 
 When the server refuses per-bank settings (`HINDSIGHT_API_ENABLE_BANK_CONFIG_API=false`),
-Memory behavior and Memory bank show a read-only notice that names the variable
+the General and Configuration tabs show a read-only notice that names the variable
 to add, and disable saving, resetting and per-bank overrides instead of failing
 on click.
 
-**Memory bank** exports the bank (ZIP archive or JSON configuration template),
+**Bank Configuration → General** exports the bank (ZIP archive or JSON configuration template),
 imports an archive and applies a template. Before applying, a template is tried
 without writing, and the page says in one sentence what it would change. The
 danger zone shows how many facts and observations a deletion would remove and
@@ -278,16 +288,16 @@ empty lists explain how to start, and missing information is shown as unknown.
 ## Vocabulary
 
 One name per memory function and one verb per action, identical in the sidebar,
-tabs, settings, Activity, server roles and engine messages. Do not introduce a
+tabs, settings, Operations, server roles and engine messages. Do not introduce a
 synonym in a new view.
 
 | Server function | French | English |
 | --- | --- | --- |
-| `retain` | Extraction des faits (tab: Extraction) | Fact extraction (tab: Extraction) |
+| `retain` | Extraction des faits (Retain) | Fact extraction (Retain) |
 | `consolidation` | Consolidation | Consolidation |
-| `recall` | Recherche | Search |
-| `reflect` | Réponses | Answers |
-| mental models | Connaissances: page de connaissance, modèle mental | Knowledge: knowledge page, mental model |
+| `recall` | Recall | Recall |
+| `reflect` | Reflect | Reflect |
+| mental models | Pages (page de connaissance, modèle mental) | Pages (knowledge page, mental model) |
 
 Consolidation uses the server's words: an observation is **created** or
 **updated** (« Créée », « Mise à jour »; `observations_created`,
@@ -316,8 +326,8 @@ Counts always agree with their noun: « 0 fait », « 1 fait », « 2 faits » i
 - Named buttons and fields, keyboard navigation, and visible focus.
 - Focus stays inside dialogs; Escape closes the topmost dialog.
 - Reduced-motion preferences are respected.
-- `⌘K`: quick navigation; `⌘R`: refresh; `⌘,`: settings; `⌘1…7`: Overview, Memory, Knowledge,
-  Search, Documents, Activity and Models.
+- `⌘K`: quick navigation; `⌘R`: refresh; `⌘,`: settings; `⌘1…7`: Home, Memories, Pages,
+  Recall, Documents, Operations and Models.
 
 Example mode is explicitly enabled and visibly marks its data as fictional. It
 does not replace error states from a real connection.

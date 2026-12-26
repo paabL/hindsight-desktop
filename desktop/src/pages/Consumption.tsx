@@ -14,7 +14,6 @@ import {
   Zap,
 } from 'lucide-react';
 import type { PageProps, PauseState, Row } from '../types';
-import { nativeSystemMessage } from '../native-messages';
 import { serverFunctionLabel } from '../server-functions';
 import {
   AnimatedNumber,
@@ -235,11 +234,10 @@ export default function Consumption({ data, run, busy, notify }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Le contrôle, en toute clarté', 'Clear controls')}
         title={t('Consommation', 'Usage')}
         description={t(
-          'Comprenez ce que votre mémoire utilise et choisissez ses limites.',
-          'Understand memory usage and set your limits.',
+          'Consultez les coûts estimés et fixez les plafonds pour toutes les banques du serveur.',
+          'Review estimated costs and set limits across all banks on this server.',
         )}
         actions={
           <Button icon={Settings2} onClick={editBudgets}>

@@ -42,7 +42,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.evaluate(() => localStorage.setItem('hindsight-desktop-theme-v2', 'dark'));
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Vue d’ensemble', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Accueil', exact: true })).toBeVisible();
   await page.keyboard.press('Meta+5');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.locator('.folder-row')).toHaveCount(2);
@@ -51,6 +51,13 @@ try {
     page.getByRole('heading', { name: 'Dossiers de ce Mac', exact: true }),
   ).toBeVisible();
   await expect(page.locator('.bank-documents tbody tr')).toHaveCount(12);
+  await page.setViewportSize({ width: 980, height: 680 });
+  const documentsTable = page.locator('.bank-documents .table-scroll');
+  await expect(page.locator('.bank-documents tbody tr').first().getByRole('button')).toHaveCount(1);
+  await expect
+    .poll(() => documentsTable.evaluate((table) => table.scrollWidth - table.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: path.join(root, 'screenshots/00-sources.png') });
   await page.locator('.folder-row', { hasText: 'horizon-memory' }).click();
   await expect(page.getByRole('heading', { name: 'horizon-memory', exact: true })).toBeVisible();
@@ -64,28 +71,24 @@ try {
   await expect(page.getByRole('heading', { name: 'Ce que nous avons retenu' })).toBeVisible();
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await nav.getByRole('button', { name: /Connaissances/ }).click();
+  await nav.getByRole('button', { name: /Pages/ }).click();
   await expect(page.locator('.model-card')).toHaveCount(4);
   await page.screenshot({ path: path.join(root, 'screenshots/02-syntheses.png') });
   await page.locator('.model-card').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
-  await nav.getByRole('button', { name: /Recherche/ }).click();
+  await nav.getByRole('button', { name: /Recall/ }).click();
   await page.getByRole('textbox', { name: 'Votre recherche' }).fill('Les décisions du projet');
   await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
   await expect(page.locator('.fact-card')).toHaveCount(12);
   await page.screenshot({ path: path.join(root, 'screenshots/03-recherche.png') });
-  await nav.getByRole('button', { name: /^Activité/ }).click();
-  await page
-    .getByRole('tablist', { name: 'Vues de l’activité' })
-    .getByRole('tab', { name: 'Consommation', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Consommation', exact: true }).click();
   await expect(page.locator('.quota-card')).toHaveCount(0);
   await expect(page.locator('.chart-bar')).not.toHaveCount(0);
   await page.screenshot({ path: path.join(root, 'screenshots/04-consommation.png') });
-  await nav.getByRole('button', { name: /^Mémoire/ }).click();
+  await nav.getByRole('button', { name: /^Souvenirs/ }).click();
   await page
-    .getByRole('tablist', { name: 'Vues de la mémoire' })
+    .getByRole('tablist', { name: 'Souvenirs' })
     .getByRole('tab', { name: 'Graphe', exact: true })
     .click();
   await expect(page.locator('.atlas-node')).toHaveCount(20);
@@ -145,7 +148,7 @@ try {
     .click();
   await expect(page.getByRole('heading', { name: 'Langue', exact: true })).toBeVisible();
   await page
-    .getByRole('tablist', { name: 'Vues des réglages' })
+    .getByRole('tablist', { name: 'Réglages' })
     .getByRole('tab', { name: 'Serveur', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'Connexion à Hindsight' })).toBeVisible();
@@ -157,7 +160,7 @@ try {
     throw new Error('Le renderer doit rester isolé de Node.');
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(
-    'Vérification visuelle réussie : 16 vues, documents et dossiers par banque, recherche, lecture, filtres, graphe, raccourcis et thème sombre.',
+    'Documents, dossiers, recherche, lecture, filtres, graphe, raccourcis et thème sombre vérifiés.',
   );
 } finally {
   await browser?.close();

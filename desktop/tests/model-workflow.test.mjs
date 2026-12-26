@@ -96,8 +96,8 @@ test('model diagram edits persist only after confirmation, without changing embe
     assert.deepEqual(
       result.data.changes.map((change) => [change.role, change.label, change.before, change.after]),
       [
-        ['Modèle de décision', 'Recherche : fournisseur', null, 'hindsight'],
-        ['Modèle de décision', 'Recherche : écarter les faits inutiles', null, 'true'],
+        ['Modèle de décision', 'Recall : fournisseur', null, 'hindsight'],
+        ['Modèle de décision', 'Recall : écarter les faits inutiles', null, 'true'],
       ],
     );
     assert.equal(result.data.hindsightModels.serverIs131, false, 'text2date requires 1.3.1');

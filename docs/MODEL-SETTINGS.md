@@ -10,8 +10,8 @@ to bottom:
    **Cancel** and **Save**. After saving, it says the server applies the script at
    its next start and offers **Restart the server…**, or **Settings › Server** when
    the app does not manage the service. Script problems and warnings follow it.
-2. **Who does what.** The diagram of each memory function (Answers, Extraction &
-   consolidation, Knowledge, Search), with the model of each step. Writing models
+2. **Who does what.** The diagram of each memory function (Reflect, Extraction &
+   consolidation, Pages, Recall), with the model of each step. Writing models
    are chosen here. The decision and ranking steps show their model and where it
    runs, and lead to their row in Specialized models: each setting has one place.
 3. **Specialized models.** One row each for the **Decision** model, **Ranking**
@@ -30,13 +30,13 @@ to bottom:
 Everything shares one draft. In the diagram, **Other provider…** and a decision
 step's own settings open the matching role card in place.
 
-![Model choices and the Answer decision loop — fictional data](images/hindsight-desktop.png)
+![Model choices and the Reflect decision loop — fictional data](images/hindsight-desktop.png)
 
 The diagram shows the launch-script draft, not the state of an already running process. Save reviews the changes through the existing confirmation; applying the saved settings restarts the server through a separate confirmed action. Bank-specific behavior settings can override server defaults.
 
-In **Answer**, one reflection model writes search queries and the final answer. Without a specialized decision model, search results return to that model, which decides whether to search again. With one, the decision model filters evidence and checks sufficiency; insufficient evidence returns to reflection for another query. These are simplified paths: budget limits and server fallback behavior still apply.
+In **Reflect**, one reflection model writes search queries and the final answer. Without a specialized decision model, search results return to that model, which decides whether to search again. With one, the decision model filters evidence and checks sufficiency; insufficient evidence returns to reflection for another query. These are simplified paths: budget limits and server fallback behavior still apply.
 
-**Search** ranking and **Answer** evidence evaluation are independent. Starting with 1.3.3, Search inherits the global decision provider, including Hindsight. Select `none` for the Search decision provider to keep the dedicated reranker. Earlier servers require explicit opt-in for Hindsight ranking. For a local Mac decision service installed before Desktop 0.4.14, update the service script as well. The 1.3.3 server checks the System One model header. When enabled, the Answer diagram links its ranking stage to Search. A per-operation model, URL or key override is displayed as a separate configuration rather than falsely labelled as shared. Pages use the reflection decision client; their two behavior flags remain available in advanced settings.
+**Recall** ranking and **Reflect** evidence evaluation are independent. Starting with 1.3.3, Recall inherits the global decision provider, including Hindsight. Select `none` for the Recall decision provider to keep the dedicated reranker. Earlier servers require explicit opt-in for Hindsight ranking. For a local Mac decision service installed before Desktop 0.4.14, update the service script as well. The 1.3.3 server checks the System One model header. When enabled, the Reflect diagram links its ranking stage to Recall. A per-operation model, URL or key override is displayed as a separate configuration rather than falsely labelled as shared. Pages use the reflection decision client; their two behavior flags remain available in advanced settings.
 
 Each role has a short explanation on hover, keyboard focus or tap. Provider changes, custom model identifiers, vision, default models, keys and per-operation overrides are in the role cards of **Fine tuning**. Quick selection offers existing model choices and keeps unconnected Cloud destinations unavailable. Embeddings are read-only on the page: changing their model or dimensions makes the existing vectors incompatible until everything is reindexed, so it goes through the role card.
 
@@ -66,8 +66,8 @@ under script control.
 ## Account providers and API keys
 
 The server resolves each LLM role's provider and key from the role's own value,
-then from its parent: Extraction, Consolidation and Answers inherit from Default
-LLM, Knowledge from Answers, Vision from Extraction. An empty value does not stop
+then from its parent: Extraction, Consolidation and Reflect inherit from Default
+LLM, Pages from Reflect, Vision from Extraction. An empty value does not stop
 this inheritance. Claude Code passes the key it receives to its CLI as a login
 token, so another provider's key makes every call fail with a 401.
 
@@ -92,13 +92,13 @@ key would lose it. A reference to the environment (`$VAR`) is never flagged.
   (`HINDSIGHT_API_CONSOLIDATION_MAX_OUTAGE_RETRIES`, Consolidation): how many passes
   an outage or quota error may interrupt on the same fact before it is marked as
   failed; default 5.
-- **Search: fall back to the reranker** (`HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK`,
+- **Recall: fall back to the reranker** (`HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK`,
   Decision model, server 1.3.0): when the decision model does not answer, the
   reranker ranks the search instead of the search failing.
 
-Search results show a relevance figure whose hover details each score (ranking,
+Recall results show a relevance figure whose hover details each score (ranking,
 meaning, words, then the final score with its date, recency and evidence boosts),
-and how many facts back each observation. The Overview summarizes the last 30 days
+and how many facts back each observation. Home summarizes the last 30 days
 from the server's summary: facts per day, documents added, most mentioned topics
 and the best-supported observation.
 
@@ -129,7 +129,7 @@ Hindsight Cloud and requires its account or key. Existing embeddings are separat
 New Cloud selections without an explicit credential or connected account cannot
 be saved over a working script.
 
-The advanced decision editor groups fields into Model, Search, Answer,
+The advanced decision editor groups fields into Model, Recall, Reflect,
 Consolidation and Pages. Technical options are collapsed; the footer stays visible.
 The service shows startup progress and keeps polling while offline. Startup errors
 appear beside its controls, including errors from a literal log redirection in the

@@ -74,7 +74,7 @@ const models = [
   last_refreshed_at: timestamp,
   is_stale: i === 3,
   // L'exemple montre les deux sortes : pages tenues par le serveur et modèles mentaux suivis.
-  is_knowledge_page: i < 2,
+  is_page: i < 2,
   created_at: timestamp,
 }));
 const documents = demoRecords.map((r, i) => ({
@@ -150,6 +150,12 @@ const nodes = [
   weight: i === 0 ? 32 : 4 + (i % 9),
   kind: i % 3 === 0 ? 'observation' : 'entity',
   detail: `Les liens de ${label.toLowerCase()} dans cet exemple.`,
+}));
+const entities = nodes.map(({ id, label, weight }) => ({
+  id,
+  canonical_name: label,
+  mention_count: weight,
+  last_seen: timestamp,
 }));
 const graphGroups = [
   [0, 2, 3, 7, 11, 12],
@@ -274,7 +280,7 @@ const data: Partial<Record<Section, Row>> = {
       })),
     },
   },
-  models: { models },
+  models: { models, pagesAPI: true },
   admin: {
     models,
     directives: [
@@ -294,7 +300,9 @@ const data: Partial<Record<Section, Row>> = {
     },
   },
   documents: { items: documents, total: documents.length },
-  search: { hits: [], total: 0, serverIs120: true },
+  search: { hits: [], total: 0, serverIs120: true, entities },
+  reflect: { hits: [], total: 0 },
+  entities: { items: entities, total: entities.length },
   facts: { facts, total: facts.length, truncated: false, query: '' },
   timeline: { facts, total: 2648 },
   graph: graphData(),
@@ -358,13 +366,14 @@ const data: Partial<Record<Section, Row>> = {
         total_documents: documents.length,
         total_observations: bankFacts.observation,
         total_links: 4820,
-        // Mêmes comptes que la file de l’exemple (Activité › Traitements).
+        // Mêmes comptes que la file de l’exemple (Configuration de la banque › Opérations).
         pending_operations: countOperations('pending'),
         failed_operations: countOperations('failed'),
         pending_consolidation: pendingConsolidation,
         last_consolidated_at: timestamp,
         nodes_by_fact_type: bankFacts,
       },
+      entityTotal: entities.length,
       operationCounts: {
         pending: countOperations('pending'),
         processing: countOperations('processing'),
@@ -1105,8 +1114,11 @@ export function exampleSnapshot(section: Section): Snapshot {
     confirmations: [],
   };
 }
+let exampleQuestion: Row | undefined;
+
 export async function exampleRequest(command: string, args: Row, section: Section): Promise<any> {
   await new Promise((resolve) => setTimeout(resolve, 130));
+  if (command === 'entity.open') return localizeExample({ facts: facts.slice(0, 3), total: 3 });
   if (command === 'fact.open')
     return {
       raw: {
@@ -1149,12 +1161,58 @@ export async function exampleRequest(command: string, args: Row, section: Sectio
   if (command === 'folder.close') openFolder = null;
   if (command === 'bank.select') {
     selectedBank = args.id;
+    exampleQuestion = undefined;
     openFolder = null;
     factQuery = '';
     factType = 'all';
     operationStatus = 'all';
+    data.search = { hits: [], total: 0, serverIs120: true, entities };
+    data.reflect = { hits: [], total: 0 };
   }
   const snapshot = exampleSnapshot((command === 'section' ? args.section : section) as Section);
+  if (command === 'cancel') exampleQuestion = undefined;
+  if (
+    command === 'page.create' ||
+    command === 'model.create' ||
+    (command === 'search' && args.mode === 'reflect')
+  ) {
+    if (command === 'search') exampleQuestion = args;
+    snapshot.confirmations = [
+      {
+        id: 'example-' + command,
+        title:
+          command === 'search'
+            ? t('Obtenir une réponse ?', 'Get an answer?')
+            : command === 'page.create'
+              ? t(`Créer la page « ${args.name} » ?`, `Create page “${args.name}”?`)
+              : t(
+                  `Créer le modèle mental « ${args.name} » ?`,
+                  `Create mental model “${args.name}”?`,
+                ),
+        message:
+          args.query +
+          '\n\n' +
+          t(
+            'Cet exemple n’envoie rien au serveur et ne consomme aucun jeton.',
+            'This example sends nothing to the server and uses no tokens.',
+          ),
+        confirmTitle:
+          command === 'search' ? t('Obtenir la réponse', 'Get the answer') : t('Créer', 'Create'),
+        destructive: false,
+      },
+    ];
+    return snapshot;
+  }
+  if (
+    command === 'confirm' &&
+    args.id === 'example-search' &&
+    section === 'reflect' &&
+    exampleQuestion
+  ) {
+    args = exampleQuestion;
+    exampleQuestion = undefined;
+    command = 'search';
+  }
   if (command === 'model.open')
     return localizeExample({ model: models.find((m) => m.id === args.id) || models[0] });
   if (command === 'operations.clearFailed' && operationsData().counts.failed) {
@@ -1221,14 +1279,33 @@ export async function exampleRequest(command: string, args: Row, section: Sectio
   // Le lecteur sonde son état après une suppression : en exemple, rien n’est supprimé.
   if (command === 'document.status') return { open: true, confirming: false };
   if (command === 'search' || command === 'search.more') {
-    snapshot.data.hits = localizeExample(facts);
-    snapshot.data.total = facts.length;
+    const matches = localizeExample(facts).filter(
+      (fact) =>
+        (!args.types?.length || args.types.includes(fact.type)) &&
+        (args.mode !== 'text' || fact.text.toLowerCase().includes(args.query?.toLowerCase() || '')),
+    );
+    snapshot.data.hits = matches;
+    snapshot.data.total = matches.length;
+    snapshot.data.resultQuery = args.query;
+    snapshot.data.resultMode = args.mode;
+    snapshot.data.filter = {
+      tags: args.tags,
+      task: args.task,
+      entity: args.entity,
+      type: args.types?.[0],
+      start: args.start,
+      end: args.end,
+    };
+    snapshot.data.budget = args.budget;
+    snapshot.data.dedup = args.dedup;
+    snapshot.data.prune = args.prune;
     if (args.mode === 'reflect')
       snapshot.data.answer = {
         text: exampleText(
           'Le projet privilégie une **architecture simple**, une navigation claire et une provenance consultable pour chaque connaissance. Les sources sont rassemblées avant leur traitement, ce qui permet de garder une archive lisible et durable.\n\nLes prochaines étapes consistent à vérifier le parcours de bout en bout et à évaluer la qualité des résultats sur des cas représentatifs.',
         ),
       };
+    if (section === 'search' || section === 'reflect') data[section] = snapshot.data;
   } else if (command === 'graph.select') {
     snapshot.data.selectedNodeID = args.id;
     snapshot.data.nodeFacts = localizeExample(

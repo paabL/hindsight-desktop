@@ -38,8 +38,8 @@ widths.
 
 The settings catalog supports `hindsight` for decision, reranking, and embedding
 models. Dedicated keys may be left empty after `hindsight-admin cloud login`.
-Search → Filters applies prune/dedup choices only to the current request; persistent
-defaults belong in Settings → Memory behavior → Search. Recall needs a configured decision
+Recall → Filters applies prune/dedup choices only to the current request; persistent
+defaults belong in Bank Configuration → Configuration → Recall. Recall needs a configured decision
 model. Changing embedding models requires reindexing; changing rerankers does not.
 
 ## Native bridge and frontend
@@ -83,11 +83,13 @@ search facts, filter sources, inspect the graph, exercise shortcuts, and check b
 themes. Language checks cover English and the optional French interface. Screenshots
 are written to `desktop/screenshots/`.
 
-The navigation regression checks the seven primary groups and all seventeen hash
-routes, including existing links. It covers contextual tab selection, remembered
+The navigation regression checks the eight bank entries, the three global
+entries and all nineteen routes, including existing links. It covers contextual tab selection, remembered
 tabs, browser back/forward, the command palette, `⌘1…7`, invalid numbered shortcuts,
 English/French labels, accent-insensitive group search and the minimum window
-width. Facts checks cover the single bank search (words on submit, type at once,
+width. It checks Recall and Reflect independently, source navigation from
+Entities, and creation and cancellation in Pages. The native bridge tests
+confirm that a page is submitted only after approval. Facts checks cover the single bank search (words on submit, type at once,
 nothing sent while typing), source reading, loaded-versus-total counts and
 **Clear search**. The language check also
 checks the fixed native titlebar reserve while attempting sidebar scrolling in
@@ -96,18 +98,18 @@ not a user's server or local folder.
 
 ### Public screenshots
 
-From `desktop/`, run `npm run docs:screenshots`. This captures Overview (both
-themes, for the README), Models, Sources and account indicators into
+From `desktop/`, run `npm run docs:screenshots`. This captures Home (both
+themes, for the README), Models, Documents, the folder catalog and account indicators into
 `docs/images/` using the real frontend, fictional fixtures and a mocked native
 host. Captures run with reduced motion, so counters and bars show their final
 value. External page requests are blocked. No installed app, account, memory
-folder or real server is accessed. Inspect all resulting images before publishing. The i18n regression keeps its Overview capture in
+folder or real server is accessed. Inspect all resulting images before publishing. The i18n regression keeps its Home capture in
 `desktop/screenshots/overview-i18n.png` and does not overwrite the README image.
 
 Browser tests do not verify native Tauri dialogs or macOS permissions. Check those
 in the packaged app.
 
-### Sources performance and stability
+### Documents and folder catalog performance
 
 `node tests/sources-ui.mjs` checks a 12,000-row synthetic catalog, late reader
 responses, selection updates without closing the reader, cached navigation and
@@ -135,7 +137,7 @@ for browser resources:
 
 - `app-state-stress.mjs`: 20,000 operations, progressive rendering, 12 reversed
   status replies, two simultaneous details, bank and demo switches, and the
-  Sources list: the former `#coverage` link, loading before the folders arrive,
+  Documents list: the former `#coverage` link, loading before the folders arrive,
   opening a folder and switching banks from it. Nothing is tracked on navigation.
 - `sources-races-ui.mjs`: 12,002 sources, repeated inclusion changes, reversed
   reader replies, deleted/changed files, server and bank changes, and archive

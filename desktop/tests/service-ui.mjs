@@ -102,7 +102,7 @@ try {
     .filter({ has: page.getByRole('heading', { name: 'Modèle de décision', exact: true }) })
     .click();
   const editor = page.getByRole('dialog');
-  for (const name of ['Modèle', 'Recherche', 'Réponses', 'Consolidation', 'Connaissances']) {
+  for (const name of ['Modèle', 'Recall', 'Reflect', 'Consolidation', 'Pages']) {
     await editor.getByRole('tab', { name, exact: true }).click();
     await expect(editor).toBeVisible();
   }

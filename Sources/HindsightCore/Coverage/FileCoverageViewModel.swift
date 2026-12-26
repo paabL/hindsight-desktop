@@ -801,7 +801,7 @@ public final class FileCoverageViewModel {
         }
         if !upload.unreadable.isEmpty { lines.append("Non envoyés : " + upload.unreadable.joined(separator: ", ")) }
         if let e = estimate?(bank, .retain(characters: upload.characters, images: 0, consolidation: consolidates)) { lines.append(e.summary) }
-        lines.append("Les images intégrées aux HTML sont retirées. L'extraction se fait en tâche de fond ; suivez-la dans « Activité › Traitements ».")
+        lines.append("Les images intégrées aux HTML sont retirées. L'extraction se fait en tâche de fond ; suivez-la dans « Configuration de la banque › Opérations ».")
         confirmation = ConfirmationRequest(
             title: "Envoyer à « \(bank) » ?", message: lines.joined(separator: "\n"), confirmTitle: "Envoyer",
             severity: replaced > 0 ? .destructive : .normal

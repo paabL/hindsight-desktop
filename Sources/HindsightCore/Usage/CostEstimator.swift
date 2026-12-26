@@ -65,7 +65,7 @@ public enum EstimateKind: Sendable, Hashable {
         switch self {
         case .retain: return "Extraction des faits"
         case .consolidation: return "Consolidation"
-        case .reflect: return "Réponses"
+        case .reflect: return "Reflect"
         case .mentalModelRefresh: return "Régénération des connaissances"
         }
     }

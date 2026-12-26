@@ -174,8 +174,8 @@ try {
   await expect(page.getByRole('button', { name: 'Collecting…', exact: true })).toBeDisabled();
   await expect(filter).toBeEnabled();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await nav.getByRole('button', { name: /^Overview/ }).click();
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: /^Home/ }).click();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await page.evaluate(() => (window.__sourceTest.slow = 800));
   const back = Date.now();
   await nav.getByRole('button', { name: /^Documents/ }).click();

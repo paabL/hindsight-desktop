@@ -8,7 +8,6 @@ import {
   ArrowRight,
   BookOpen,
   ChevronDown,
-  CircleCheck,
   Clock3,
   FileChartColumnIncreasing,
   FileText,
@@ -49,7 +48,6 @@ import {
   Markdown,
   Modal,
   PageHeader,
-  Step,
   bankLabel,
   date,
   number,
@@ -579,8 +577,8 @@ function CatalogFolder({
         <section className="notice" role="status">
           <p>
             {t(
-              'Ce dossier n’a plus de catalogue (catalog.json introuvable). Revenez aux sources : il y apparaît désormais comme un dossier ordinaire.',
-              'This folder no longer has a catalog (catalog.json not found). Return to the sources: it now appears as an ordinary folder.',
+              'Ce dossier n’a plus de catalogue (catalog.json introuvable). Vous le retrouverez dans Documents comme dossier ordinaire.',
+              'This folder no longer has a catalog (catalog.json not found). It now appears as an ordinary folder in Documents.',
             )}
           </p>
         </section>
@@ -1536,6 +1534,7 @@ function folderSummary(folder: Row, comparing: boolean, offline: boolean): strin
 /** Liste des dossiers qui alimentent la banque choisie. */
 function FolderList({
   data,
+  notify,
   run,
   busy,
   demo,
@@ -1634,8 +1633,8 @@ function FolderList({
       <PageHeader
         title="Documents"
         description={t(
-          `Les documents de « ${bankName(listBank)} », et les dossiers de ce Mac qui les fournissent.`,
-          `The documents of “${bankName(listBank)}”, and the folders on this Mac that provide them.`,
+          `Comparez les fichiers de ce Mac avec les documents de « ${bankName(listBank)} ».`,
+          `Compare files on this Mac with the documents in “${bankName(listBank)}”.`,
         )}
         actions={
           <Button
@@ -1730,14 +1729,14 @@ function FolderList({
         )}
         <p className="form-hint sources-hint">
           {t(
-            'Un même dossier peut alimenter plusieurs banques ; chacune garde son propre état. Rien n’est envoyé sans votre confirmation.',
-            'A folder can feed several memory banks; each keeps its own status. Nothing is uploaded without your confirmation.',
+            'Chaque banque suit ses dossiers séparément. Vous choisissez les fichiers à envoyer.',
+            'Each bank tracks its folders separately. You choose which files to upload.',
           )}
           {hasCatalog &&
             ' ' +
               t(
-                'Un dossier à catalogue passe par son catalogue : conversations, commits et rapports rassemblés par son collecteur (collect.py).',
-                'A folder with a catalog goes through its catalog: conversations, commits and reports gathered by its collector (collect.py).',
+                'Un catalogue regroupe les conversations, les commits et les rapports collectés.',
+                'A catalog groups collected conversations, commits and reports.',
               )}
         </p>
       </section>
@@ -1747,7 +1746,13 @@ function FolderList({
         </div>
       ))}
       {data.documents && (
-        <BankDocuments data={data.documents} run={run} busy={busy} refresh={refresh} />
+        <BankDocuments
+          data={data.documents}
+          run={run}
+          busy={busy}
+          refresh={refresh}
+          notify={notify}
+        />
       )}
     </>
   );

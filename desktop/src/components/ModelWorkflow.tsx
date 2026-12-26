@@ -283,10 +283,10 @@ export function ModelWorkflowSettings({
   }
   const labels: Record<Flow, string> = {
     // Mêmes noms de fonctions que la barre latérale, la recherche, le comportement et l’activité.
-    reflect: t('Réponses', 'Answers'),
+    reflect: 'Reflect',
     retain: t('Extraction et consolidation', 'Extraction & consolidation'),
-    pages: t('Connaissances', 'Knowledge'),
-    recall: t('Recherche', 'Search'),
+    pages: 'Pages',
+    recall: 'Recall',
   };
   const providerTitle = (id: string): string =>
     data.providerChoices?.find((p: Row) => p.id === id)?.title || id;
@@ -481,8 +481,8 @@ export function ModelWorkflowSettings({
       </div>
     );
   }
-  /** Classement des candidats : le reranker, sauf quand le modèle de décision le remplace (Recherche). */
-  function rank(id = 'rank', title = t('Recherche', 'Search')): Node {
+  /** Classement des candidats : le reranker, sauf quand le modèle de décision le remplace (Recall). */
+  function rank(id = 'rank', title = 'Recall'): Node {
     const { provider, text } = rerankerName();
     const replaced = recall.enabled && !recall.uncertain;
     return {
@@ -495,8 +495,8 @@ export function ModelWorkflowSettings({
             text={
               replaced
                 ? t(
-                    'Retrouve les faits, puis le modèle de décision les classe à la place du reranker. Réglé dans l’onglet Recherche.',
-                    'Finds facts, then the decision model ranks them instead of the reranker. Set in the Search tab.',
+                    'Retrouve les faits, puis le modèle de décision les classe à la place du reranker. Réglé dans l’onglet Recall.',
+                    'Finds facts, then the decision model ranks them instead of the reranker. Set in the Recall tab.',
                   )
                 : t(
                     'Retrouve les faits et les classe avec le reranker, puis ajoute les bonus de récence, de date et de preuves.',
@@ -510,7 +510,7 @@ export function ModelWorkflowSettings({
               <>
                 <span>{recall.model || recall.provider}</span>
                 <button className="mw-related" onClick={() => setFlow('recall')}>
-                  {t('Réglé dans Recherche', 'Set in Search')} <ArrowUpRight size={13} />
+                  {t('Réglé dans Recall', 'Set in Recall')} <ArrowUpRight size={13} />
                 </button>
               </>
             ) : (
@@ -595,7 +595,7 @@ export function ModelWorkflowSettings({
     'Il juge chaque preuve sur son seul texte, sans voir sa date.',
     'It judges each piece of evidence on its text alone, without seeing its date.',
   );
-  /** Rédiger en cherchant : Réponses, et régénération complète d’une page de connaissance. */
+  /** Rédiger en cherchant : Reflect, et régénération complète d’une page de connaissance. */
   function searchAndWrite(op: 'reflect' | 'pages'): { nodes: Node[]; edges: Edge[] } {
     const modelRole = op === 'pages' ? 'mental_model' : 'reflect',
       on = isOn(op);
@@ -814,8 +814,8 @@ export function ModelWorkflowSettings({
     );
   }
   const decisionTip = t(
-    'Active le modèle de décision pour cette fonction, sur tout le serveur. Le classement dans Recherche et le tri des preuves dans Réponses sont indépendants.',
-    'Turns on the decision model for this function, for the whole server. Ranking in Search and evidence filtering in Answers are independent.',
+    'Active le modèle de décision pour cette fonction, sur tout le serveur. Le classement dans Recall et le tri des preuves dans Reflect sont indépendants.',
+    'Turns on the decision model for this function, for the whole server. Ranking in Recall and evidence filtering in Reflect are independent.',
   );
   type Section = { op: Op; title?: string; tip: string; diagram: { nodes: Node[]; edges: Edge[] } };
   const sections: Section[] =

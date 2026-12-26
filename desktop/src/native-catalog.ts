@@ -7,7 +7,7 @@ const catalog: Record<string, string> = {
   'Modèle propre à cette opération': 'Model specific to this operation',
   'URL propre à cette opération': 'URL specific to this operation',
   'Clé propre à cette opération, masquée': 'Operation-specific key, hidden',
-  'Réponses : utiliser la décision': 'Answers: use decision model',
+  'Reflect : utiliser la décision': 'Reflect: use decision model',
   'Consolidation : utiliser la décision': 'Consolidation: use decision model',
   'Pages de connaissance : décision pendant la régénération':
     'Knowledge pages: decision model during regeneration',
@@ -18,6 +18,7 @@ const catalog: Record<string, string> = {
   'true (défaut) / false ; parcours de repli': 'true (default) / false; fallback workflow',
   'true (défaut) / false ; régénération incrémentale':
     'true (default) / false; incremental regeneration',
+  'ChatGPT / Codex (ce Mac)': 'ChatGPT / Codex (this Mac)',
   'ChatGPT (connexion du serveur, 1.1.0)': 'ChatGPT (server sign-in, 1.1.0)',
   Fournisseur: 'Provider',
   'ex. claude-code, gemini, openai, anthropic, ollama…':
@@ -53,9 +54,7 @@ const catalog: Record<string, string> = {
   Parallélisme: 'Parallelism',
   "N'agit qu'entre portées d'observation différentes : les lots d'une même portée passent l'un après l'autre":
     'Only applies across different observation scopes: batches within the same scope run one after another',
-  Réponses: 'Answers',
   'LLM qui rédige les réponses à partir de la mémoire.': 'LLM that writes answers from memory.',
-  Connaissances: 'Knowledge',
   'LLM qui régénère les connaissances (pages de connaissance et modèles mentaux).':
     'LLM that regenerates knowledge (knowledge pages and mental models).',
   'Vision (VLM)': 'Vision (VLM)',
@@ -75,13 +74,13 @@ const catalog: Record<string, string> = {
   'Défaut 60': 'Default: 60',
   'Jetons max par requête': 'Maximum tokens per request',
   'Défaut 26 000 (hindsight : 54 000)': 'Default: 26,000 (hindsight: 54,000)',
-  "Vide = fournisseur global (sauf hindsight avant 1.3.3). Choisissez none pour conserver le classement dédié.":
+  'Vide = fournisseur global (sauf hindsight avant 1.3.3). Choisissez none pour conserver le classement dédié.':
     'Empty = global provider (except hindsight before 1.3.3). Choose none to keep the dedicated reranker.',
-  'Recherche : écarter les faits inutiles': 'Search: prune irrelevant facts',
+  'Recall : écarter les faits inutiles': 'Recall: prune irrelevant facts',
   'true / false (défaut) ; sans requête de plus. Serveur 1.2.0':
     'true / false (default); no additional request. Server 1.2.0',
-  'Recherche : retirer les doublons': 'Search: remove duplicates',
-  'Recherche : se replier sur le reranker': 'Search: fall back to the reranker',
+  'Recall : retirer les doublons': 'Recall: remove duplicates',
+  'Recall : se replier sur le reranker': 'Recall: fall back to the reranker',
   "false (défaut) : si le modèle de décision ne répond pas, la recherche qu'il classe échoue ; true : elle est classée par le reranker, avec une réponse moins bonne. Serveur 1.3.0":
     'false (default): if the decision model does not answer, the search it ranks fails; true: the reranker ranks it instead, with a weaker result. Server 1.3.0',
   'Contexte des extraits voisins (jetons)': 'Neighboring chunk context (tokens)',
@@ -190,22 +189,15 @@ const catalog: Record<string, string> = {
 };
 
 export function nativeCatalogText(fr: string): string {
-  const operationField = /^(Recherche|Réponses|Consolidation) : (fournisseur|modèle|URL|clé)$/.exec(
-    fr,
-  );
+  const operationField = /^(Recall|Reflect|Consolidation) : (fournisseur|modèle|URL|clé)$/.exec(fr);
   if (getLanguage() === 'en' && operationField) {
-    const names: Record<string, string> = {
-      Recherche: 'Search',
-      Réponses: 'Answers',
-      Consolidation: 'Consolidation',
-    };
     const labels: Record<string, string> = {
       fournisseur: 'provider',
       modèle: 'model',
       URL: 'URL',
       clé: 'key',
     };
-    return `${names[operationField[1]]}: ${labels[operationField[2]]}`;
+    return `${operationField[1]}: ${labels[operationField[2]]}`;
   }
   if (getLanguage() !== 'en') return fr;
   if (Object.hasOwn(catalog, fr)) return catalog[fr];
@@ -317,7 +309,7 @@ export function nativeRoleEffective(role: Row, roles: Row[]): string {
   const provider = configuredValue(role, 'PROVIDER');
   if (!provider) return nativeCatalogText(original);
   const inherited = providerField.value == null && !!fallbackRole[role.id];
-  const source = role.id === 'mental_model' ? 'rôle Réponses' : 'LLM par défaut';
+  const source = role.id === 'mental_model' ? 'rôle Reflect' : 'LLM par défaut';
   const suffix = inherited ? ` — hérité du ${source}` : '';
   if (suffix && !original.endsWith(suffix)) return original;
   const base = suffix ? original.slice(0, -suffix.length) : original;
@@ -331,5 +323,5 @@ export function nativeRoleEffective(role: Row, roles: Row[]): string {
     (base.slice(prefix.length) === 'modèle par défaut'
       ? 'default model'
       : base.slice(prefix.length).replace(/ \(défaut\)$/, ' (default)'));
-  return `${prefix}${model}${inherited ? ` — inherited from ${source === 'rôle Réponses' ? 'the Answers role' : 'Default LLM'}` : ''}`;
+  return `${prefix}${model}${inherited ? ` — inherited from ${source === 'rôle Reflect' ? 'the Reflect role' : 'Default LLM'}` : ''}`;
 }

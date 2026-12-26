@@ -43,19 +43,21 @@ test('la régénération groupée garde la banque, les quantités et le coût en
   );
   assert.match(result.message, /Estimate: ≈ 40–160 LLM tokens/);
   assert.equal(
-    nativeSystemMessage('2 régénérations mises en file. Suivi dans « Activité › Traitements ».'),
-    '2 regenerations queued. Follow progress in Activity › Processing.',
+    nativeSystemMessage(
+      '2 régénérations mises en file. Suivi dans « Configuration de la banque › Opérations ».',
+    ),
+    '2 regenerations queued. Follow progress in Bank Configuration › Operations.',
   );
   setLanguage('fr');
 });
 
 test('une interruption du moteur explique la récupération dans la langue choisie', () => {
   const message =
-    "Le moteur Hindsight s'est interrompu. Vérifiez « Activité › Traitements » avant de réessayer, puis reconnectez le serveur.";
+    "Le moteur Hindsight s'est interrompu. Vérifiez « Configuration de la banque › Opérations » avant de réessayer, puis reconnectez le serveur.";
   setLanguage('en');
   assert.equal(
     nativeSystemMessage(message),
-    'The Hindsight engine stopped. Check Activity › Processing before trying again, then reconnect the server.',
+    'The Hindsight engine stopped. Check Bank Configuration › Operations before trying again, then reconnect the server.',
   );
   setLanguage('fr');
   assert.equal(nativeSystemMessage(message), message);
@@ -127,9 +129,9 @@ test('modifier une connaissance traduit le cadre et garde le nom et la question 
   assert.equal(rename.confirmTitle, 'Save');
   assert.equal(
     nativeSystemMessage(
-      'Question de « TODO » modifiée ; régénération mise en file : suivi dans « Activité › Traitements ».',
+      'Question de « TODO » modifiée ; régénération mise en file : suivi dans « Configuration de la banque › Opérations ».',
     ),
-    'Question of “TODO” changed. Its regeneration is queued: follow it in Activity › Processing.',
+    'Question of “TODO” changed. Its regeneration is queued: follow it in Bank Configuration › Operations.',
   );
   assert.equal(
     nativeSystemMessage(
@@ -210,9 +212,9 @@ test('les messages d’état composés du moteur sont traduits sans toucher aux 
   );
   assert.equal(
     nativeSystemMessage(
-      'Fusion terminée (1 document ajouté). 12 faits attendent la consolidation de « équipe » : lancez-la depuis « Mémoire › Consolidation ».',
+      'Fusion terminée (1 document ajouté). 12 faits attendent la consolidation de « équipe » : lancez-la depuis « Souvenirs › Consolidation ».',
     ),
-    'Merge complete (1 document added). 12 facts are waiting for consolidation in “équipe”. Run it from Memory › Consolidation.',
+    'Merge complete (1 document added). 12 facts are waiting for consolidation in “équipe”. Run it from Memories › Consolidation.',
   );
   assert.equal(
     nativeSystemMessage(
@@ -232,9 +234,9 @@ test('les messages d’état composés du moteur sont traduits sans toucher aux 
   );
   assert.equal(
     nativeSystemMessage(
-      "L'opération n'est pas encore terminée ; suivez-la dans « Activité › Traitements ».",
+      "L'opération n'est pas encore terminée ; suivez-la dans « Configuration de la banque › Opérations ».",
     ),
-    'The operation has not finished yet. Follow it in Activity › Processing.',
+    'The operation has not finished yet. Follow it in Bank Configuration › Operations.',
   );
   assert.equal(
     nativeSystemMessage("L'opération a échoué : archive invalide"),
@@ -341,8 +343,8 @@ test('la consolidation dit en anglais ce qu’elle traitera, et pourquoi elle es
   assert.equal(recover.confirmTitle, 'Reconsolidate');
   for (const [french, english] of [
     [
-      "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Réglages › Comportement de la mémoire › Consolidation ».",
-      'Consolidation is turned off for this memory bank: the server does not create observations. Turn on “Create observations” in Settings › Memory behavior › Consolidation.',
+      "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Configuration de la banque › Configuration › Consolidation ».",
+      'Consolidation is turned off for this memory bank: the server does not create observations. Turn on “Create observations” in Bank Configuration › Configuration › Consolidation.',
     ],
     [
       'Une consolidation est déjà en cours pour cette banque.',
@@ -439,4 +441,20 @@ test('bulk confirmation keeps counts and user-entered reasons intact', () => {
     }),
   );
   assert.match(result.message, /Reason · exemple/);
+});
+
+test('page creation translates the prompt and leaves its question intact', () => {
+  setLanguage('en');
+  const result = localizeConfirmation(
+    confirmation({
+      title: 'Créer la page « Été » ?',
+      message:
+        'Question source : Quel délai ?\n\nSon contenu est généré par le LLM (opération asynchrone).',
+      confirmTitle: 'Créer',
+      destructive: false,
+    }),
+  );
+  assert.equal(result.title, 'Create page “Été”?');
+  assert.match(result.message, /^Source question: Quel délai /);
+  assert.equal(result.confirmTitle, 'Create');
 });

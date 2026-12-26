@@ -610,7 +610,7 @@ final class ServerSettingsViewModelTests: XCTestCase {
         vm.setValue("HINDSIGHT_API_REFLECT_LLM_MODEL", "claude-opus-4")
         vm.requestSave()
         let c = try XCTUnwrap(vm.confirmation)
-        XCTAssertTrue(c.message.contains("Réponses › Modèle : (non défini) → « claude-opus-4 »"), c.message)
+        XCTAssertTrue(c.message.contains("Reflect › Modèle : (non défini) → « claude-opus-4 »"), c.message)
         XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("REFLECT"), "rien n'est écrit avant confirmation")
         await c.perform()
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("export HINDSIGHT_API_REFLECT_LLM_MODEL=claude-opus-4"))
@@ -880,7 +880,7 @@ final class ServerSettingsViewModelTests: XCTestCase {
         await vm.confirmation!.perform()
         XCTAssertEqual(runner.commands, ["launchctl kickstart -k gui/501/local.hindsight"])
         guard case .failed(let msg) = vm.restartState else { return XCTFail("\(vm.restartState)") }
-        XCTAssertTrue(msg.contains("Réponses (clé refusée)"), msg)
+        XCTAssertTrue(msg.contains("Reflect (clé refusée)"), msg)
         XCTAssertEqual(vm.llmHealth?.operations.count, 2)
         XCTAssertTrue(vm.restartLog.contains("ok"))
     }
@@ -954,5 +954,25 @@ final class Server110CatalogTests: XCTestCase {
         let decision = ServerSettingsCatalog.roles.first { $0.id == "decision" }
         XCTAssertEqual(decision?.fields.first?.name, "HINDSIGHT_API_DECISION_MODEL_PROVIDER")
         XCTAssertTrue(ServerSettingsCatalog.suggestedProviders.contains { $0.id == "chatgpt" })
+    }
+}
+
+/// Menu « Fournisseur » : ordre groupé par famille, sans doublon ni valeur perdue.
+final class SuggestedProvidersTests: XCTestCase {
+    func testSuggestedProvidersAreGroupedByFamilyWithoutDroppingAnyId() {
+        let providers = ServerSettingsCatalog.suggestedProviders
+        // Comptes de ce Mac, connexion ChatGPT du serveur, API cloud, puis serveurs locaux.
+        XCTAssertEqual(providers.map(\.id), [
+            "claude-code", "openai-codex", "antigravity", "chatgpt",
+            "anthropic", "openai", "gemini", "ollama", "lmstudio",
+        ])
+        XCTAssertEqual(Set(providers.map(\.id)).count, providers.count, "pas de doublon dans le menu")
+        // Deux fournisseurs ChatGPT distincts, aux libellés qui les différencient :
+        // la session Codex de ce Mac et la connexion du serveur (1.1.0). Ne pas les fusionner.
+        let codex = providers.first { $0.id == "openai-codex" }
+        let server = providers.first { $0.id == "chatgpt" }
+        XCTAssertEqual(codex?.title, "ChatGPT / Codex (ce Mac)")
+        XCTAssertEqual(server?.title, "ChatGPT (connexion du serveur, 1.1.0)")
+        XCTAssertNotEqual(codex?.title, server?.title)
     }
 }

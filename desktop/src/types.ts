@@ -4,6 +4,8 @@ export type Section =
   | 'models'
   | 'model-settings'
   | 'search'
+  | 'reflect'
+  | 'entities'
   | 'facts'
   | 'consolidation'
   | 'documents'

@@ -32,7 +32,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('http://127.0.0.1:1426/');
-  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(await page.evaluate(() => navigator.language)).toBe('fr-CA');
   await page.keyboard.press('Meta+,');
@@ -53,7 +53,7 @@ try {
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      'Les documents de « Projet Horizon », et les dossiers de ce Mac qui les fournissent.',
+      'Comparez les fichiers de ce Mac avec les documents de « Projet Horizon ».',
     ),
   ).toBeVisible();
   await page.locator('.folder-row', { hasText: 'horizon-memory' }).click();
@@ -64,7 +64,7 @@ try {
   await page.getByRole('button', { name: 'Fermer', exact: true }).click();
   await page.getByRole('button', { name: 'Réglages', exact: false }).first().click();
   await page.getByRole('combobox', { name: 'Langue de l’interface' }).selectOption('en');
-  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Memory');
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Memories');
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('button', { name: /^Documents/ })
@@ -178,7 +178,7 @@ try {
     };
   });
   await preview.goto('http://127.0.0.1:1426/');
-  await expect(preview.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(preview.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await expect(preview.locator('.source-row')).toHaveCount(5);
   await mkdir(fileURLToPath(new URL('../screenshots/', import.meta.url)), { recursive: true });
   await preview.screenshot({

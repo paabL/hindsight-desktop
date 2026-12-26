@@ -35,7 +35,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('http://127.0.0.1:1425/?demo=1');
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await nav.getByRole('button', { name: /Recherche/ }).click();
+  await nav.getByRole('button', { name: /Recall/ }).click();
   await page.getByRole('button', { name: 'Filtres', exact: true }).click();
   const prune = page.getByRole('combobox', { name: 'Écarter les faits inutiles', exact: true });
   const dedup = page.getByRole('combobox', { name: 'Retirer les doublons', exact: true });
@@ -48,27 +48,23 @@ try {
   await expect(prune).toHaveCount(0);
   await page.getByRole('tab', { name: 'Recherche par le sens', exact: true }).click();
   await expect(prune).toHaveValue('false');
-  await nav.getByRole('button', { name: /^Activité/ }).click();
-  await page
-    .getByRole('tablist', { name: 'Vues de l’activité' })
-    .getByRole('tab', { name: 'Consommation', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Consommation', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: 'Équivalent API' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'hs-decide-1-flash', exact: true })).toBeVisible();
   await expect(
     page.getByText('Montants indicatifs aux tarifs Hindsight Inference', { exact: false }),
   ).toBeVisible();
-  await page.keyboard.press('Meta+,');
-  const settings = page.getByRole('tablist', { name: 'Vues des réglages' });
-  await settings.getByRole('tab', { name: 'Comportement de la mémoire', exact: true }).click();
-  await page.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await nav.getByRole('button', { name: 'Configuration de la banque' }).click();
+  const settings = page.getByRole('tablist', { name: 'Configuration de la banque' });
+  await settings.getByRole('tab', { name: 'Configuration', exact: true }).click();
+  await page.getByRole('tab', { name: 'Reflect', exact: true }).click();
   // Le modèle de décision de chaque fonction se règle dans Modèles, pour tout le serveur :
-  // Réponses n'en porte plus d'exception par banque.
+  // Reflect n'en porte plus d'exception par banque.
   const advanced = page.locator('summary', { hasText: 'Options avancées' });
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(advanced).toHaveCount(0);
   // Le réglage fin reste sur la page, replié sous « Options avancées ».
-  await page.getByRole('tab', { name: 'Recherche', exact: true }).click();
+  await page.getByRole('tab', { name: 'Recall', exact: true }).click();
   await advanced.click();
   await expect(page.getByRole('switch', { name: /Écarter les faits inutiles/ })).not.toBeChecked();
   await page.getByRole('switch', { name: /Retirer les doublons/ }).check();
@@ -81,9 +77,9 @@ try {
     .getByRole('button', { name: /^Modèles/ })
     .click();
   const workflow = page.getByRole('region', { name: 'Choix des modèles' });
-  // Connaissances : régénération complète et mise à jour partielle se règlent chacune de leur côté,
+  // Pages : régénération complète et mise à jour partielle se règlent chacune de leur côté,
   // et un mélange voulu n'est pas présenté comme une configuration « à vérifier ».
-  await workflow.getByRole('tab', { name: 'Connaissances', exact: true }).click();
+  await workflow.getByRole('tab', { name: 'Pages', exact: true }).click();
   const fullRegeneration = workflow.getByRole('switch', {
     name: 'Décision · Régénération complète',
   });
@@ -94,7 +90,7 @@ try {
   await expect(partialUpdate).toBeChecked();
   await expect(workflow.getByText('À vérifier', { exact: true })).toHaveCount(0);
   // Un seul menu : modèles au nom complet, groupés par fournisseur ; en choisir un change les deux.
-  await workflow.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await workflow.getByRole('tab', { name: 'Reflect', exact: true }).click();
   const writing = workflow.getByRole('combobox', { name: 'Modèle · Rédaction', exact: true });
   await expect(writing.locator('optgroup[label="Claude Code"] option')).toContainText([
     'Claude Sonnet 5.5',
@@ -116,6 +112,11 @@ try {
   await dates.selectOption('dateparser');
   await expect(dates).toHaveValue('dateparser');
   await expect(page.locator('.save-bar')).toContainText('modifications préparées');
+  // Section Comptes : chacun des quatre fournisseurs a son logo décoratif local, à côté du nom.
+  await expect(page.locator('.account-rows > div')).toHaveCount(4);
+  await expect(page.locator('.account-rows strong .account-logo[aria-hidden="true"]')).toHaveCount(
+    4,
+  );
   await mkdir(path.join(root, 'screenshots'), { recursive: true });
   for (const width of [1440, 1000]) {
     await page.setViewportSize({ width, height: 1000 });

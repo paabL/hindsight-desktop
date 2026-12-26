@@ -60,12 +60,20 @@ public final class SearchViewModel {
     public private(set) var answer: ReflectResponse?
     public private(set) var isLoadingMore = false
     public private(set) var selected: FactDetailViewModel?
-    @ObservationIgnored private var lastRun: (Mode, String, FactFilter)?
+    @ObservationIgnored private var lastRun: (mode: Mode, query: String, filter: FactFilter, budget: String, prune: Bool?, dedup: Bool?)?
 
     public init(client: HindsightClient, bank: String) {
         self.client = client
         self.bank = bank
     }
+
+    // Une demande de confirmation peut modifier le brouillon. Seule la recherche lancée décrit les résultats.
+    public var resultQuery: String? { lastRun?.query }
+    public var resultMode: Mode? { lastRun?.mode }
+    public var resultFilter: FactFilter? { lastRun?.filter }
+    public var resultBudget: String? { lastRun?.budget }
+    public var resultPrune: Bool? { lastRun?.prune }
+    public var resultDedup: Bool? { lastRun?.dedup }
 
     public var canRun: Bool {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -79,11 +87,13 @@ public final class SearchViewModel {
         guard canRun else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         state = .loading
+        hits = []
+        total = 0
         answer = nil
         chunks = [:]
         locallyFiltered = 0
         selected = nil
-        lastRun = (mode, q, filter)
+        lastRun = (mode, q, filter, budget, prune, dedup)
         do {
             switch mode {
             case .recall:
@@ -104,20 +114,29 @@ public final class SearchViewModel {
             }
             state = .loaded(())
         } catch is CancellationError {
+            lastRun = nil
             state = .idle
         } catch {
             // Une réponse annulée interrompt sa requête : URLSession le signale par une erreur, pas par CancellationError.
-            state = Task.isCancelled ? .idle : .failed(error.userMessage)
+            if Task.isCancelled {
+                lastRun = nil
+                state = .idle
+            } else {
+                state = .failed(error.userMessage)
+            }
         }
     }
 
     /// Relance la dernière recherche après une action confirmée (suppression, modification), pour ne pas montrer
     /// des faits qui n'existent plus. Une réponse rédigée n'est jamais relancée : elle coûterait des jetons.
     public func rerunAfterChange() async {
-        guard let last = lastRun, last.0 != .reflect, state.value != nil else { return }
-        mode = last.0
-        query = last.1
-        filter = last.2
+        guard let last = lastRun, last.mode != .reflect, state.value != nil else { return }
+        mode = last.mode
+        query = last.query
+        filter = last.filter
+        budget = last.budget
+        prune = last.prune
+        dedup = last.dedup
         await run()
     }
 
@@ -130,7 +149,7 @@ public final class SearchViewModel {
     }
 
     public var canLoadMore: Bool {
-        guard let last = lastRun, last.0 == .text else { return false }
+        guard let last = lastRun, last.mode == .text else { return false }
         return hits.count + locallyFiltered < total
     }
 
@@ -140,7 +159,7 @@ public final class SearchViewModel {
         defer { isLoadingMore = false }
         do {
             let page = try await client.listMemories(
-                bank, last.2.memoryListQuery(q: last.1, limit: 100, offset: hits.count + locallyFiltered))
+                bank, last.filter.memoryListQuery(q: last.query, limit: 100, offset: hits.count + locallyFiltered))
             apply(page: page, replacing: false)
         } catch is CancellationError {
         } catch {

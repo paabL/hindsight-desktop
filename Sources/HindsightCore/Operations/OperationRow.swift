@@ -33,7 +33,7 @@ public struct OperationRow: Identifiable, Sendable, Hashable {
 
     public static func typeTitle(_ key: String) -> String {
         switch key {
-        // Mêmes noms que l'écran Activité › Traitements et l'écran Consommation.
+        // Mêmes noms que l'écran Configuration de la banque › Opérations et l'écran Consommation.
         case "retain": return "Extraction des faits"
         case "batch_retain": return "Extraction par lot"
         case "consolidation": return "Consolidation"

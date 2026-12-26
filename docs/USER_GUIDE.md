@@ -8,19 +8,19 @@ Hindsight server; it does not include the server or models.
 
 Open **Settings → Server**, enter your **Server address**, then select
 **Apply and reconnect**. Choose a bank from the menu at the top left.
-If needed, create one in **Settings → Memory bank → New bank**.
-**Overview** summarizes that bank’s memory and processing status.
+If needed, create one in **Bank Configuration → General → New bank**.
+**Home** summarizes that bank’s memory and processing status.
 
 ## Everyday use
 
-- **Sources** lists the folders on this Mac that feed the selected bank. Choose
+- **Documents** lists the folders on this Mac that feed the selected bank. Choose
   **Add a folder**, open it and choose **Upload all**, or select files and choose
   **Upload**, then review and confirm. Each bank has its own folders; the same folder can feed several banks.
   A folder with a catalog (`catalog.json`, gathered by its `collect.py` collector)
   opens on its catalog instead: use **Prepare upload to Hindsight** for its
   collected sources. Collectors require separate configuration.
-- **Memory** shows what the selected bank has stored. Its tabs open **Facts**,
-  **Documents**, **Timeline** and **Graph**. The search in Facts covers the whole
+- **Memories** shows what the selected bank has stored. Its tabs open **Facts**,
+  **Consolidation**, **Timeline** and **Graph**. The search in Facts covers the whole
   bank; the type menu narrows it at once. Open available source documents to check
   where a fact came from. On Hindsight 1.3.3 or later, choose **Select** in
   **Facts** to invalidate source facts with an optional reason. This keeps their
@@ -28,27 +28,39 @@ If needed, create one in **Settings → Memory bank → New bank**.
 - In **Documents**, choose **Select** above the bank table and check individual
   rows. **Preview deletion** counts affected documents, facts, observations and
   surviving facts to reconsolidate. Type the bank ID to confirm permanent removal.
-  Follow the queued operation in **Processing**, then refresh Documents. Local
+  Follow the queued operation in **Operations**, then refresh Documents. Local
   files stay on disk and can be uploaded again.
-- **Knowledge** contains knowledge pages, kept up to date by the server, and
+- **Pages** contains knowledge pages, kept up to date by the server, and
   mental models, which follow a question you ask. Each card names its kind.
+  On Hindsight 1.3 or later, choose **New → Page** to create a page at the root,
+  or **New → Mental model** for a standalone model. Enter a name and a question,
+  then review the estimate before approving generation. Older servers offer
+  **New mental model** only.
   **Regenerate all** covers the entire selected bank, including items hidden
   by the filter. Review the count and estimate before confirming. The app skips
   items already queued or running and waits for existing regenerations in that
   bank to finish. It then submits one item at a time. Keep the app open for the
   remaining submissions. You can switch views or banks and return to the original
-  bank to follow progress in **Knowledge** or **Activity → Processing**.
+  bank to follow progress in **Pages** or **Bank Configuration → Operations**.
   **Stop further submissions** leaves the current server job alone. Quitting
   the app or changing servers stops future submissions. If the app loses track
-  of a request, check **Processing** before starting another batch.
-- **Search** offers **Find facts**, **Exact text** and **Ask memory**. The first
-  two find stored information; **Ask memory** generates an answer from it.
+  of a request, check **Operations** before starting another batch.
+- **Recall** ranks memories by relevance. Use **Exact text** to look for specific
+  words or submit only filters. Scores can exceed one when the server adds bonuses.
+- **Reflect** drafts an answer from the bank after confirmation. You can leave
+  the page while it works. Return to Reflect for the answer and supporting facts.
+  The last Recall results remain available separately.
+- **Entities** lists people, places and topics. Filter the loaded names or load
+  more, then choose a row to read linked memories and their source documents.
+  **View relations** opens the entity graph. Entities without links still appear
+  in the list.
 - **Models** holds every model setting: who does what in each memory function,
   the specialized models (decision, ranking, dates in questions, embeddings),
   accounts and, folded away, the fine tuning of every role. Hover or focus a step
   for a short explanation. Saving and restarting remain separate actions.
-- **Activity** groups **Processing**, **Impact**, **Usage** and **Logs**. Check these when
-  an upload is waiting or a request fails. **Processing** is where you pause or
+- **Usage** shows consumption across the server.
+- **Bank Configuration** includes **Operations**, **Logs** and **Impact**. Check
+  the queue when an upload is waiting or a request fails. In **Operations**, pause or
   resume processing. **Clear failures** permanently removes the confirmed failure
   records from this bank’s server history, across all pages. You can no longer
   retry those entries from the list. The app checks each status again and keeps
@@ -60,7 +72,7 @@ before generating or refreshing knowledge or asking for an answer.
 
 ## Did memory help?
 
-Choose **Activity → Impact** with a local server on port 8888. Choose an agent
+Choose **Bank Configuration → Impact** with a local server on port 8888. Choose an agent
 and a period. The default list shows cases with follow-up. Choose **All events**
 to see recalls alone. Expand a row to inspect the evidence and record a review.
 **Read memory** fetches the current item on demand. Its text may have changed
@@ -106,11 +118,11 @@ these logs. Example with fictional identifiers:
 
 ## Choose models
 
-Open **Models** in the sidebar. **Who does what** shows each function, **Answers**,
-**Extraction & consolidation**, **Knowledge** and **Search**, step by step. Select
+Open **Models** in the sidebar. **Who does what** shows each function, **Reflect**,
+**Extraction & consolidation**, **Pages** and **Recall**, step by step. Select
 a model in a step; hover or focus a step for its explanation. The decision switch
-applies to the selected function. Search ranking and Answer evidence checks are
-separate choices. In Answers, the return arrow means another search is needed
+applies to the selected function. Recall ranking and Reflect evidence checks are
+separate choices. In Reflect, the return arrow means another search is needed
 before an answer can be written.
 
 The decision and ranking steps lead to **Specialized models**, the one place where
@@ -142,7 +154,7 @@ A green indicator does not test model access or subscription quota.
 
 ![The folders that feed a memory bank — fictional data](images/hindsight-sources.png)
 
-**Sources** lists the folders that feed the selected bank, with what remains to
+**Documents** lists the folders that feed the selected bank, with what remains to
 upload. **Add a folder** adds one for this bank only. Open an ordinary folder to
 compare its files with the bank. **Upload all** sends every file not yet sent,
 modified or without facts; to send only some, select them and choose **Upload**.
@@ -164,9 +176,9 @@ You can browse and filter while verification or collection runs.
 | Action | What it does |
 | --- | --- |
 | **Refresh view** in the top bar, or `⌘R` | Rechecks existing files against the selected bank; does not run collectors. |
-| **Refresh folder** | Runs the configured collectors and updates local archives in the background; does not upload to Hindsight. |
+| **Collect sources** | Runs the configured collectors and updates local archives in the background; does not upload to Hindsight. |
 | **Prepare upload to Hindsight** | Previews additions and changes from enabled sources; **Send** requires confirmation. |
-| **Check Hindsight status** | Rechecks the bank inventory without collecting or uploading sources. |
+| **Refresh Hindsight status** | Rechecks the bank inventory without collecting or uploading sources. |
 
 Opening a source shows its text and provenance. **Stored version** reads the copy
 in Hindsight; **Current source** returns to the local file. Changing inclusion
@@ -214,8 +226,9 @@ conversations remain readable in the generic catalog and document views.
 ## Shortcuts
 
 `⌘K` opens quick navigation, `⌘R` refreshes the current view and `⌘,` opens
-Settings. `⌘1…7` opens Overview, Memory, Knowledge, Search, Sources, Activity and
-Models respectively.
+Settings. `⌘1…7` opens Home, Memories, Pages, Recall, Documents, Operations and
+Models respectively. Use `⌘K` to find Reflect, Entities or any other view in
+either language. The sidebar can collapse to icons and remembers your choice.
 
 Quick navigation lists every view, then a few actions: open another bank, switch
 between the light and dark themes, refresh the current view. Type a few letters,
@@ -223,11 +236,11 @@ move with `↑` and `↓`, and press `Enter`.
 
 ## Preferences and updates
 
-The bank menu opens **Memory bank settings** for bank management and
-**Directives**, or **Memory behavior** for memory, consolidation and answer
-missions. Each Memory behavior tab shows the essentials; finer settings are under
+Open **Bank Configuration → General** to manage banks and directives. Choose
+**Configuration** to adjust Retain, Consolidation, Reflect and Recall.
+Each tab shows the essentials. Finer settings are under
 **Advanced options**, which marks changed values and values specific to the bank.
-On Hindsight 1.3.3 or later, **Extraction → Advanced options → Conversation
+On Hindsight 1.3.3 or later, **Retain → Advanced options → Conversation
 splitting** offers an experimental **By task** mode. It asks the extraction model
 to locate task boundaries in JSON arrays or JSON Lines with a content field per
 turn. Other text keeps size-based splitting. Save this setting before a dry run.

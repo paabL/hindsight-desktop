@@ -287,7 +287,7 @@ final class OperationsViewModelTests: XCTestCase {
         XCTAssertEqual(fallback.pendingFacts, 4)
         XCTAssertEqual(fallback.lastConsolidatedAt, "2026-10-23T11:29:00Z")
         XCTAssertEqual(ConsolidationStatus(stats: stats, config: nil, serverObservations: nil, operations: ActiveConsolidations(running: 1, queued: 1)).phase, .running)
-        // Une consolidation qui attend son tour est « en attente », comme sa ligne dans Traitements.
+        // Une consolidation qui attend son tour est « en attente », comme sa ligne dans Opérations.
         XCTAssertEqual(ConsolidationStatus(stats: stats, config: nil, serverObservations: nil, operations: ActiveConsolidations(queued: 1)).phase, .queued)
         // Réglages inconnus : la consolidation automatique est supposée active (estimation prudente).
         XCTAssertTrue(fallback.automatic)

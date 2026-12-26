@@ -255,7 +255,7 @@ export function consolidationLine(
   }
 }
 
-/** Nom d’un type d’opération : les mêmes que Activité › Traitements. */
+/** Nom d’un type d’opération : les mêmes que Configuration de la banque › Opérations. */
 export function operationName(op: Pick<MenuOperation, 'type' | 'title'>): string {
   const names: Record<string, [string, string]> = {
     retain: ['Extraction des faits', 'Fact extraction'],

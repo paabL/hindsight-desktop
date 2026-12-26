@@ -15,6 +15,7 @@ import {
   date,
   number,
 } from '../ui';
+import { viewLabel } from '../navigation';
 import KnowledgeBatch from '../components/KnowledgeBatch';
 import { PauseTools } from './Consumption';
 
@@ -114,11 +115,10 @@ export default function Operations({
   return (
     <>
       <PageHeader
-        eyebrow={t('Ce qui se passe en coulisses', 'Behind the scenes')}
-        title={t('Traitements', 'Processing')}
+        title={viewLabel('operations')}
         description={t(
-          'Suivez les traitements et intervenez quand c’est utile.',
-          'Follow processing and act when needed.',
+          'Suivez la file de la banque, annulez une opération ou relancez un échec.',
+          'Monitor this bank’s queue, cancel an operation or retry a failure.',
         )}
         actions={<PauseTools run={run} busy={busy} pause={pause} bank={bank} readOnly={readOnly} />}
       />

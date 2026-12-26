@@ -39,7 +39,7 @@ try {
   await graph.locator('[data-node="decision"] .mw-help').hover();
   await expect(page.getByRole('tooltip')).toContainText('preuves');
   await page.mouse.move(10, 10);
-  await graph.getByRole('switch', { name: 'Décision · Réponses' }).click();
+  await graph.getByRole('switch', { name: 'Décision · Reflect' }).click();
   await expect(graph.getByRole('switch')).not.toBeChecked();
   await expect(graph.locator('[data-edge="rank-query"]')).toHaveCount(1);
   await expect(graph.locator('[data-node="decision"]')).toHaveCount(0);
@@ -53,11 +53,11 @@ try {
   const bar = page.locator('.save-bar');
   await expect(bar).toContainText('2 modifications préparées');
   await expect(bar).toContainText(
-    'Réponses › Modèle : « Claude Sonnet 5.5 » → « Claude Haiku 5.5 » et 1 autre',
+    'Reflect › Modèle : « Claude Sonnet 5.5 » → « Claude Haiku 5.5 » et 1 autre',
   );
   await bar.getByRole('button', { name: 'Voir le détail', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText(
-    'Modèle de décision › Réponses : utiliser la décision',
+    'Modèle de décision › Reflect : utiliser la décision',
   );
   await page
     .getByRole('dialog')
@@ -108,11 +108,11 @@ try {
   await expect(
     page
       .locator('.role-card')
-      .filter({ has: page.getByRole('heading', { name: 'Réponses', exact: true }) }),
+      .filter({ has: page.getByRole('heading', { name: 'Reflect', exact: true }) }),
   ).toContainText('claude-haiku-5-5');
   await page
     .locator('.role-card')
-    .filter({ has: page.getByRole('heading', { name: 'Réponses', exact: true }) })
+    .filter({ has: page.getByRole('heading', { name: 'Reflect', exact: true }) })
     .click();
   const editor = page.getByRole('dialog');
   const provider = editor.getByRole('combobox', { name: 'Fournisseur', exact: true });
@@ -174,7 +174,7 @@ try {
   await editor.getByRole('button', { name: 'Annuler', exact: true }).click();
   await page
     .locator('.role-card')
-    .filter({ has: page.getByRole('heading', { name: 'Réponses', exact: true }) })
+    .filter({ has: page.getByRole('heading', { name: 'Reflect', exact: true }) })
     .click();
   await expect(provider).toHaveValue('claude-code');
   await expect(model).toHaveValue('claude-haiku-5-5');
@@ -282,7 +282,7 @@ try {
   await expect(provider).toHaveValue('__hindsight_local__');
   await expect(editor.getByRole('combobox', { name: 'Modèle', exact: true })).toBeVisible();
   await expect(
-    editor.getByRole('combobox', { name: 'Recherche : retirer les doublons', exact: true }),
+    editor.getByRole('combobox', { name: 'Recall : retirer les doublons', exact: true }),
   ).toHaveCount(0);
   const bounds = await editor.boundingBox();
   assert.ok(bounds.height < 650, `Decision editor too tall: ${bounds.height}`);
@@ -290,20 +290,20 @@ try {
     .getByRole('button', { name: 'Préparer ces changements', exact: true })
     .boundingBox();
   assert.ok(footer.y + footer.height <= 1100, 'Footer must remain visible');
-  await editor.getByRole('tab', { name: 'Recherche', exact: true }).click();
+  await editor.getByRole('tab', { name: 'Recall', exact: true }).click();
   await expect(
-    editor.getByRole('combobox', { name: 'Recherche : retirer les doublons', exact: true }),
+    editor.getByRole('combobox', { name: 'Recall : retirer les doublons', exact: true }),
   ).toBeVisible();
-  await editor.getByRole('tab', { name: 'Connaissances', exact: true }).click();
+  await editor.getByRole('tab', { name: 'Pages', exact: true }).click();
   await expect(
     editor.getByRole('combobox', {
       name: 'Pages de connaissance : filtrage des nouveaux faits',
       exact: true,
     }),
   ).toBeVisible();
-  await editor.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await editor.getByRole('tab', { name: 'Reflect', exact: true }).click();
   const decisionFlag = editor.getByRole('combobox', {
-    name: 'Réponses : utiliser la décision',
+    name: 'Reflect : utiliser la décision',
     exact: true,
   });
   await expect(decisionFlag).toHaveValue('false');
@@ -315,8 +315,8 @@ try {
   await expect(graph.getByRole('combobox', { name: 'Modèle · Rédaction' })).toHaveValue(
     'claude-code\u001fclaude-haiku-5-5',
   );
-  await graph.getByRole('tab', { name: 'Recherche', exact: true }).click();
-  await graph.getByRole('switch', { name: 'Décision · Recherche' }).click();
+  await graph.getByRole('tab', { name: 'Recall', exact: true }).click();
+  await graph.getByRole('switch', { name: 'Décision · Recall' }).click();
   await expect(graph.getByRole('switch')).toBeChecked();
   await graph.getByRole('checkbox', { name: 'Écarter les faits inutiles', exact: true }).click();
   await expect(
@@ -326,16 +326,16 @@ try {
   await expect(
     graph.getByRole('checkbox', { name: 'Retirer les doublons', exact: true }),
   ).toBeChecked();
-  await graph.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await graph.getByRole('tab', { name: 'Reflect', exact: true }).click();
   await expect(graph.locator('[data-node="rank"]')).toContainText('hs-decide-1-flash');
-  await graph.getByRole('button', { name: 'Réglé dans Recherche', exact: false }).click();
-  await expect(graph.getByRole('tab', { name: 'Recherche', exact: true })).toHaveAttribute(
+  await graph.getByRole('button', { name: 'Réglé dans Recall', exact: false }).click();
+  await expect(graph.getByRole('tab', { name: 'Recall', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await bar.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(graph.getByRole('switch')).not.toBeChecked();
-  await graph.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await graph.getByRole('tab', { name: 'Reflect', exact: true }).click();
   await expect(graph.getByRole('switch')).toBeChecked();
   await expect(graph.getByRole('combobox', { name: 'Modèle · Rédaction' })).toHaveValue(
     'claude-code\u001fclaude-sonnet-5-5',
@@ -346,7 +346,7 @@ try {
   await graph.getByRole('button', { name: 'Extraction', exact: true }).focus();
   await expect(page.getByRole('tooltip')).toContainText('faits à mémoriser');
   await page.keyboard.press('Escape');
-  await graph.getByRole('tab', { name: 'Réponses', exact: true }).click();
+  await graph.getByRole('tab', { name: 'Reflect', exact: true }).click();
   await graph.getByRole('switch').click();
   await expect(graph.getByRole('switch')).not.toBeChecked();
   await bar.getByRole('button', { name: 'Enregistrer', exact: true }).click();

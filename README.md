@@ -12,11 +12,11 @@ official affiliation with Hindsight AI (Vectorize AI, Inc.).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hindsight-overview-dark.png">
-  <img alt="Hindsight Desktop — the Overview of a memory bank: facts, documents, processing and recent documents" src="docs/images/hindsight-overview-light.png">
+  <img alt="Hindsight Desktop — Home with memory, document and entity counts and recent activity" src="docs/images/hindsight-overview-light.png">
 </picture>
 
-**Overview** opens on the selected memory bank: what it holds, what is being
-processed and its latest documents. The app has light and dark themes, and `⌘K`
+**Home** shows what the selected bank holds, which operations are running
+and which documents changed recently. The app has light and dark themes, and `⌘K`
 jumps to any view or action.
 
 ![Hindsight Desktop — model choices, decision toggle and memory workflow](docs/images/hindsight-desktop.png)
@@ -42,12 +42,14 @@ Do not disable macOS security protections.
 For the everyday workflow, see the short [user guide](docs/USER_GUIDE.md).
 
 1. Open the app. The interface uses English by default; French is available in
-   **Settings → Interface language**.
+   **Settings → Application → Interface language**.
 2. In **Settings → Server**, enter the address of an existing Hindsight server
-   (`http://127.0.0.1:8888` for a local server). Recent features target API 1.2.0;
-   availability depends on your server.
-3. Choose a memory bank. **Overview** summarizes it; **Memory** shows its stored
-   facts, documents, timeline and graph. **Knowledge** contains knowledge pages.
+   (`http://127.0.0.1:8888` for a local server). The app targets API 1.3.3.
+   Available features depend on your server.
+3. Choose a bank. Open **Memories** to explore its facts, **Pages** to read
+   knowledge pages and mental models, or **Entities** to follow a person or topic
+   back to the original documents. **Recall** retrieves memories. **Reflect**
+   asks a model to write an answer after you confirm.
 4. Open **Models** to choose the model behind each memory function. Accounts,
    every role and installation are on the same page, under the diagram. Save
    prepared changes, then restart the server separately when ready.
@@ -63,8 +65,8 @@ For the everyday workflow, see the short [user guide](docs/USER_GUIDE.md).
    compare its files with the bank, then confirm what to upload. A folder with a
    catalog shows its collected sources first while version checks and collection
    run in the background, so you can keep navigating.
-6. Use **Activity** for processing, usage and logs. Related views appear as tabs;
-   connection and bank configuration stay in **Settings**.
+6. Open **Bank Configuration → Operations** to follow the queue. The same group
+   holds bank settings, logs and impact. **Usage** reports server-wide consumption.
 
 The app **does not include the server or model weights**. Follow the
 [official server setup documentation](https://hindsight.ai/oss).

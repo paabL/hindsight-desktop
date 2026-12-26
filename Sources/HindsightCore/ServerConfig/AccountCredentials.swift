@@ -3,8 +3,8 @@ import Foundation
 /// Clés des usages LLM face aux fournisseurs à compte (Claude Code, Codex).
 ///
 /// Le serveur (memory_engine.py, 1.3.1) résout le fournisseur et la clé de chaque usage ainsi : la valeur propre
-/// à l'usage, sinon celle de son parent. Extraction, Consolidation et Réponses héritent de « LLM par défaut »,
-/// Connaissances de Réponses, Vision d'Extraction. Une valeur vide ne coupe pas cet héritage (`getenv(...) or None`).
+/// à l'usage, sinon celle de son parent. Extraction, Consolidation et Reflect héritent de « LLM par défaut »,
+/// Pages de Reflect, Vision d'Extraction. Une valeur vide ne coupe pas cet héritage (`getenv(...) or None`).
 /// claude-code passe la clé reçue à la CLI comme jeton `CLAUDE_CODE_OAUTH_TOKEN` : la clé d'un autre fournisseur
 /// y fait échouer chaque appel (401), comme du 25 novembre au 4 décembre 2026 avec une clé Mistral. Codex ignore
 /// la clé.

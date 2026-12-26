@@ -6,14 +6,12 @@ import {
   BookOpen,
   CalendarSearch,
   Check,
-  ChevronDown,
   Copy,
   Database,
   FileArchive,
   FlaskConical,
   FolderOpen,
   GitBranch,
-  HardDrive,
   Image as ImageIcon,
   Layers3,
   MessagesSquare,
@@ -25,7 +23,6 @@ import {
   RotateCw,
   Save,
   ScanText,
-  Search,
   Server,
   Settings2,
   ShieldCheck,
@@ -44,7 +41,6 @@ import {
   Empty,
   ErrorNotice,
   IconButton,
-  Markdown,
   Modal,
   PageHeader,
   Tabs,
@@ -53,6 +49,8 @@ import {
   number,
 } from '../ui';
 import { saveExport } from '../transport';
+import { AccountLogo } from '../components/AccountLogo';
+import { viewLabel } from '../navigation';
 import { takeMemoryTab } from '../memory-tab';
 import { OBSERVATION_SCOPES } from '../observation-scopes';
 import {
@@ -246,11 +244,10 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
   return (
     <>
       <PageHeader
-        eyebrow={t('Une mémoire à votre image', 'Memory that works for you')}
-        title={t('Comportement de la mémoire', 'Memory behavior')}
+        title={viewLabel('memory')}
         description={t(
-          'Ce que la banque sélectionnée retient, comment elle relie ses faits et comment elle répond. L’essentiel est visible ; le détail est dans « Options avancées ».',
-          'What the selected bank remembers, how it connects its facts and how it answers. The essentials are visible; details are under “Advanced options”.',
+          'Choisissez ce que la banque retient et comment elle répond.',
+          'Choose what this bank remembers and how it answers.',
         )}
         actions={
           <div className="action-row">
@@ -278,10 +275,10 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
         value={tab}
         onChange={setTab}
         items={[
-          { id: 'retain', label: 'Extraction' },
+          { id: 'retain', label: 'Retain' },
           { id: 'observations', label: 'Consolidation' },
-          { id: 'reflect', label: t('Réponses', 'Answers') },
-          { id: 'recall', label: t('Recherche', 'Search') },
+          { id: 'reflect', label: 'Reflect' },
+          { id: 'recall', label: 'Recall' },
           { id: 'advanced', label: t('Expert', 'Expert') },
         ]}
       />
@@ -416,8 +413,8 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                         'Has no effect while “Create observations” is off.',
                       )
                     : t(
-                        'Après chaque extraction, le serveur consolide les nouveaux faits (appels LLM). Désactivé, lancez la consolidation depuis Mémoire › Consolidation.',
-                        'After each extraction, the server consolidates new facts (LLM calls). When off, run consolidation from Memory › Consolidation.',
+                        'Après chaque extraction, le serveur consolide les nouveaux faits (appels LLM). Désactivé, lancez la consolidation depuis Souvenirs › Consolidation.',
+                        'After each extraction, the server consolidates new facts (LLM calls). When off, run consolidation from Memories › Consolidation.',
                       ),
                 pauseCut || draft.enableObservations === false,
               )}
@@ -730,8 +727,7 @@ export function Admin({
   return (
     <>
       <PageHeader
-        eyebrow={t('Les outils de votre banque', 'Tools for your bank')}
-        title={t('Banque', 'Memory bank')}
+        title={viewLabel('admin')}
         description={t(
           'Gérez l’identité, les directives et les sauvegardes de la banque sélectionnée.',
           'Manage the selected bank’s identity, directives and backups.',
@@ -957,8 +953,8 @@ export function Admin({
               </Button>
               <small>
                 {t(
-                  'Pour supprimer tous les réglages propres à la banque : Comportement de la mémoire › Revenir aux réglages du serveur.',
-                  'To remove every bank-specific setting: Memory behavior › Reset to server settings.',
+                  'Pour supprimer tous les réglages propres à la banque : Configuration › Revenir aux réglages du serveur.',
+                  'To remove every bank-specific setting: Configuration › Reset to server settings.',
                 )}
               </small>
             </div>
@@ -1201,7 +1197,6 @@ export function ServerSettings({
   return (
     <>
       <PageHeader
-        eyebrow={t('Le moteur de votre mémoire', 'The engine behind your memory')}
         title={t('Serveur', 'Server')}
         description={t(
           'L’adresse du serveur Hindsight et, s’il tourne sur ce Mac, son service, son script de lancement et ses sauvegardes. Les modèles se règlent dans Modèles.',
@@ -1564,7 +1559,10 @@ export function ModelManagement({
             >
               <span className="account-status-dot" aria-hidden="true" />
               <div>
-                <strong>{account.title}</strong>
+                <strong>
+                  <AccountLogo id={account.id} />
+                  {account.title}
+                </strong>
                 <p>
                   {account.status}
                   {account.id === 'antigravity' &&
@@ -1753,10 +1751,10 @@ export function ModelManagement({
                 onChange={setDecisionTab}
                 items={[
                   { id: 'general', label: t('Modèle', 'Model') },
-                  { id: 'recall', label: t('Recherche', 'Search') },
-                  { id: 'reflect', label: t('Réponses', 'Answers') },
+                  { id: 'recall', label: 'Recall' },
+                  { id: 'reflect', label: 'Reflect' },
                   { id: 'consolidation', label: t('Consolidation', 'Consolidation') },
-                  { id: 'pages', label: t('Connaissances', 'Knowledge') },
+                  { id: 'pages', label: 'Pages' },
                 ]}
               />
             )}
@@ -1925,8 +1923,8 @@ export function ModelManagement({
                                     )}
                                   {role.id === 'reflect' &&
                                     t(
-                                      ' Connaissances peut hériter de cette vitesse.',
-                                      ' Knowledge may inherit this speed.',
+                                      ' Pages peut hériter de cette vitesse.',
+                                      ' Pages can inherit this speed.',
                                     )}
                                 </small>
                               </>

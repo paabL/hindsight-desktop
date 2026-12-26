@@ -308,6 +308,25 @@ test('Antigravity uses session authentication and model variants only for text r
   assert.ok(!providerOptions(vision, vision.fields[0], data).some((p) => p.id === 'antigravity'));
 });
 
+test('provider menus keep the server order, then configured values, without duplicates', () => {
+  const reflect = role('reflect', 'ollama', 'gemma');
+  const retain = role('retain', 'custom-proxy', 'my-model');
+  const data = {
+    roles: [reflect, retain],
+    providerChoices: [
+      { id: 'claude-code', title: 'Claude Code' },
+      { id: 'openai-codex', title: 'ChatGPT / Codex (ce Mac)' },
+      { id: 'antigravity', title: 'Antigravity' },
+    ],
+  };
+  // L'ordre du catalogue serveur ouvre le menu ; les valeurs déjà configurées (y compris
+  // celle du champ) suivent, dédupliquées : aucun identifiant n'est perdu ni réordonné.
+  assert.deepEqual(
+    providerOptions(reflect, reflect.fields[0], data).map((p) => p.id),
+    ['claude-code', 'openai-codex', 'antigravity', 'ollama', 'custom-proxy'],
+  );
+});
+
 test('Gemini and extended answer decisions depend on server 1.3.3', () => {
   const field = { name: 'HINDSIGHT_API_REFLECT_DECISION_MODEL_PROVIDER', value: '' };
   const ids = (serverIs133) =>

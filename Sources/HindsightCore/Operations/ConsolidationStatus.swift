@@ -77,7 +77,7 @@ public struct ConsolidationStatus: Sendable, Equatable, Encodable {
     }
 
     public static let disabledMessage =
-        "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Réglages › Comportement de la mémoire › Consolidation »."
+        "La consolidation est désactivée pour cette banque : le serveur ne crée pas d'observations. Activez « Créer des observations » dans « Configuration de la banque › Configuration › Consolidation »."
 
     /// Consolidations en cours et en attente, une ligne lue par statut ; nil si le serveur ne répond pas.
     public static func activeOperations(_ client: HindsightClient, _ bank: String) async -> ActiveConsolidations? {

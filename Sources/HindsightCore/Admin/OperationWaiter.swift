@@ -12,7 +12,7 @@ public enum OperationWaiter {
 
     public struct TimedOut: Error, CustomStringConvertible {
         public let operationID: String
-        public var description: String { "L'opération n'est pas encore terminée ; suivez-la dans « Activité › Traitements »." }
+        public var description: String { "L'opération n'est pas encore terminée ; suivez-la dans « Configuration de la banque › Opérations »." }
     }
 
     public static func wait(

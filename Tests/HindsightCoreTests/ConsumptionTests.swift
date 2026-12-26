@@ -319,7 +319,7 @@ final class ConsumptionTests: XCTestCase {
         await c.resume(bank: testBank)
         XCTAssertEqual(c.message, "« \(testBank) » n'est en pause qu'avec toutes les banques : reprenez toutes les banques.")
         XCTAssertTrue(c.isPaused(testBank))
-        XCTAssertEqual(c.blockReason(testBank), "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Activité › Traitements ».")
+        XCTAssertEqual(c.blockReason(testBank), "Pause en cours sur toutes les banques : rien n'est envoyé. Reprenez depuis « Configuration de la banque › Opérations ».")
         await c.resume(bank: nil)
         XCTAssertFalse(c.isPaused(testBank))
         XCTAssertEqual(t.requests.filter { $0.method == "PATCH" }.count, 2, "une coupure, un rétablissement")

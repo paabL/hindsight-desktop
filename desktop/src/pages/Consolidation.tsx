@@ -18,7 +18,7 @@ import { factTypeLabel } from '../fact-types';
 import { requestMemoryTab } from '../memory-tab';
 import { consolidationSummary } from './Explore';
 
-/** Mémoire › Consolidation : où en est la consolidation, à quel rythme, dans quelles portées, et ce qu'elle a
+/** Souvenirs › Consolidation : où en est la consolidation, à quel rythme, dans quelles portées, et ce qu'elle a
  * changé dans les observations. Le seul endroit qui la lance. Les mots sont ceux de Hindsight : une
  * consolidation crée ou met à jour des observations à partir des faits sources. */
 export default function Consolidation({ data, run, busy, refresh, navigate }: PageProps) {
@@ -29,7 +29,6 @@ export default function Consolidation({ data, run, busy, refresh, navigate }: Pa
   const canAct = !readOnly && !data.busy;
   const header = (
     <PageHeader
-      eyebrow={t('Des faits aux observations', 'From facts to observations')}
       title={t('Consolidation', 'Consolidation')}
       description={t(
         'Où en est la consolidation de cette banque, et ce qu’elle a changé dans ses observations.',

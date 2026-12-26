@@ -110,7 +110,7 @@ final class DocumentAdminTests: XCTestCase {
         await r.requestReprocess()
         XCTAssertTrue(r.confirmation!.message.hasPrefix("Ses 30 faits seront supprimés puis ré-extraits"))
         await r.confirmation!.perform()
-        XCTAssertEqual(r.actionMessage, "Retraitement en file : suivez-le dans « Activité › Traitements ».", "pas d'identifiant technique")
+        XCTAssertEqual(r.actionMessage, "Retraitement en file : suivez-le dans « Configuration de la banque › Opérations ».", "pas d'identifiant technique")
         var deleted = false
         r.onDeleted = { deleted = true }
         r.requestDelete()
@@ -308,8 +308,48 @@ final class BankAdminTests: XCTestCase {
         let writes = t.requests.filter { $0.method != "GET" }.map { "\($0.method) \($0.path)" }
         XCTAssertEqual(writes, ["PATCH \(bankPath)/mental-models/mm1", "POST \(bankPath)/mental-models/mm1/refresh"], "la question d'abord, puis sa régénération")
         XCTAssertTrue(vm.refreshingIDs.contains("mm1"))
-        XCTAssertEqual(vm.actionMessage, "Question de « TODO » modifiée ; régénération mise en file : suivi dans « Activité › Traitements ».")
+        XCTAssertEqual(vm.actionMessage, "Question de « TODO » modifiée ; régénération mise en file : suivi dans « Configuration de la banque › Opérations ».")
         XCTAssertEqual(vm.mentalModelDetail.value?.id, "mm1", "la page ouverte est relue")
+    }
+
+    func testPageCreationNeedsSupportAndConfirmationAndKeepsServerDefaults() async throws {
+        let t = MockTransport()
+        let vm = make(t)
+        vm.requestCreateMentalModel(name: "Plan", sourceQuery: "Objectifs ?", page: true)
+        XCTAssertNil(vm.confirmation)
+        vm.pagesAPI = true
+        t.on("POST", "\(bankPath)/pages", json: #"{"page_id":"kp-4","mental_model_id":"m-4","operation_id":"op-4"}"#)
+        vm.requestCreateMentalModel(name: " Plan ", sourceQuery: " Objectifs ? ", page: true)
+        let confirmation = try XCTUnwrap(vm.confirmation)
+        XCTAssertEqual(confirmation.title, "Créer la page « Plan » ?")
+        XCTAssertTrue(t.requests.isEmpty)
+        vm.pauseGate = { _ in "Pause" }
+        await confirmation.perform()
+        XCTAssertTrue(t.requests.isEmpty)
+        vm.pauseGate = nil
+        vm.requestCreateMentalModel(name: " Plan ", sourceQuery: " Objectifs ? ", page: true)
+        let resumed = try XCTUnwrap(vm.confirmation)
+        await resumed.perform()
+        let posts = t.requests.filter { $0.method == "POST" }
+        XCTAssertEqual(posts.map(\.path), ["\(bankPath)/pages"])
+        XCTAssertEqual(posts.first?.bodyJSON, .object(["name": "Plan", "source_query": "Objectifs ?"]))
+        XCTAssertTrue(vm.refreshingIDs.contains("m-4"))
+    }
+
+    func testCurrentPageFieldAndRouteTakePrecedenceOverDeprecatedAlias() async throws {
+        let t = MockTransport()
+        let vm = make(t)
+        vm.pagesAPI = true
+        t.on("GET", "\(bankPath)/mental-models/mm", json: #"{"id":"mm","bank_id":"b","name":"TODO","tags":[],"is_page":true,"is_knowledge_page":false}"#)
+        t.on("GET", "\(bankPath)/pages/tree", json: #"{"roots":[{"id":"kp","kind":"page","name":"TODO","mental_model_id":"mm","managed":false,"tags":[],"children":[]}]}"#)
+        t.on("PATCH", "\(bankPath)/pages/nodes/kp", json: #"{"id":"kp","kind":"page","name":"Plan","mental_model_id":"mm","managed":false,"tags":[],"children":[]}"#)
+        await vm.loadMentalModel("mm")
+        let page = try XCTUnwrap(vm.mentalModelDetail.value)
+        vm.requestUpdateMentalModel(page, name: "Plan", sourceQuery: "")
+        let c = try XCTUnwrap(vm.confirmation)
+        XCTAssertEqual(c.title, "Renommer la page de connaissance « TODO » ?")
+        await c.perform()
+        XCTAssertEqual(t.requests.filter { $0.method != "GET" }.map(\.path), ["\(bankPath)/pages/nodes/kp"])
     }
 
     func testAKnowledgePageChangesThroughItsNodeAndTheServerRegeneratesIt() async throws {
@@ -329,7 +369,7 @@ final class BankAdminTests: XCTestCase {
         XCTAssertFalse(t.requests.contains { $0.path.hasSuffix("/refresh") }, "le serveur régénère lui-même la page")
         XCTAssertFalse(t.requests.contains { $0.path.hasSuffix("/mental-models/mm2") && $0.method == "PATCH" })
         XCTAssertTrue(vm.refreshingIDs.contains("mm2"))
-        XCTAssertEqual(vm.actionMessage, "Question de « Échéances » modifiée ; régénération mise en file : suivi dans « Activité › Traitements ».")
+        XCTAssertEqual(vm.actionMessage, "Question de « Échéances » modifiée ; régénération mise en file : suivi dans « Configuration de la banque › Opérations ».")
     }
 
     func testAPageMissingFromTheTreeIsNotChanged() async throws {

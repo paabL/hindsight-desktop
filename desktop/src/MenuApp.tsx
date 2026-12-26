@@ -460,7 +460,7 @@ export default function MenuApp() {
           {connected && (
             <section className="menu-card" aria-labelledby="menu-activity-heading">
               <div className="menu-card-heading">
-                <h2 id="menu-activity-heading">{t('Activité', 'Activity')}</h2>
+                <h2 id="menu-activity-heading">{t('Opérations', 'Operations')}</h2>
                 <span className="menu-count">{status && activitySummary(status)}</span>
               </div>
               {running.length === 0 ? (
@@ -520,7 +520,7 @@ export default function MenuApp() {
             <section className="menu-card menu-usage" aria-labelledby="menu-usage-heading">
               <div className="menu-card-heading">
                 <h2 id="menu-usage-heading">{t('Aujourd’hui', 'Today')}</h2>
-                {/* « Au repos » est déjà dit par Activité : le rythme n’apparaît que s’il y a des appels. */}
+                {/* « Au repos » est déjà dit dans Opérations : le rythme n’apparaît que s’il y a des appels. */}
                 {!status.usage.idle && (
                   <span className="menu-count">
                     {compact(status.usage.tokensPerMinute)} {t('jetons/min', 'tokens/min')}

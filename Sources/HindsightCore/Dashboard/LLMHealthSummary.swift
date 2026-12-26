@@ -1,7 +1,7 @@
 import Foundation
 import HindsightAPI
 
-/// Résultat du test des modèles dit avec les mots de la page Modèles (« Extraction des faits », « Réponses »),
+/// Résultat du test des modèles dit avec les mots de la page Modèles (« Extraction des faits », « Reflect »),
 /// jamais avec les identifiants du serveur (`retain`, `auth_failed`).
 public enum LLMHealthSummary {
     /// Titre du rôle tel que la page Modèles l'affiche.
@@ -20,7 +20,7 @@ public enum LLMHealthSummary {
         }
     }
 
-    /// « Extraction des faits (injoignable), Réponses (clé refusée) » ; nil quand tous les rôles répondent.
+    /// « Extraction des faits (injoignable), Reflect (clé refusée) » ; nil quand tous les rôles répondent.
     public static func failures(_ health: BankLlmHealthResponse) -> String? {
         let bad = health.operations.filter { !$0.ok }
         guard !bad.isEmpty else { return nil }

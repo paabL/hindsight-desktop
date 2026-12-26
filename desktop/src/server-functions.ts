@@ -11,12 +11,12 @@ export function serverFunctionLabel(key?: string | null): string {
     case 'consolidation':
       return t('Consolidation', 'Consolidation');
     case 'recall':
-      return t('Recherche', 'Search');
+      return 'Recall';
     case 'reflect':
-      return t('Réponses', 'Answers');
+      return 'Reflect';
     case 'mental_model':
     case 'refresh_mental_model':
-      return t('Connaissances', 'Knowledge');
+      return 'Pages';
     case 'vlm':
       return t('Vision (VLM)', 'Vision (VLM)');
     default:

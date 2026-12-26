@@ -440,7 +440,7 @@ final class DocumentWriteRefreshTests: XCTestCase {
             XCTAssertTrue(finished)
             XCTAssertTrue(vm.reader === reader)
             XCTAssertTrue(vm.items.first { $0.id == documentID }?.tags.contains("after-write") == true)
-            if action == "reprocess" { XCTAssertEqual(reader.actionMessage, "Retraitement en file : suivez-le dans « Activité › Traitements ».") }
+            if action == "reprocess" { XCTAssertEqual(reader.actionMessage, "Retraitement en file : suivez-le dans « Configuration de la banque › Opérations ».") }
         }
     }
 

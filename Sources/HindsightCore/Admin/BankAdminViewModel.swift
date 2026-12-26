@@ -54,16 +54,28 @@ public final class BankAdminViewModel {
     }
 
     public func reload(withTotals: Bool = false) async {
+        async let general: Void = reloadGeneral(withTotals: withTotals)
+        async let pages: Void = reloadPages()
+        _ = await (general, pages)
+    }
+
+    public func reloadGeneral(withTotals: Bool = true) async {
         async let c: Void = loadConfig()
         async let d: Void = loadDirectives()
+        async let t: Void = withTotals ? loadTotals() : ()
+        _ = await (c, d, t)
+    }
+
+    /// Le suivi automatique des pages ne nécessite ni la configuration ni les directives.
+    public func reloadPages() async {
         async let m: Void = loadMentalModels()
         async let r: Void = loadRefreshing()
-        async let t: Void = withTotals ? loadTotals() : ()
-        _ = await (c, d, m, r, t)
+        _ = await (m, r)
     }
 
     /// Faux quand le serveur refuse les réglages par banque (`bank_config_api`) : rien n'est proposé à l'écriture.
     public var configWritable = true
+    public var pagesAPI = false
     /// Faits (observations comprises) et observations de la banque, pour ne pas proposer d'effacer ce qui n'existe pas.
     public private(set) var factTotal: Int?
     public private(set) var observationTotal: Int?
@@ -252,16 +264,17 @@ public final class BankAdminViewModel {
 
     // MARK: Modèles mentaux
 
-    /// Crée un modèle mental : une synthèse épinglée, régénérée par le LLM à partir de `sourceQuery`.
-    public func requestCreateMentalModel(name: String, sourceQuery: String, tags: [String] = [], onCreated: @escaping @MainActor @Sendable () -> Void = {}) {
-        let n = name.trimmingCharacters(in: .whitespaces), q = sourceQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Une page ou un modèle mental autonome, généré à partir de `sourceQuery`.
+    public func requestCreateMentalModel(name: String, sourceQuery: String, tags: [String] = [], page: Bool = false, onCreated: @escaping @MainActor @Sendable () -> Void = {}) {
+        guard !page || pagesAPI else { return }
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines), q = sourceQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty, !q.isEmpty else { return }
         if let reason = pauseGate?(bank) {
             actionMessage = reason
             return
         }
         confirmation = ConfirmationRequest(
-            title: "Créer le modèle mental « \(n) » ?",
+            title: page ? "Créer la page « \(n) » ?" : "Créer le modèle mental « \(n) » ?",
             message: "Question source : \(q)\n\nSon contenu est généré par le LLM (opération asynchrone)."
                 + (estimate?(.mentalModelRefresh).map { "\n\n" + $0.summary } ?? ""),
             confirmTitle: "Créer", severity: .normal
@@ -272,9 +285,15 @@ public final class BankAdminViewModel {
                 return
             }
             do {
-                let r = try await self.client.createMentalModel(self.bank, CreateMentalModelRequest(name: n, sourceQuery: q, tags: tags))
-                _ = r
-                self.actionMessage = "Modèle mental créé ; sa génération est en file : suivi dans « Activité › Traitements »."
+                if page {
+                    let result = try await self.client.createPage(self.bank, CreatePageRequest(name: n, sourceQuery: q, tags: tags.isEmpty ? nil : tags))
+                    if result.operationId != nil { self.refreshingIDs.insert(result.mentalModelId) }
+                    self.actionMessage = "Page créée. Suivi dans « Configuration de la banque › Opérations »."
+                } else {
+                    let result = try await self.client.createMentalModel(self.bank, CreateMentalModelRequest(name: n, sourceQuery: q, tags: tags))
+                    if let id = result.mentalModelId { self.refreshingIDs.insert(id) }
+                    self.actionMessage = "Modèle mental créé ; sa génération est en file : suivi dans « Configuration de la banque › Opérations »."
+                }
                 onCreated()
                 await self.loadMentalModels()
             } catch { self.actionMessage = "Échec : \(error.userMessage)" }
@@ -340,7 +359,7 @@ public final class BankAdminViewModel {
         }
         confirmation = ConfirmationRequest(
             title: "Régénérer « \(m.name) » ?",
-            message: (m.isKnowledgePage == true
+            message: (m.belongsToPage
                 ? "La page de connaissance est régénérée par le LLM (opération asynchrone)."
                 : "Le modèle mental est régénéré par le LLM (opération asynchrone).")
                 + (estimate?(.mentalModelRefresh).map { "\n\n" + $0.summary } ?? ""),
@@ -355,7 +374,7 @@ public final class BankAdminViewModel {
                 _ = try await self.client.refreshMentalModel(self.bank, id: m.id)
                 self.refreshingIDs.insert(m.id)
                 self.refreshSubmissionErrors[m.id] = nil
-                self.actionMessage = "Régénération de « \(m.name) » mise en file : suivi dans « Activité › Traitements »."
+                self.actionMessage = "Régénération de « \(m.name) » mise en file : suivi dans « Configuration de la banque › Opérations »."
             } catch { self.actionMessage = "Échec : \(error.userMessage)" }
         }
     }
@@ -380,7 +399,7 @@ public final class BankAdminViewModel {
             actionMessage = reason
             return
         }
-        let page = m.isKnowledgePage == true
+        let page = m.belongsToPage
         var lines: [String] = []
         if rename { lines.append("Nouveau nom : « \(n) »") }
         if requery { lines.append("Nouvelle question : \(q)") }
@@ -409,7 +428,7 @@ public final class BankAdminViewModel {
                         return
                     }
                     _ = try await self.client.updateKnowledgeNode(
-                        self.bank, id: node, UpdateNodeRequest(name: newName, sourceQuery: newQuery))
+                        self.bank, id: node, UpdateNodeRequest(name: newName, sourceQuery: newQuery), pagesAPI: self.pagesAPI)
                 } else {
                     _ = try await self.client.updateMentalModel(
                         self.bank, id: m.id, UpdateMentalModelRequest(name: newName, sourceQuery: newQuery))
@@ -423,7 +442,7 @@ public final class BankAdminViewModel {
                 }
                 if requery { self.refreshingIDs.insert(m.id) }
                 self.actionMessage = requery
-                    ? "Question de « \(n) » modifiée ; régénération mise en file : suivi dans « Activité › Traitements »."
+                    ? "Question de « \(n) » modifiée ; régénération mise en file : suivi dans « Configuration de la banque › Opérations »."
                     : page ? "Page de connaissance renommée." : "Modèle mental renommé."
                 await self.reloadEdited(m.id)
             } catch { self.actionMessage = "Échec : \(error.userMessage)" }
@@ -440,7 +459,7 @@ public final class BankAdminViewModel {
             }
             return nil
         }
-        return find(try await client.knowledgeTree(bank, detail: "basic").roots)
+        return find(try await client.knowledgeTree(bank, detail: "basic", pagesAPI: pagesAPI).roots)
     }
 
     /// Après une modification : la liste relue et, si elle est ouverte, la page aussi.
@@ -469,7 +488,7 @@ public final class BankAdminViewModel {
 
     public func requestDeleteMentalModel(_ m: MentalModelResponse) {
         // Le serveur distingue les pages de connaissance des modèles mentaux autonomes : chacun garde son nom.
-        let page = m.isKnowledgePage == true
+        let page = m.belongsToPage
         confirmation = ConfirmationRequest(
             title: page ? "Supprimer la page de connaissance « \(m.name) » ?" : "Supprimer le modèle mental « \(m.name) » ?",
             message: "Son contenu et son historique sont supprimés.",

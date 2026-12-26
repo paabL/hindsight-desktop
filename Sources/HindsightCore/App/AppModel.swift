@@ -183,6 +183,7 @@ public final class AppModel {
             try Task.checkCancellation()
             guard connectionRevision == revision else { return }
             connection = .connected(version)
+            session?.applyCapabilities(apiVersion: version.apiVersion, features: version.features)
             await refreshBanks()
         } catch is CancellationError {
             if connectionRevision == revision { connection = .unknown }
@@ -194,7 +195,10 @@ public final class AppModel {
     /// Relit `/version` sans recharger les banques (après un redémarrage du serveur).
     public func refreshServerInfo() async {
         let revision = connectionRevision, client = self.client
-        if let v = try? await client.version(), revision == connectionRevision { connection = .connected(v) }
+        if let v = try? await client.version(), revision == connectionRevision {
+            connection = .connected(v)
+            session?.applyCapabilities(apiVersion: v.apiVersion, features: v.features)
+        }
     }
 
     public func refreshBanks() async {
