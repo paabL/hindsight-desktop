@@ -31,6 +31,8 @@ public final class PauseController {
     @ObservationIgnored private let serverProvider: @MainActor () -> String
     /// Worker actif d'après `/version` (nil : inconnu, serveur injoignable).
     @ObservationIgnored public var workerEnabled: (@MainActor () -> Bool?)?
+    /// Dernier relevé des files (en attente, en cours) sur toutes les banques ; nil tant qu'aucun relevé n'a abouti.
+    @ObservationIgnored public var queueActivity: (@MainActor () -> (pending: Int, processing: Int)?)?
 
     /// Pause de toutes les banques.
     public private(set) var globalPause: Bool
@@ -95,7 +97,17 @@ public final class PauseController {
     public var anyPause: Bool { globalPause || !pausedBanks.isEmpty }
 
     /// Le serveur annonce un worker arrêté (par sa propre configuration) : rien de la file n'avance.
-    public var serverWorkerOff: Bool { workerEnabled?() == false }
+    ///
+    /// `features.worker` ne décrit que le processus de l'API. Un déploiement peut couper ce worker
+    /// (`HINDSIGHT_API_WORKER_ENABLED=false`) et traiter la file avec un processus `hindsight-worker` séparé :
+    /// l'API annonce alors `worker: false` alors que les opérations avancent. Une opération en cours prouve
+    /// qu'un worker la traite, et une file vide n'a rien qui attende : dans ces deux cas, pas d'alerte.
+    /// Tant que la file n'a pas été relevée, le drapeau de `/version` fait foi.
+    public var serverWorkerOff: Bool {
+        guard workerEnabled?() == false else { return false }
+        guard let queue = queueActivity?() else { return true }
+        return queue.processing == 0 && queue.pending > 0
+    }
 
     /// Refus d'un envoi depuis l'app pendant une pause.
     public func blockReason(_ bank: String) -> String? {
