@@ -244,7 +244,9 @@ On Hindsight 1.3.3 or later, **Retain → Advanced options → Conversation
 splitting** offers an experimental **By task** mode. It asks the extraction model
 to locate task boundaries in JSON arrays or JSON Lines with a content field per
 turn. Other text keeps size-based splitting. Save this setting before a dry run.
-Existing documents are unchanged.
+Existing documents are unchanged. Use **Retain → Test extraction** to try a short
+excerpt with the current draft. The test asks for confirmation before calling
+the model and does not store facts in the bank.
 
 **Reset to server settings** removes every value specific to the bank.
 

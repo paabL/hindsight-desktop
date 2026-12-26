@@ -594,11 +594,8 @@
   flex-direction: column;
   gap: 18px;
 }
-.form-stack > label {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
+/* Le libellé simple est déjà vertical dans base.css. Les lignes avec un contrôle
+   à droite et les cases à cocher gardent leur propre disposition. */
 .form-stack input:not([type='checkbox'], [type='radio']),
 .form-stack textarea,
 .form-stack select {
@@ -637,18 +634,6 @@
   font-weight: 400;
   cursor: pointer;
 }
-.range-label {
-  display: grid;
-  grid-template-columns: 1fr auto;
-}
-.range-label > span {
-  font-size: var(--text-sm);
-  color: var(--secondary);
-  font-variant-numeric: tabular-nums;
-}
-.range-label input {
-  grid-column: span 2;
-}
 .code-input {
   width: 100%;
   min-height: 180px;
@@ -669,38 +654,76 @@
   border-radius: 10px;
   background: var(--surface-subtle);
 }
-/* Interrupteur : une pastille qui glisse, avec un léger rebond. */
-.setting-toggle {
-  display: flex;
-  flex-direction: row;
+/* Aligner le contrôle sur le bord de la liste quelle que soit la longueur de l’aide. */
+.setting-toggle,
+.range-label,
+.setting-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 16px 0;
+  width: 100%;
+  gap: 3px 20px;
+}
+.setting-list > label {
+  padding: 11px 0;
+}
+.setting-list > label:first-child {
+  padding-top: 0;
+}
+.setting-list > label:last-child {
+  padding-bottom: 0;
+}
+.setting-list > label + label {
   border-top: 1px solid var(--line-soft);
+}
+.setting-copy {
+  display: grid;
+  gap: 2px;
+}
+.setting-copy small,
+.setting-compact small {
+  color: var(--secondary);
   font-weight: 400;
+  line-height: 1.5;
+}
+.setting-toggle {
   cursor: pointer;
 }
-.setting-toggle > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
 .setting-toggle strong {
-  font-size: var(--text-md);
   font-weight: 500;
 }
-.setting-toggle span {
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: 1.6;
+.setting-toggle:hover:not(.is-disabled) strong {
+  color: var(--accent-strong);
 }
-.setting-toggle span.setting-mark {
-  font-size: var(--text-xs);
+.range-label {
+  grid-template-columns: minmax(0, 1fr) min(44%, 320px) 3em;
+  column-gap: 14px;
 }
-.setting-toggle strong .setting-mark,
-.settings-advanced summary .setting-mark {
-  margin-left: 8px;
+.range-label input {
+  min-width: 0;
+  margin: 0;
+}
+.range-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+.setting-compact {
+  grid-template-columns: minmax(0, 1fr) min(44%, 320px);
+}
+.setting-compact > :is(input, select) {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.setting-compact:has(small) > :is(input, select) {
+  grid-row: 1 / span 2;
+}
+.setting-compact input[type='number'] {
+  max-width: 110px;
+}
+.setting-compact small {
+  grid-column: 1;
 }
 .setting-toggle input {
   position: relative;
@@ -743,15 +766,12 @@
   transform: translateX(11px);
 }
 .setting-toggle.is-disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: default;
 }
-.setting-compact input,
-.setting-compact select {
-  max-width: 320px;
-}
-.setting-compact input[type='number'] {
-  max-width: 160px;
+.setting-toggle input:disabled {
+  opacity: 1;
+  cursor: default;
 }
 .advanced-details,
 .danger-zone {
@@ -766,14 +786,15 @@
   border-top: 1px solid var(--line-soft);
 }
 .settings-advanced > summary {
+  width: 100%;
   font-size: var(--text-md);
   color: var(--secondary);
 }
 .settings-advanced[open] > summary {
   margin-bottom: 18px;
 }
-.settings-advanced > .form-stack {
-  padding-left: 2px;
+.settings-advanced > summary .setting-mark {
+  margin-left: auto;
 }
 .settings-reset {
   display: flex;

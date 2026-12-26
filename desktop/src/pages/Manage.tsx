@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n';
 import { translate as tr } from '../i18n-core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDownWideNarrow,
   BookOpen,
@@ -100,6 +100,7 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
   const { t } = useI18n();
   // Un autre écran peut demander un onglet précis (Traitements → « Créer des observations »).
   const [tab, setTab] = useState(() => takeMemoryTab('retain'));
+  const controlId = useId();
   const [draft, setDraft] = useState<Row>({});
   const [sample, setSample] = useState('');
   const [advanced, setAdvanced] = useState('');
@@ -194,18 +195,25 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
       />
     </label>
   );
-  const toggle = (key: string, title: string, help: string, disabled = false) => (
-    <label className={`setting-toggle ${disabled ? 'is-disabled' : ''}`}>
-      <div>
-        <strong>
+  const toggle = (
+    key: keyof typeof memoryFields,
+    title: string,
+    help: string,
+    disabled = false,
+  ) => (
+    <label className={disabled ? 'setting-toggle is-disabled' : 'setting-toggle'}>
+      <span className="setting-copy">
+        <strong className="setting-label">
           {title}
           {mark(key)}
         </strong>
-        <span>{help}</span>
-      </div>
+        <small id={controlId + key}>{help}</small>
+      </span>
       <input
         type="checkbox"
         role="switch"
+        aria-label={title}
+        aria-describedby={controlId + key}
         checked={draft[key] ?? false}
         disabled={disabled}
         onChange={(e) => set(key, e.target.checked)}
@@ -245,10 +253,6 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
     <>
       <PageHeader
         title={viewLabel('memory')}
-        description={t(
-          'Choisissez ce que la banque retient et comment elle répond.',
-          'Choose what this bank remembers and how it answers.',
-        )}
         actions={
           <div className="action-row">
             {changeCount > 0 && (
@@ -272,6 +276,7 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
       <ErrorNotice message={data.error} />
       {data.configWritable === false && <ReadOnlyConfigNotice />}
       <Tabs
+        label={t('Fonctions de la banque', 'Bank functions')}
         value={tab}
         onChange={setTab}
         items={[
@@ -286,7 +291,7 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
         <div className="form-stack">
           {tab === 'retain' && (
             <>
-              <h2>{t('Ce qui mérite d’être retenu', 'What is worth remembering')}</h2>
+              <h2>{t('Extraction des faits', 'Fact extraction')}</h2>
               <p className="muted">
                 {t(
                   'La mission aide le modèle à choisir les faits utiles dans vos documents.',
@@ -333,7 +338,7 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                 ['chunking', 'chunkSize', 'storeDocumentText', 'entitiesAllowFreeForm'],
                 <>
                   {data.serverIs133 && (
-                    <label>
+                    <label className="setting-compact">
                       <span className="setting-label">
                         {t('Découpage des conversations', 'Conversation splitting')}
                         {mark('chunking')}
@@ -367,57 +372,61 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                       onChange={(e) => set('chunkSize', Number(e.target.value))}
                     />
                   </label>
-                  {toggle(
-                    'storeDocumentText',
-                    t('Conserver le texte des documents', 'Store document text'),
-                    t(
-                      'Permet de remonter des faits vers le document d’origine.',
-                      'Lets you trace facts back to the original document.',
-                    ),
-                  )}
-                  {toggle(
-                    'entitiesAllowFreeForm',
-                    t('Autoriser les entités libres', 'Allow free-form entities'),
-                    t(
-                      'Le modèle peut identifier des entités hors du vocabulaire défini.',
-                      'The model can identify entities outside the defined vocabulary.',
-                    ),
-                  )}
+                  <div className="setting-list">
+                    {toggle(
+                      'storeDocumentText',
+                      t('Conserver le texte des documents', 'Store document text'),
+                      t(
+                        'Permet de remonter des faits vers le document d’origine.',
+                        'Lets you trace facts back to the original document.',
+                      ),
+                    )}
+                    {toggle(
+                      'entitiesAllowFreeForm',
+                      t('Autoriser les entités libres', 'Allow free-form entities'),
+                      t(
+                        'Le modèle peut identifier des entités hors du vocabulaire défini.',
+                        'The model can identify entities outside the defined vocabulary.',
+                      ),
+                    )}
+                  </div>
                 </>,
               )}
             </>
           )}
           {tab === 'observations' && (
             <>
-              <h2>{t('Relier et consolider les faits', 'Connect and consolidate facts')}</h2>
-              {toggle(
-                'enableObservations',
-                t('Créer des observations', 'Create observations'),
-                t(
-                  'Les faits retenus sont consolidés en observations, des synthèses plus générales. Désactivé, aucune consolidation n’a lieu.',
-                  'Stored facts are consolidated into observations, broader summaries. When off, no consolidation runs.',
-                ),
-              )}
-              {/* Sans observations, la consolidation automatique n'aurait rien à faire. */}
-              {toggle(
-                'enableAutoConsolidation',
-                t('Consolider automatiquement', 'Consolidate automatically'),
-                pauseCut
-                  ? t(
-                      'Coupée par la pause de cette banque : elle retrouvera son réglage à la reprise.',
-                      'Turned off by this bank’s pause: it returns to its setting when processing resumes.',
-                    )
-                  : draft.enableObservations === false
+              <h2>{t('Consolidation des faits', 'Fact consolidation')}</h2>
+              <div className="setting-list">
+                {toggle(
+                  'enableObservations',
+                  t('Créer des observations', 'Create observations'),
+                  t(
+                    'Synthétiser les faits en observations. La consolidation nécessite cette option.',
+                    'Summarize related facts as observations. Consolidation requires this setting.',
+                  ),
+                )}
+                {/* Sans observations, la consolidation automatique n'aurait rien à faire. */}
+                {toggle(
+                  'enableAutoConsolidation',
+                  t('Consolider automatiquement', 'Consolidate automatically'),
+                  pauseCut
                     ? t(
-                        'Sans effet tant que « Créer des observations » est désactivé.',
-                        'Has no effect while “Create observations” is off.',
+                        'La consolidation automatique retrouvera son réglage à la reprise du traitement.',
+                        'Automatic consolidation returns to its previous setting when processing resumes.',
                       )
-                    : t(
-                        'Après chaque extraction, le serveur consolide les nouveaux faits (appels LLM). Désactivé, lancez la consolidation depuis Souvenirs › Consolidation.',
-                        'After each extraction, the server consolidates new facts (LLM calls). When off, run consolidation from Memories › Consolidation.',
-                      ),
-                pauseCut || draft.enableObservations === false,
-              )}
+                    : draft.enableObservations === false
+                      ? t(
+                          'Sans effet tant que « Créer des observations » est désactivé.',
+                          'Has no effect while “Create observations” is off.',
+                        )
+                      : t(
+                          'Le serveur appelle le modèle après chaque extraction. Sinon, lancez la consolidation depuis Souvenirs › Consolidation.',
+                          'The server calls the model after each extraction. Otherwise, start consolidation from Memories › Consolidation.',
+                        ),
+                  pauseCut || draft.enableObservations === false,
+                )}
+              </div>
               {textField(
                 'observationsMission',
                 t('Mission de consolidation', 'Consolidation mission'),
@@ -478,7 +487,7 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
           )}
           {tab === 'reflect' && (
             <>
-              <h2>{t('Une façon de répondre', 'How to answer')}</h2>
+              <h2>{t('Style des réponses', 'Response style')}</h2>
               {textField(
                 'reflectMission',
                 t('Mission de réponse', 'Answer mission'),
@@ -487,65 +496,78 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                   'Answer clearly in English, citing the facts used.',
                 ),
               )}
-              {[
-                ['skepticism', t('Esprit critique', 'Critical thinking')],
-                ['literalism', t('Interprétation littérale', 'Literal interpretation')],
-                ['empathy', t('Empathie', 'Empathy')],
-              ].map(([key, label]) => (
-                <label className="range-label" key={key}>
-                  <span className="setting-label">
-                    {label}
-                    {mark(key)}
-                  </span>
-                  <span>{draft[key] ?? 3} / 5</span>
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={draft[key] ?? 3}
-                    onChange={(e) => set(key, Number(e.target.value))}
-                  />
-                </label>
-              ))}
+              <div className="setting-list">
+                {[
+                  ['skepticism', t('Esprit critique', 'Critical thinking')],
+                  ['literalism', t('Interprétation littérale', 'Literal interpretation')],
+                  ['empathy', t('Empathie', 'Empathy')],
+                ].map(([key, label]) => (
+                  <label className="range-label" key={key}>
+                    <span className="setting-label">
+                      {label}
+                      {mark(key)}
+                    </span>
+                    <input
+                      type="range"
+                      aria-label={label}
+                      min="1"
+                      max="5"
+                      value={draft[key] ?? 3}
+                      onChange={(e) => set(key, Number(e.target.value))}
+                    />
+                    <span className="range-value" aria-hidden="true">
+                      {draft[key] ?? 3} / 5
+                    </span>
+                  </label>
+                ))}
+              </div>
             </>
           )}
           {tab === 'recall' && (
             <>
-              <h2>{t('Les chemins vers le bon contexte', 'Paths to the right context')}</h2>
-              {toggle(
-                'enableTextSearch',
-                t('Recherche textuelle', 'Text search'),
-                t('Trouve les faits par leurs mots.', 'Finds facts by their words.'),
-              )}
-              {toggle(
-                'enableTemporalRetrieval',
-                t('Recherche temporelle', 'Temporal search'),
-                t(
-                  'Tenir compte des dates et des événements.',
-                  'Take dates and events into account.',
-                ),
-              )}
-              {toggle(
-                'enableGraphRetrieval',
-                t('Recherche par relations', 'Relationship search'),
-                t(
-                  'Suivre les connexions du graphe de mémoire.',
-                  'Follow connections in the memory graph.',
-                ),
-              )}
-              {toggle(
-                'enableReranking',
-                t('Réordonner les résultats', 'Rerank results'),
-                t('Affiner la pertinence après la recherche.', 'Refine relevance after searching.'),
-              )}
-              {toggle(
-                'recallPreferObservations',
-                t('Préférer les observations', 'Prefer observations'),
-                t(
-                  'Quand une observation qui résume un fait est trouvée, le fait est retiré des résultats. Les faits pas encore consolidés restent.',
-                  'When an observation that sums up a fact is found, the fact is removed from the results. Facts not yet consolidated stay.',
-                ),
-              )}
+              <h2>{t('Recherche et classement', 'Search and ranking')}</h2>
+              <div className="setting-list">
+                {toggle(
+                  'enableTextSearch',
+                  t('Recherche textuelle', 'Text search'),
+                  t(
+                    'Retrouver les faits qui contiennent les mots de la requête.',
+                    'Find facts that contain the words in the query.',
+                  ),
+                )}
+                {toggle(
+                  'enableTemporalRetrieval',
+                  t('Recherche temporelle', 'Temporal search'),
+                  t(
+                    'Tenir compte des dates et des événements.',
+                    'Take dates and events into account.',
+                  ),
+                )}
+                {toggle(
+                  'enableGraphRetrieval',
+                  t('Recherche par relations', 'Relationship search'),
+                  t(
+                    'Suivre les liens entre les faits dans le graphe.',
+                    'Follow links between facts in the graph.',
+                  ),
+                )}
+                {toggle(
+                  'enableReranking',
+                  t('Réordonner les résultats', 'Rerank results'),
+                  t(
+                    'Classer les résultats par pertinence après la recherche.',
+                    'Rank the retrieved results by relevance.',
+                  ),
+                )}
+                {toggle(
+                  'recallPreferObservations',
+                  t('Préférer les observations', 'Prefer observations'),
+                  t(
+                    'Masquer un fait si une observation des résultats le résume déjà.',
+                    'Hide a fact when an observation in the results already summarizes it.',
+                  ),
+                )}
+              </div>
               <SearchPool
                 pool={data.searchPool}
                 preferred={Boolean(draft.recallPreferObservations)}
@@ -554,26 +576,28 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
                 advancedSection(
                   ['recallDecisionModelPrune', 'recallDecisionModelDedup'],
                   <>
-                    {toggle(
-                      'recallDecisionModelPrune',
-                      t('Écarter les faits inutiles', 'Remove irrelevant facts'),
-                      t(
-                        'Le modèle de décision retire ce qui n’aide pas la requête, sans requête de plus.',
-                        'The decision model removes irrelevant facts without an extra request.',
-                      ),
-                    )}
-                    {toggle(
-                      'recallDecisionModelDedup',
-                      t('Retirer les doublons', 'Remove duplicates'),
-                      t(
-                        'Un fait répété n’est rendu qu’une fois ; une requête de plus par recherche.',
-                        'Repeated facts appear only once; adds one request per search.',
-                      ),
-                    )}
+                    <div className="setting-list">
+                      {toggle(
+                        'recallDecisionModelPrune',
+                        t('Écarter les faits inutiles', 'Remove irrelevant facts'),
+                        t(
+                          'Filtrer les faits hors sujet sans appel supplémentaire au modèle.',
+                          'Exclude facts unrelated to the question without an extra model call.',
+                        ),
+                      )}
+                      {toggle(
+                        'recallDecisionModelDedup',
+                        t('Retirer les doublons', 'Remove duplicates'),
+                        t(
+                          'Conserver chaque fait une seule fois. Un appel de plus au modèle par recherche.',
+                          'Keep each fact once. This adds one model call per search.',
+                        ),
+                      )}
+                    </div>
                     <p className="form-hint">
                       {t(
-                        'Sans effet tant que le serveur n’a pas de modèle de décision pour la recherche.',
-                        'Has no effect until the server has a decision model configured for search.',
+                        'Ces deux options nécessitent un modèle de décision pour Recall.',
+                        'Both options require a decision model for Recall.',
                       )}
                     </p>
                   </>,
@@ -585,8 +609,8 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
               <h2>{t('Clés de configuration', 'Configuration keys')}</h2>
               <p className="muted">
                 {t(
-                  'Pour les réglages que cette page ne présente pas (vocabulaire d’entités, stratégies d’extraction…) : saisissez les clés à modifier. Les valeurs non indiquées sont conservées.',
-                  'For settings this page does not show (entity vocabulary, extraction strategies…): enter the keys to change. Unspecified values are kept.',
+                  'Saisissez uniquement les clés à modifier au format JSON. Les autres réglages sont conservés.',
+                  'Enter only the keys to change as a JSON object. Other settings stay unchanged.',
                 )}
               </p>
               <textarea
@@ -601,44 +625,46 @@ export function MemoryDesign({ data, run, busy, notify }: PageProps) {
           )}
         </div>
       </section>
-      <section className="card settings-card">
-        <CardHeader
-          title={t('Essayer avant d’enregistrer', 'Try before saving')}
-          subtitle={t(
-            'Testez l’extraction sur un court extrait, avec le brouillon actuel.',
-            'Test extraction on a short excerpt using the current draft.',
-          )}
-        />
-        <div className="form-stack">
-          <textarea
-            rows={4}
-            value={sample}
-            onChange={(e) => setSample(e.target.value)}
-            placeholder={t(
-              'Collez un extrait représentatif de vos sources…',
-              'Paste a representative excerpt from your sources…',
+      {tab === 'retain' && (
+        <section className="card settings-card">
+          <CardHeader
+            title={t('Tester l’extraction', 'Test extraction')}
+            subtitle={t(
+              'Le modèle utilise les réglages actuels du formulaire. Aucun fait n’est enregistré.',
+              'The model uses your draft settings. No facts are saved.',
             )}
-            aria-label={t('Extrait pour l’essai à blanc', 'Excerpt for dry run')}
           />
-          <Button
-            icon={FlaskConical}
-            disabled={busy || !sample.trim() || pending.has('chunking')}
-            onClick={() => action('memory.trial')}
-          >
-            {t('Préparer un essai à blanc', 'Prepare a dry run')}
-          </Button>
-          {pending.has('chunking') && (
-            <small>
-              {t(
-                'Enregistrez le découpage avant l’essai.',
-                'Save the splitting mode before testing.',
+          <div className="form-stack">
+            <textarea
+              rows={4}
+              value={sample}
+              onChange={(e) => setSample(e.target.value)}
+              placeholder={t(
+                'Collez un extrait représentatif de vos sources…',
+                'Paste a representative excerpt from your sources…',
               )}
-            </small>
-          )}
-          <ErrorNotice message={data.trialError} />
-          {data.trial && <pre className="json-view">{JSON.stringify(data.trial, null, 2)}</pre>}
-        </div>
-      </section>
+              aria-label={t('Extrait pour l’essai à blanc', 'Excerpt for dry run')}
+            />
+            <Button
+              icon={FlaskConical}
+              disabled={busy || !sample.trim() || pending.has('chunking')}
+              onClick={() => action('memory.trial')}
+            >
+              {t('Préparer un essai à blanc', 'Prepare a dry run')}
+            </Button>
+            {pending.has('chunking') && (
+              <small>
+                {t(
+                  'Enregistrez le découpage avant l’essai.',
+                  'Save the splitting mode before testing.',
+                )}
+              </small>
+            )}
+            <ErrorNotice message={data.trialError} />
+            {data.trial && <pre className="json-view">{JSON.stringify(data.trial, null, 2)}</pre>}
+          </div>
+        </section>
+      )}
       {data.problems?.map((problem: string) => (
         <ErrorNotice key={problem} message={problem} />
       ))}
@@ -2153,23 +2179,24 @@ function SearchPool({ pool, preferred }: { pool?: Row; preferred: boolean }) {
   );
   const pendingLabel = plural(
     pending,
-    ['fait pas encore consolidé', 'faits pas encore consolidés'],
-    ['fact not yet consolidated', 'facts not yet consolidated'],
+    ['fait non consolidé', 'faits non consolidés'],
+    ['unconsolidated fact', 'unconsolidated facts'],
   );
   return (
     <div
       className="search-pool"
-      aria-label={t('Ce dans quoi la recherche puise', 'What search draws from')}
+      role="group"
+      aria-label={t('Comparaison des souvenirs de la banque', 'Memory counts in this bank')}
     >
-      <div className={preferred ? '' : 'is-current'}>
-        <span>{t('Sans', 'Off')}</span>
+      <div aria-current={!preferred}>
+        <span>{t('Tous les souvenirs', 'All memories')}</span>
         <strong>{number(facts + observations)}</strong>
         <small>
           {factsLabel(facts)} + {observationsLabel}
         </small>
       </div>
-      <div className={preferred ? 'is-current' : ''}>
-        <span>{t('Avec', 'On')}</span>
+      <div aria-current={preferred}>
+        <span>{t('Observations en priorité', 'Prefer observations')}</span>
         <strong>{number(observations + pending)}</strong>
         <small>
           {observationsLabel} + {pendingLabel}

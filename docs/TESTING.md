@@ -83,6 +83,11 @@ search facts, filter sources, inspect the graph, exercise shortcuts, and check b
 themes. Language checks cover English and the optional French interface. Screenshots
 are written to `desktop/screenshots/`.
 
+The model settings test measures the label and control positions inside
+Bank Configuration, including the expanded options. It checks that switches
+and sliders stay beside their labels at the minimum window width and on a
+wide screen. The usage test also checks the daily budget checkbox alignment.
+
 The navigation regression checks the eight bank entries, the three global
 entries and all nineteen routes, including existing links. It covers contextual tab selection, remembered
 tabs, browser back/forward, the command palette, `⌘1…7`, invalid numbered shortcuts,

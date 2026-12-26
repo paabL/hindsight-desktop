@@ -11,6 +11,36 @@ const server = spawn(
   ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '1425', '--strictPort'],
   { cwd: root, stdio: 'ignore' },
 );
+// Une commande peut rester cliquable tout en passant sous son libellé.
+// Mesurer l’alignement dans la carte, y compris les options avancées.
+async function checkBankRows(page, role, count) {
+  const panel = page.locator('.memory-settings');
+  const controls = panel.getByRole(role);
+  await expect(controls).toHaveCount(count);
+  const misplaced = await controls.evaluateAll((inputs) =>
+    inputs.flatMap((input) => {
+      const row = input.closest('label');
+      const card = row.closest('.memory-settings');
+      const bounds = card.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      const right =
+        bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      const text = row.firstElementChild.getBoundingClientRect();
+      const control = input.getBoundingClientRect();
+      const end = row.lastElementChild.getBoundingClientRect();
+      if (
+        control.left > text.right &&
+        Math.abs(text.top + text.height / 2 - control.top - control.height / 2) <= 1 &&
+        Math.abs(end.right - right) <= 1 &&
+        row.scrollWidth <= row.clientWidth + 1
+      )
+        return [];
+      return [row.innerText];
+    }),
+  );
+  expect(misplaced).toEqual([]);
+}
+
 let browser;
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -63,12 +93,41 @@ try {
   const advanced = page.locator('summary', { hasText: 'Options avancées' });
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(advanced).toHaveCount(0);
+  const trial = page.getByRole('textbox', { name: 'Extrait pour l’essai à blanc' });
+  await expect(trial).toHaveCount(0);
+  await checkBankRows(page, 'slider', 3);
+  await page.setViewportSize({ width: 980, height: 680 });
+  await checkBankRows(page, 'slider', 3);
+  await page.getByRole('tab', { name: 'Consolidation', exact: true }).click();
+  await checkBankRows(page, 'switch', 2);
+  const observations = page.getByRole('switch', { name: 'Créer des observations', exact: true });
+  await observations.uncheck();
+  await expect(
+    page.getByRole('switch', { name: 'Consolider automatiquement', exact: true }),
+  ).toBeDisabled();
+  await checkBankRows(page, 'switch', 2);
+  await observations.check();
+  await page.getByRole('tab', { name: 'Retain', exact: true }).click();
+  await expect(trial).toBeVisible();
+  await advanced.click();
+  await checkBankRows(page, 'switch', 2);
   // Le réglage fin reste sur la page, replié sous « Options avancées ».
   await page.getByRole('tab', { name: 'Recall', exact: true }).click();
+  await expect(trial).toHaveCount(0);
+  await checkBankRows(page, 'switch', 5);
   await advanced.click();
+  await checkBankRows(page, 'switch', 7);
+  const preference = page.getByRole('switch', { name: 'Préférer les observations', exact: true });
+  await preference.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.search-pool [aria-current="true"]')).toContainText('223');
+  await checkBankRows(page, 'switch', 7);
+  await preference.uncheck();
   await expect(page.getByRole('switch', { name: /Écarter les faits inutiles/ })).not.toBeChecked();
   await page.getByRole('switch', { name: /Retirer les doublons/ }).check();
   await expect(page.getByRole('switch', { name: /Retirer les doublons/ })).toBeChecked();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await checkBankRows(page, 'switch', 7);
   // Une valeur modifiée est signalée sur la section repliée et comptée sur Enregistrer.
   await expect(advanced).toContainText('1 modifiée');
   await expect(page.getByRole('button', { name: 'Enregistrer (1)', exact: true })).toBeEnabled();

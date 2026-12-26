@@ -1726,13 +1726,13 @@ button.entity-line:focus-visible {
 }
 .search-pool {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  margin: -4px 0 14px;
+  margin-top: -6px;
 }
 .search-pool > div {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
   column-gap: 10px;
   row-gap: 2px;
@@ -1744,7 +1744,7 @@ button.entity-line:focus-visible {
     border-color var(--dur-2) ease,
     background-color var(--dur-2) ease;
 }
-.search-pool > div.is-current {
+.search-pool > div[aria-current='true'] {
   border-color: var(--accent-line);
   background: var(--accent-soft);
   color: var(--ink);
@@ -1755,12 +1755,12 @@ button.entity-line:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .search-pool span {
-  color: var(--faint);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 .search-pool small {
   grid-column: 1 / -1;
-  color: var(--faint);
+  color: var(--secondary);
   font-size: var(--text-xs);
 }
 .danger-zone {

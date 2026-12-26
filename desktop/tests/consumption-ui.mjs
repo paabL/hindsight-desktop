@@ -176,7 +176,21 @@ try {
     await expect(dialog.getByRole('spinbutton')).toHaveCount(1);
     await expect(daily).toHaveValue('5');
     await daily.fill('12.5');
-    await dialog.getByRole('checkbox').check();
+    const autoPause = dialog.getByRole('checkbox');
+    // La case et sa légende partagent la même ligne, même dans un formulaire vertical.
+    expect(
+      await autoPause.evaluate((input) => {
+        const label = input.closest('label');
+        const text = document.createRange();
+        text.selectNodeContents(label.lastChild);
+        const firstLine = text.getClientRects()[0];
+        const box = input.getBoundingClientRect();
+        return (
+          firstLine.left > box.right && firstLine.top < box.bottom && firstLine.bottom > box.top
+        );
+      }),
+    ).toBe(true);
+    await autoPause.check();
     // Une seule action automatique : la pause. Plus de gel de la file.
     await expect(dialog.getByRole('combobox')).toHaveCount(0);
     await save();
